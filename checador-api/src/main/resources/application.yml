@@ -1,0 +1,148 @@
+# Ninguna credencial va en este archivo: todo sale de variables de entorno (.env en local).
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: checador-api
+  # Lee el .env de la raíz del proyecto en local (en producción se usan variables de entorno reales).
+  config:
+    import: optional:file:.env[.properties]
+
+  # La aplicación se conecta con el rol checador_app (sin UPDATE/DELETE en tablas de registro).
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5435}/${DB_NAME:checador}
+    username: ${DB_APP_USER:checador_app}
+    password: ${DB_APP_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      connection-init-sql: SET TIME ZONE 'UTC'
+
+  # Flyway migra con el rol dueño del esquema (checador_owner).
+  flyway:
+    enabled: true
+    url: ${spring.datasource.url}
+    user: ${DB_OWNER_USER:checador_owner}
+    password: ${DB_OWNER_PASSWORD}
+    locations: classpath:db/migration
+    placeholders:
+      app_role: ${DB_APP_USER:checador_app}
+
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway es la única fuente del esquema; Hibernate no crea ni valida tablas.
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+checador:
+  # Zona horaria por defecto para empresas nuevas; cada empresa guarda la suya.
+  zona-horaria-default: America/Mexico_City
+  jwt:
+    # Mínimo 32 caracteres. Generar con: openssl rand -base64 48
+    secret: ${JWT_SECRET}
+    access-minutes: 15
+    refresh-days: 7
+  s3:
+    # En local apunta a MinIO (docker-compose). En AWS deja S3_ENDPOINT vacío.
+    endpoint: ${S3_ENDPOINT:http://localhost:9100}
+    # Dirección para los links de fotos que abre el navegador. Vacío = la misma que endpoint.
+    endpoint-publico: ${S3_ENDPOINT_PUBLICO:}
+    region: ${S3_REGION:us-east-1}
+    bucket: ${S3_BUCKET:checador}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}
+    path-style: ${S3_PATH_STYLE:true}
+    crear-bucket: ${S3_CREAR_BUCKET:true}
+  kiosco:
+    # Minutos que vale el código para vincular una tablet.
+    vinculacion-minutos: 30
+    # Una segunda checada del mismo empleado dentro de este lapso devuelve la anterior.
+    rebote-segundos: 120
+    # Si la última checada fue ENTRADA hace menos de esto, la siguiente es SALIDA.
+    horas-max-turno: 20
+    pin-max-intentos: 5
+    pin-bloqueo-minutos: 5
+  biometria:
+    # 32 bytes en Base64 para cifrar las plantillas (AES-256-GCM).
+    # PowerShell: [Convert]::ToBase64String((1..32 | % {Get-Random -Max 256}))
+    clave: ${BIOMETRIA_KEY}
+    # SFace (OpenCV Zoo, Apache-2.0). Si cambia el modelo, todos vuelven a registrar su rostro.
+    modelo: sface-128
+    dimension: 128
+    # Similitud coseno con SFace. Medido con fotos reales: la misma persona da 0.46–0.73 aun de perfil
+    # o con la cara inclinada; otra persona, 0.18 como máximo. OpenCV recomienda 0.363 como corte.
+    # Ajustar con los datos de la prueba piloto (el panel muestra la similitud de cada checada).
+    umbral-coincidencia: 0.50   # igual o mayor: checada automática
+    umbral-dudoso: 0.38         # entre dudoso y coincidencia: se registra "por revisar"
+    umbral-suplantacion: 0.50   # probabilidad de foto/pantalla a partir de la cual se marca "por revisar"
+    min-plantillas: 3
+    max-plantillas: 5
+    enrolamiento-minutos: 15
+  app-kiosco:
+    version-code: ${KIOSCO_VERSION_CODE:1}
+    version-name: ${KIOSCO_VERSION_NAME:1.0.0}
+    apk-url: ${KIOSCO_APK_URL:}
+    apk-sha256: ${KIOSCO_APK_SHA256:}
+    obligatoria: ${KIOSCO_ACTUALIZACION_OBLIGATORIA:false}
+  jornada:
+    # Minutos extra por debajo de esto no cuentan como tiempo extra (salir 5 min tarde no es "día con extra").
+    extra-minima-min: 15
+    # Con una sola entrada y salida, se descuenta la comida del turno si se trabajaron al menos estas horas.
+    comida-desde-horas: 6
+    # Una entrada sin salida por más de estas horas se da por "sin salida" (igual que kiosco.horas-max-turno).
+    horas-max-turno: 20
+    # Aviso cuando la extra de la semana llega a este porcentaje del tope legal.
+    cerca-limite-porciento: 80
+    # Días hacia atrás que recalcula el cierre (checadas sin conexión que llegan tarde).
+    dias-cierre: 2
+    # Cada hora al minuto 10 (segundo minuto hora día mes día-semana).
+    cierre-cron: "0 10 * * * *"
+  cors:
+    # Separados por coma. Acepta comodín para los subdominios: https://*.midominio.com
+    origenes: ${CORS_ORIGENES:http://localhost:4200}
+  login:
+    max-intentos: 5
+    bloqueo-minutos: 15
+  # Consola de administración (dueños del sistema).
+  contador:
+    # Minutos que dura la sesión del contador para elegir empresa (una jornada de trabajo).
+    sesion-minutos: 600
+  consola:
+    # Minutos que dura la sesión de la consola; al vencer se vuelve a entrar.
+    sesion-minutos: 120
+    # Dominio de los paneles: cada empresa entra en https://<clave>.<dominio-base>
+    dominio-base: ${DOMINIO_BASE:midominio.com}
+    # Primer superadministrador: se crea al arrancar solo si todavía no hay ninguno.
+    admin-correo: ${CONSOLA_ADMIN_CORREO:}
+    admin-nombre: ${CONSOLA_ADMIN_NOMBRE:Superadministrador}
+    admin-password: ${CONSOLA_ADMIN_PASSWORD:}
+    # Suspensión automática de empresas con el pago vencido (hora de México).
+    suspension-cron: "0 30 6 * * *"
+  # Precios sin IVA. Cambiarlos aquí cambia lo que calcula la consola; los pagos ya registrados no cambian.
+  planes:
+    basico-precio: 499
+    basico-max: 5
+    pyme-precio: 999
+    pyme-max: 15
+    empresa-precio: 1799
+    empresa-incluidos: 30
+    empleado-extra: 45
+    tablet-renta: 250
+    instalacion: 1500
+    meses-anual: 10

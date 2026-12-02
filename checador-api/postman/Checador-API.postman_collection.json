@@ -1,0 +1,3076 @@
+{
+  "info": {
+    "_postman_id": "6691d9ee-31ce-455b-95ee-79da3885860c",
+    "name": "Checador API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Corre las carpetas en orden la primera vez: Setup → Auth → Catálogos → Empleados → Horarios. Login guarda los tokens solo."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "sucursalId",
+      "value": "1"
+    },
+    {
+      "key": "areaId",
+      "value": ""
+    },
+    {
+      "key": "puestoId",
+      "value": ""
+    },
+    {
+      "key": "empleadoId",
+      "value": ""
+    },
+    {
+      "key": "turnoId",
+      "value": ""
+    },
+    {
+      "key": "dispositivoId",
+      "value": ""
+    },
+    {
+      "key": "codigoVinculacion",
+      "value": ""
+    },
+    {
+      "key": "dispositivoToken",
+      "value": ""
+    },
+    {
+      "key": "acuerdoVersionId",
+      "value": ""
+    },
+    {
+      "key": "checadaId",
+      "value": ""
+    },
+    {
+      "key": "correccionId",
+      "value": ""
+    },
+    {
+      "key": "codigoEnrolamiento",
+      "value": ""
+    },
+    {
+      "key": "alertaId",
+      "value": ""
+    },
+    {
+      "key": "hoy",
+      "value": ""
+    },
+    {
+      "key": "hace7",
+      "value": ""
+    },
+    {
+      "key": "incidenciaId",
+      "value": ""
+    },
+    {
+      "key": "tipoVacacionesId",
+      "value": ""
+    },
+    {
+      "key": "tipoIncapacidadId",
+      "value": ""
+    },
+    {
+      "key": "tipoPermisoId",
+      "value": ""
+    },
+    {
+      "key": "hace30",
+      "value": ""
+    },
+    {
+      "key": "en7",
+      "value": ""
+    },
+    {
+      "key": "en9",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Setup",
+      "item": [
+        {
+          "name": "Estado del setup",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/setup/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "setup",
+                "estado"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Primer arranque",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/setup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "setup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave\": \"promotora-centro\",\n  \"razonSocial\": \"Promotora Centro SA de CV\",\n  \"nombreComercial\": \"Promotora Centro\",\n  \"rfc\": null,\n  \"zonaHoraria\": \"America/Mexico_City\",\n  \"sucursal\": \"Matriz Centro\",\n  \"correoAdmin\": \"rh@promotora.mx\",\n  \"passwordAdmin\": \"CambiaEsta2026!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('sucursalId', r.data.sucursalId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"rh@promotora.mx\",\n  \"password\": \"CambiaEsta2026!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) {",
+                  "  pm.collectionVariables.set('accessToken', r.data.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', r.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quién soy",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/yo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "yo"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Renovar sesión",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) {",
+                  "  pm.collectionVariables.set('accessToken', r.data.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', r.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cerrar sesión",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Catálogos",
+      "item": [
+        {
+          "name": "Sucursales",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Actualizar matriz",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Matriz Centro\",\n  \"direccion\": \"[DIRECCIÓN DE LA MATRIZ]\",\n  \"zonaHoraria\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear área",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/areas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "areas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Administración\",\n  \"jefeEmpleadoId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('areaId', r.data.areaId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Áreas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/areas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "areas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Crear puesto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/puestos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "puestos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Auxiliar contable\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('puestoId', r.data.puestoId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Puestos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/puestos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "puestos"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Empleados",
+      "item": [
+        {
+          "name": "Alta de empleado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"empleado\": {\n    \"numeroEmpleado\": \"0142\",\n    \"nombre\": \"María Fernanda\",\n    \"apellidoPaterno\": \"López\",\n    \"apellidoMaterno\": \"Ruiz\",\n    \"correo\": \"mf.lopez@promotora.mx\",\n    \"telefono\": \"9541234567\",\n    \"fechaIngreso\": \"2025-03-15\",\n    \"sucursalId\": {{sucursalId}},\n    \"areaId\": {{areaId}},\n    \"puestoId\": {{puestoId}},\n    \"jefeId\": null,\n    \"metodoChecada\": \"FACIAL\"\n  },\n  \"pin\": \"4821\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('empleadoId', r.data.empleadoId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar empleados",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados?q=lopez&activo=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "lopez"
+                },
+                {
+                  "key": "activo",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detalle",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cambiar PIN",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/pin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "pin"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pin\": \"7390\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Dar de baja",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/baja",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "baja"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaBaja\": \"2026-12-31\",\n  \"motivo\": \"Renuncia voluntaria\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reactivar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/reactivar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "reactivar"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Horarios",
+      "item": [
+        {
+          "name": "Crear turno oficina (L-V 9 a 18)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/turnos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "turnos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Oficina L-V\",\n  \"horaEntrada\": \"09:00\",\n  \"horaSalida\": \"18:00\",\n  \"toleranciaMin\": 10,\n  \"comidaMin\": 60,\n  \"diasLaborables\": [\n    1,\n    2,\n    3,\n    4,\n    5\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('turnoId', r.data.turnoId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Turno de 48 h (aviso 2027)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/turnos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "turnos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Oficina L-S\",\n  \"horaEntrada\": \"09:00\",\n  \"horaSalida\": \"18:00\",\n  \"toleranciaMin\": 10,\n  \"comidaMin\": 60,\n  \"diasLaborables\": [\n    1,\n    2,\n    3,\n    4,\n    5,\n    6\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Turno que excede 48 h (rechazo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/turnos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "turnos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Excede\",\n  \"horaEntrada\": \"08:00\",\n  \"horaSalida\": \"18:00\",\n  \"toleranciaMin\": 10,\n  \"comidaMin\": 60,\n  \"diasLaborables\": [\n    1,\n    2,\n    3,\n    4,\n    5,\n    6\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Turnos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/turnos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "turnos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Asignar turno",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/turnos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "turnos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"turnoId\": {{turnoId}},\n  \"vigenteDesde\": \"2026-11-23\",\n  \"vigenteHasta\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Historial de turnos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/turnos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "turnos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cargar festivos oficiales 2027",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dias-festivos/oficiales?anio=2027",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dias-festivos",
+                "oficiales"
+              ],
+              "query": [
+                {
+                  "key": "anio",
+                  "value": "2027"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Festivos 2027",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dias-festivos?anio=2027",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dias-festivos"
+              ],
+              "query": [
+                {
+                  "key": "anio",
+                  "value": "2027"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Agregar día festivo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dias-festivos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dias-festivos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"2027-12-12\",\n  \"descripcion\": \"Día de la Virgen de Guadalupe (descanso de la empresa)\",\n  \"sucursalId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Tablets (panel)",
+      "item": [
+        {
+          "name": "Registrar tablet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dispositivos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dispositivos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ENT-01\",\n  \"nombre\": \"Tablet de la entrada\",\n  \"sucursalId\": {{sucursalId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) {",
+                  "  pm.collectionVariables.set('dispositivoId', r.data.dispositivo.dispositivoId);",
+                  "  pm.collectionVariables.set('codigoVinculacion', r.data.codigoVinculacion);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tablets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dispositivos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dispositivos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Generar código nuevo (desvincula)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dispositivos/{{dispositivoId}}/codigo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dispositivos",
+                "{{dispositivoId}}",
+                "codigo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('codigoVinculacion', r.data.codigoVinculacion);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Acuerdo (panel)",
+      "item": [
+        {
+          "name": "Publicar versión 1.0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/acuerdos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "acuerdos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": \"1.0\",\n  \"titulo\": \"Acuerdo de registro electrónico de la jornada\",\n  \"texto\": \"[TEXTO REDACTADO Y VALIDADO POR EL ABOGADO DEL CLIENTE]. La persona trabajadora y la empleadora acuerdan que el inicio y fin de la jornada se registren de forma electrónica en el sistema de la empresa, conforme al artículo 132, fracción XXXIV, de la Ley Federal del Trabajo.\",\n  \"vigenteDesde\": \"2026-11-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('acuerdoVersionId', r.data.acuerdoVersionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Versiones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/acuerdos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "acuerdos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Estado de firmas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/acuerdos/firmas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "acuerdos",
+                "firmas"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Kiosco (tablet)",
+      "item": [
+        {
+          "name": "Vincular tablet",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{codigoVinculacion}}\",\n  \"versionApp\": \"1.0.0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/vincular",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "vincular"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('dispositivoToken', r.data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reportar estado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Dispositivo-Token",
+                "value": "{{dispositivoToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/heartbeat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "heartbeat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"versionApp\": \"1.0.0\",\n  \"bateria\": 92,\n  \"pendientesCola\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Identificar empleado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Dispositivo-Token",
+                "value": "{{dispositivoToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/empleados/0142",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "empleados",
+                "0142"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Checar con PIN y foto",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "X-Dispositivo-Token",
+                "value": "{{dispositivoToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "datos",
+                  "type": "text",
+                  "contentType": "application/json",
+                  "value": "{\"numeroEmpleado\": \"0142\", \"pin\": \"7390\", \"offlineUuid\": \"{{$guid}}\", \"tsDispositivo\": \"{{$isoTimestamp}}\", \"sinConexion\": false}"
+                },
+                {
+                  "key": "foto",
+                  "type": "file",
+                  "src": [],
+                  "description": "Elige una foto .jpg de menos de 2 MB"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/checadas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "checadas"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok) console.log(r.messages[0], r.data);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Acuerdo vigente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Dispositivo-Token",
+                "value": "{{dispositivoToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/acuerdo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "acuerdo"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Firmar acuerdo (sin biometría)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Dispositivo-Token",
+                "value": "{{dispositivoToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/acuerdo/firmar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "acuerdo",
+                "firmar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroEmpleado\": \"0142\",\n  \"pin\": \"7390\",\n  \"acuerdoVersionId\": {{acuerdoVersionId}},\n  \"metodoElegido\": \"PIN\",\n  \"consentimientoBiometrico\": false,\n  \"aceptaAcuerdo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Revisión y correcciones (panel)",
+      "item": [
+        {
+          "name": "Checadas por revisar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/checadas/por-revisar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "checadas",
+                "por-revisar"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data.length) pm.collectionVariables.set('checadaId', r.data[0].checadaId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar checada",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/checadas/{{checadaId}}/revision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "checadas",
+                "{{checadaId}}",
+                "revision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"CONFIRMADA\",\n  \"comentario\": \"La foto coincide con el empleado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Checadas de hoy",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/checadas?fecha=2026-11-19",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "checadas"
+              ],
+              "query": [
+                {
+                  "key": "fecha",
+                  "value": "2026-11-19"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verificar cadena",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/checadas/verificar-cadena",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "checadas",
+                "verificar-cadena"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Solicitar alta (olvidó checar salida)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/correcciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "correcciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"empleadoId\": {{empleadoId}},\n  \"tipo\": \"ALTA\",\n  \"tipoChecada\": \"SALIDA\",\n  \"fechaHora\": \"2026-11-18T18:05:00\",\n  \"motivo\": \"Olvidó checar su salida; lo confirma su jefe de área\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('correccionId', r.data.correccionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Correcciones pendientes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/correcciones?estado=SOLICITADA",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "correcciones"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "SOLICITADA"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Aprobar corrección",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/correcciones/{{correccionId}}/resolver",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "correcciones",
+                "{{correccionId}}",
+                "resolver"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aprobar\": true,\n  \"comentario\": \"Confirmado con el jefe de área\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Rostro",
+      "item": [
+        {
+          "name": "Estado del rostro (panel)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/rostro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "rostro"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Generar código de enrolamiento (panel)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/rostro/codigo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "rostro",
+                "codigo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('codigoEnrolamiento', r.data.codigo);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar código (tablet)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Dispositivo-Token",
+                "value": "{{dispositivoToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{codigoEnrolamiento}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/enrolamiento/verificar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "enrolamiento",
+                "verificar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Configuración (tablet)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Dispositivo-Token",
+                "value": "{{dispositivoToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/configuracion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "configuracion"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Plantillas de la sucursal (tablet)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Dispositivo-Token",
+                "value": "{{dispositivoToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/plantillas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "plantillas"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Versión de la app (tablet)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Dispositivo-Token",
+                "value": "{{dispositivoToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kiosco/version",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kiosco",
+                "version"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Borrar rostro (panel)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/rostro/borrar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "rostro",
+                "borrar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"El empleado retiró su consentimiento biométrico\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Jornada y alertas",
+      "item": [
+        {
+          "name": "Tablero en vivo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/panel/en-vivo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "panel",
+                "en-vivo"
+              ]
+            },
+            "description": "Quién está dentro ahora, quién no ha llegado, retardos de hoy y extra de la semana. Agrega ?sucursalId= para filtrar."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "const hace = new Date(d); hace.setDate(d.getDate() - 7);",
+                  "pm.collectionVariables.set('hace7', f(hace));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Jornadas de los últimos 7 días",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/jornadas?desde={{hace7}}&hasta={{hoy}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "jornadas"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{hace7}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{hoy}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "const hace = new Date(d); hace.setDate(d.getDate() - 7);",
+                  "pm.collectionVariables.set('hace7', f(hace));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Jornadas de un empleado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/jornadas?desde={{hace7}}&hasta={{hoy}}&empleadoId={{empleadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "jornadas"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{hace7}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{hoy}}"
+                },
+                {
+                  "key": "empleadoId",
+                  "value": "{{empleadoId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "const hace = new Date(d); hace.setDate(d.getDate() - 7);",
+                  "pm.collectionVariables.set('hace7', f(hace));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resumen semanal (todos)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/jornadas/semana?fecha={{hoy}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "jornadas",
+                "semana"
+              ],
+              "query": [
+                {
+                  "key": "fecha",
+                  "value": "{{hoy}}"
+                }
+              ]
+            },
+            "description": "Semana de lunes a domingo que contiene la fecha, contra los límites de la LFT vigentes."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "const hace = new Date(d); hace.setDate(d.getDate() - 7);",
+                  "pm.collectionVariables.set('hace7', f(hace));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resumen semanal de un empleado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/jornadas/semana?fecha={{hoy}}&empleadoId={{empleadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "jornadas",
+                "semana"
+              ],
+              "query": [
+                {
+                  "key": "fecha",
+                  "value": "{{hoy}}"
+                },
+                {
+                  "key": "empleadoId",
+                  "value": "{{empleadoId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "const hace = new Date(d); hace.setDate(d.getDate() - 7);",
+                  "pm.collectionVariables.set('hace7', f(hace));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recalcular últimos 7 días",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/jornadas/recalcular?desde={{hace7}}&hasta={{hoy}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "jornadas",
+                "recalcular"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{hace7}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{hoy}}"
+                }
+              ]
+            },
+            "description": "Úsalo después de cambiar turnos o días festivos, o la primera vez para calcular las checadas que ya existían."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "const hace = new Date(d); hace.setDate(d.getDate() - 7);",
+                  "pm.collectionVariables.set('hace7', f(hace));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alertas abiertas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/alertas?estado=ABIERTA",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alertas"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "ABIERTA"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "const hace = new Date(d); hace.setDate(d.getDate() - 7);",
+                  "pm.collectionVariables.set('hace7', f(hace));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data.length) pm.collectionVariables.set('alertaId', r.data[0].alertaId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Todas las alertas (últimos 30 días)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/alertas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alertas"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "const hace = new Date(d); hace.setDate(d.getDate() - 7);",
+                  "pm.collectionVariables.set('hace7', f(hace));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atender alerta",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/alertas/{{alertaId}}/atender",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alertas",
+                "{{alertaId}}",
+                "atender"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nota\": \"Se habló con el empleado y su jefe; se ajustará la carga de la próxima semana.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "const hace = new Date(d); hace.setDate(d.getDate() - 7);",
+                  "pm.collectionVariables.set('hace7', f(hace));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12. Incidencias y reportes",
+      "item": [
+        {
+          "name": "Tipos de incidencia",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tipos-incidencia",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tipos-incidencia"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok) r.data.forEach(t => {",
+                  "  if (t.clave === 'VACACIONES') pm.collectionVariables.set('tipoVacacionesId', t.tipoIncidenciaId);",
+                  "  if (t.clave === 'INCAPACIDAD') pm.collectionVariables.set('tipoIncapacidadId', t.tipoIncidenciaId);",
+                  "  if (t.clave === 'PERMISO_CON_GOCE') pm.collectionVariables.set('tipoPermisoId', t.tipoIncidenciaId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear tipo: permiso por fallecimiento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tipos-incidencia",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tipos-incidencia"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave\": \"LUTO\",\n  \"nombre\": \"Permiso por fallecimiento de un familiar\",\n  \"conGoce\": true,\n  \"descuentaVacaciones\": false,\n  \"requiereFolio\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Saldo de vacaciones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/vacaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "vacaciones"
+              ]
+            },
+            "description": "Días por antigüedad (art. 76 LFT, reforma 2023), tomados, en trámite y disponibles."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ajustar saldo de vacaciones",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/empleados/{{empleadoId}}/vacaciones/ajustes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "empleados",
+                "{{empleadoId}}",
+                "vacaciones",
+                "ajustes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dias\": 6,\n  \"motivo\": \"Saldo pendiente al arrancar el sistema\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Positivo suma (saldo inicial); negativo resta (días que tomó antes del sistema)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar vacaciones (RH: queda aprobada)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/incidencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incidencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"empleadoId\": {{empleadoId}},\n  \"tipoIncidenciaId\": {{tipoVacacionesId}},\n  \"fechaInicio\": \"{{en7}}\",\n  \"fechaFin\": \"{{en9}}\",\n  \"motivo\": \"Vacaciones programadas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('incidenciaId', r.data.incidenciaId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar incapacidad (requiere folio)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/incidencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incidencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"empleadoId\": {{empleadoId}},\n  \"tipoIncidenciaId\": {{tipoIncapacidadId}},\n  \"fechaInicio\": \"{{hoy}}\",\n  \"fechaFin\": \"{{hoy}}\",\n  \"folio\": \"IMSS-AB123456\",\n  \"motivo\": \"Incapacidad por enfermedad general\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r.ok && r.data) pm.collectionVariables.set('incidenciaId', r.data.incidenciaId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Incidencias",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/incidencias?desde={{hace30}}&hasta={{en9}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incidencias"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{hace30}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{en9}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Incidencias por aprobar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/incidencias?estado=SOLICITADA",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incidencias"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "SOLICITADA"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aprobar o rechazar (las que pidió un jefe)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/incidencias/{{incidenciaId}}/resolver",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incidencias",
+                "{{incidenciaId}}",
+                "resolver"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"aprobar\": true,\n  \"comentario\": \"Autorizado por RH\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar incidencia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/incidencias/{{incidenciaId}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "incidencias",
+                "{{incidenciaId}}",
+                "cancelar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"El empleado cambió la fecha de sus vacaciones\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reporte de asistencia (Excel)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reportes/asistencia?desde={{hace30}}&hasta={{hoy}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reportes",
+                "asistencia"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{hace30}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{hoy}}"
+                }
+              ]
+            },
+            "description": "Usa el botón Send ▸ Send and Download para guardar el archivo."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reporte de horas extra (Excel)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reportes/horas-extra?desde={{hace30}}&hasta={{hoy}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reportes",
+                "horas-extra"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{hace30}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{hoy}}"
+                }
+              ]
+            },
+            "description": "Usa el botón Send ▸ Send and Download para guardar el archivo."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registro de jornada (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reportes/registro-jornada?empleadoId={{empleadoId}}&desde={{hace30}}&hasta={{hoy}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reportes",
+                "registro-jornada"
+              ],
+              "query": [
+                {
+                  "key": "empleadoId",
+                  "value": "{{empleadoId}}"
+                },
+                {
+                  "key": "desde",
+                  "value": "{{hace30}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{hoy}}"
+                }
+              ]
+            },
+            "description": "Usa el botón Send ▸ Send and Download para guardar el archivo."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registro de jornada (Excel)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reportes/registro-jornada?empleadoId={{empleadoId}}&desde={{hace30}}&hasta={{hoy}}&formato=xlsx",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reportes",
+                "registro-jornada"
+              ],
+              "query": [
+                {
+                  "key": "empleadoId",
+                  "value": "{{empleadoId}}"
+                },
+                {
+                  "key": "desde",
+                  "value": "{{hace30}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{hoy}}"
+                },
+                {
+                  "key": "formato",
+                  "value": "xlsx"
+                }
+              ]
+            },
+            "description": "Usa el botón Send ▸ Send and Download para guardar el archivo."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date();",
+                  "const f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');",
+                  "const mas = n => { const x = new Date(d); x.setDate(d.getDate() + n); return f(x); };",
+                  "pm.collectionVariables.set('hoy', f(d));",
+                  "pm.collectionVariables.set('hace30', mas(-30));",
+                  "pm.collectionVariables.set('en7', mas(7));",
+                  "pm.collectionVariables.set('en9', mas(9));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

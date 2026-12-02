@@ -1,0 +1,104 @@
+import 'package:flutter/foundation.dart';
+
+/// Últimas checadas que se muestran en la pantalla principal.
+class ChecadaReciente {
+  final String nombre;
+  final String tipo; // ENTRADA / SALIDA / PENDIENTE
+  final String hora;
+  final String estado;
+
+  ChecadaReciente(this.nombre, this.tipo, this.hora, this.estado);
+}
+
+/// Estado compartido de la app (conexión, cola, configuración del servidor).
+/// [personal] = celular de un empleado con checada móvil; si no, tablet de sucursal.
+class EstadoKiosco extends ChangeNotifier {
+  EstadoKiosco._();
+  static final EstadoKiosco instance = EstadoKiosco._();
+
+  bool enLinea = false;
+  int pendientes = 0;
+  String codigoDispositivo = '';
+  String sucursal = '';
+  String zonaHoraria = 'America/Mexico_City';
+  double umbralCoincidencia = 0.50;
+  double umbralDudoso = 0.38;
+  double umbralSuplantacion = 0.50;
+  int heartbeatSegundos = 60;
+  int plantillasSegundos = 300;
+  String versionApp = '';
+
+  /// TABLET, CUADRILLA o PERSONAL. Lo decide el código con que se vinculó el equipo.
+  String modo = 'TABLET';
+  int? empleadoId;
+  String numeroEmpleado = '';
+  String empleado = '';
+  String metodoChecada = 'FACIAL';
+
+  /// Celular: RH lo desvinculó, lo desactivó o quitó el permiso (el servidor ya no lo acepta).
+  bool desvinculado = false;
+
+  bool get personal => modo == 'PERSONAL';
+
+  /// Celular de cuadrilla: va con un equipo de trabajo; checan todos los de su sucursal.
+  bool get cuadrilla => modo == 'CUADRILLA';
+
+  /// Celular (personal o de cuadrilla): no se fija en pantalla y cada checada lleva ubicación.
+  bool get movil => personal || cuadrilla;
+
+  /// Datos guardados al vincular (sirven sin red, antes de bajar la configuración).
+  void aplicarInfo(Map<String, dynamic>? info) {
+    if (info == null) return;
+    codigoDispositivo = info['codigo'] as String? ?? codigoDispositivo;
+    sucursal = info['sucursal'] as String? ?? sucursal;
+    modo = info['modo'] as String? ?? 'TABLET';
+    empleadoId = (info['empleadoId'] as num?)?.toInt();
+    numeroEmpleado = info['numeroEmpleado'] as String? ?? '';
+    empleado = info['empleado'] as String? ?? '';
+  }
+  final List<ChecadaReciente> recientes = [];
+
+  void aplicarConfiguracion(Map<String, dynamic> c) {
+    codigoDispositivo = c['codigoDispositivo'] as String? ?? codigoDispositivo;
+    sucursal = c['sucursal'] as String? ?? sucursal;
+    zonaHoraria = c['zonaHoraria'] as String? ?? zonaHoraria;
+    umbralCoincidencia = (c['umbralCoincidencia'] as num?)?.toDouble() ?? umbralCoincidencia;
+    umbralDudoso = (c['umbralDudoso'] as num?)?.toDouble() ?? umbralDudoso;
+    umbralSuplantacion = (c['umbralSuplantacion'] as num?)?.toDouble() ?? umbralSuplantacion;
+    heartbeatSegundos = (c['heartbeatSegundos'] as num?)?.toInt() ?? heartbeatSegundos;
+    plantillasSegundos = (c['plantillasSegundos'] as num?)?.toInt() ?? plantillasSegundos;
+    // Servidores anteriores no mandan el modo: se conserva el de la vinculación.
+    modo = c['modo'] as String? ?? modo;
+    empleadoId = (c['empleadoId'] as num?)?.toInt() ?? empleadoId;
+    numeroEmpleado = c['numeroEmpleado'] as String? ?? numeroEmpleado;
+    empleado = c['empleado'] as String? ?? empleado;
+    metodoChecada = c['metodoChecada'] as String? ?? metodoChecada;
+    desvinculado = false;
+    notifyListeners();
+  }
+
+  void conexion(bool v) {
+    if (v != enLinea) {
+      enLinea = v;
+      notifyListeners();
+    }
+  }
+
+  void marcarDesvinculado() {
+    if (!desvinculado) {
+      desvinculado = true;
+      notifyListeners();
+    }
+  }
+
+  void cola(int n) {
+    pendientes = n;
+    notifyListeners();
+  }
+
+  void agregarReciente(ChecadaReciente c) {
+    recientes.insert(0, c);
+    if (recientes.length > 3) recientes.removeLast();
+    notifyListeners();
+  }
+}

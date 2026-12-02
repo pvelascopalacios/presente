@@ -1,0 +1,12 @@
+# Lo que no entra a la imagen (las credenciales llegan por variables de entorno, nunca en la imagen).
+.env
+.env.*
+!.env.example
+target/
+.git/
+.idea/
+.vscode/
+*.iml
+postman/
+docker/
+README.md

@@ -1,0 +1,551 @@
+import 'dart:async';
+
+import 'package:camera/camera.dart';
+import 'package:flutter/material.dart';
+
+import '../data/api_client.dart';
+import '../data/plantillas_store.dart';
+import '../face/face_analyzer.dart';
+import '../face/face_embedder.dart';
+import '../face/matcher.dart';
+import '../services/camara.dart';
+import '../services/checada_service.dart';
+import '../services/estado_kiosco.dart';
+import '../services/sync_service.dart';
+import 'acuerdo_screen.dart';
+import 'enrolamiento_screen.dart';
+import 'pin_screen.dart';
+import 'resultado_screen.dart';
+import 'widgets/dos_paneles.dart';
+import 'tema.dart';
+import 'widgets/aviso_camara.dart';
+import 'widgets/barra_estado.dart';
+import 'widgets/reloj.dart';
+import 'widgets/vista_camara.dart';
+import 'widgets/marca_presente.dart';
+import 'widgets/aro_guia.dart';
+
+/// Pantalla principal: la cámara reconoce el rostro sin que el empleado toque nada.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  CameraController? _camara;
+  bool _procesando = false;
+  bool _capturando = false;
+  int _cuadrosEstables = 0;
+  String _indicacion = 'Mira a la cámara';
+  String _detalle = 'Te reconocemos en menos de un segundo, sin tocar nada';
+  bool _rostroVisto = false;
+  bool _facialDisponible = false;
+  Timer? _limpiarMensaje;
+  /// Si la cámara no se pudo abrir (permiso negado, sin frontal…), el inicio muestra qué hacer.
+  CamaraError? _errorCamara;
+  bool _abriendoCamara = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _iniciar();
+  }
+
+  Future<void> _iniciar() async {
+    if (_abriendoCamara) return;
+    _abriendoCamara = true;
+    _facialDisponible = FaceEmbedder.instance.listo;
+    try {
+      _camara = await Camara.instance.abrir();
+      _errorCamara = null;
+    } on CamaraError catch (e) {
+      _camara = null;
+      _errorCamara = e;
+    } finally {
+      _abriendoCamara = false;
+    }
+    if (!mounted) return;
+    setState(() {});
+    await _reanudar();
+  }
+
+  Future<void> _reanudar() async {
+    final c = _camara;
+    if (c == null || !_facialDisponible) return;
+    // El reconocimiento usa los cuadros del video: se guardan para analizar el último.
+    FaceAnalyzer.instance.guardarCuadros = true;
+    _cuadrosEstables = 0;
+    if (c.value.isStreamingImages) return; // ya corre: no se reinicia la cámara (eso tarda)
+    await c.startImageStream(_alCuadro);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // Al regresar de Ajustes (permiso activado) se vuelve a intentar sin tocar nada.
+    if (_errorCamara != null) {
+      _iniciar();
+    } else {
+      _reanudar();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _limpiarMensaje?.cancel();
+    Camara.instance.detenerStream();
+    super.dispose();
+  }
+
+  /// Cada cuadro: detección rápida. Tres cuadros seguidos con un rostro cerca y de frente → foto.
+  Future<void> _alCuadro(CameraImage imagen) async {
+    FaceAnalyzer.instance.alimentarVista(imagen, _camara!);
+    if (_procesando || _capturando) return;
+    _procesando = true;
+    try {
+      final entrada = FaceAnalyzer.instance.aInputImage(imagen, _camara!);
+      if (entrada == null) return;
+      final caras = await FaceAnalyzer.instance.detectarRapido(entrada);
+      final ancho = imagen.width < imagen.height ? imagen.width : imagen.height;
+      String? aviso;
+      if (caras.isEmpty) {
+        _cuadrosEstables = 0;
+        _mostrar(_rostroVisto ? 'Mira a la cámara' : 'Mira a la cámara',
+            'Te reconocemos en menos de un segundo, sin tocar nada', visto: false);
+        return;
+      }
+      if (caras.length > 1) {
+        aviso = 'Una persona a la vez';
+      } else {
+        final c = caras.first;
+        if (c.boundingBox.width < ancho * 0.28) {
+          aviso = 'Acércate un poco';
+        } else if ((c.headEulerAngleY ?? 0).abs() > 18 || (c.headEulerAngleX ?? 0).abs() > 18) {
+          aviso = 'Mira de frente a la cámara';
+        }
+      }
+      if (aviso != null) {
+        _cuadrosEstables = 0;
+        _mostrar(aviso, 'Mantente quieto un momento', visto: true);
+        return;
+      }
+      _cuadrosEstables++;
+      _mostrar('No te muevas…', 'Reconociendo', visto: true);
+      if (_cuadrosEstables >= 2) {
+        _capturando = true;
+        unawaited(_reconocer());
+      }
+    } catch (e) {
+      _cuadrosEstables = 0;
+      FaceAnalyzer.instance.diagnostico.value = 'Error en detección: $e';
+    } finally {
+      _procesando = false;
+    }
+  }
+
+  void _mostrar(String indicacion, String detalle, {required bool visto}) {
+    if (!mounted) return;
+    if (indicacion == _indicacion && detalle == _detalle && visto == _rostroVisto) return;
+    setState(() {
+      _indicacion = indicacion;
+      _detalle = detalle;
+      _rostroVisto = visto;
+    });
+  }
+
+  Future<void> _reconocer() async {
+    try {
+      // Se analiza el cuadro del video que acaba de verse estable: sin detener la cámara ni tomar foto.
+      final analisis = await FaceAnalyzer.instance.analizarUltimoCuadro();
+      if (analisis == null) return; // la cara se movió justo en ese cuadro: se reintenta solo
+      final e = EstadoKiosco.instance;
+      final todas = PlantillasStore.instance.todas;
+      if (todas.isEmpty) {
+        // La tablet no tiene rostros: se piden al servidor ahora mismo, sin esperar al siguiente ciclo.
+        FaceAnalyzer.instance.ultimoIntento.value = 'Cara detectada, pero la tablet no tiene rostros registrados';
+        unawaited(SyncService.instance.refrescarPlantillas());
+        _avisoTemporal('Esta tablet aún no tiene rostros', 'Registra tu rostro o usa tu PIN.');
+        return;
+      }
+      final m = FaceMatcher.mejor(analisis.vector, todas);
+      final hora = TimeOfDay.now().format(context);
+      FaceAnalyzer.instance.ultimoIntento.value = m == null
+          ? '$hora · sin parecido con nadie · calidad ${analisis.calidad.toStringAsFixed(2)}'
+          : '$hora · más parecido: ${m.empleado.nombre} · similitud ${m.similitud.toStringAsFixed(2)}'
+              ' (acepta desde ${e.umbralDudoso.toStringAsFixed(2)}) · calidad ${analisis.calidad.toStringAsFixed(2)}';
+      if (m == null || m.similitud < e.umbralDudoso) {
+        _avisoTemporal('No te reconocí', 'Acércate, mira de frente con buena luz, o usa tu PIN.');
+        return;
+      }
+      if (m.similitud < e.umbralCoincidencia) {
+        // Se parece, pero no lo suficiente: nunca se registra a nombre de alguien sin estar seguros.
+        // Se pide el PIN de esa persona; si no es ella, toca "No soy yo" y escribe su número.
+        FaceAnalyzer.instance.ultimoIntento.value = '${FaceAnalyzer.instance.ultimoIntento.value} · se pidió PIN';
+        await _abrir(PinScreen(
+          numero: m.empleado.numeroEmpleado,
+          nombre: m.empleado.nombre,
+          aviso: 'No estoy seguro de reconocerte. Si eres tú, confirma con tu PIN.',
+        ));
+        return;
+      }
+      final r = await ChecadaService.instance.conRostro(m, analisis);
+      await _mostrarResultado(r);
+    } on StateError catch (e) {
+      _avisoTemporal(e.message, 'Intenta de nuevo');
+    } on ApiError catch (e) {
+      _avisoTemporal(e.mensaje, 'Puedes usar tu PIN');
+    } catch (_) {
+      _avisoTemporal('Algo salió mal', 'Intenta de nuevo o usa tu PIN');
+    } finally {
+      _capturando = false;
+      _cuadrosEstables = 0;
+      if (mounted) await _reanudar();
+    }
+  }
+
+  void _avisoTemporal(String indicacion, String detalle) {
+    _mostrar(indicacion, detalle, visto: true);
+    _limpiarMensaje?.cancel();
+    _limpiarMensaje = Timer(const Duration(seconds: 3),
+        () => _mostrar('Mira a la cámara', 'Te reconocemos en menos de un segundo, sin tocar nada', visto: false));
+  }
+
+  Future<void> _mostrarResultado(ResultadoChecada r) async {
+    await Camara.instance.detenerStream();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ResultadoScreen(resultado: r)));
+  }
+
+  Future<void> _abrir(Widget pantalla) async {
+    _capturando = true;
+    await Camara.instance.detenerStream();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => pantalla));
+    // Espera a que la pantalla anterior termine de cerrarse (y suelte su stream) antes de retomar la cámara.
+    await Future.delayed(const Duration(milliseconds: 600));
+    _capturando = false;
+    if (mounted) await _reanudar();
+  }
+
+  /// Panel técnico para enderezar la imagen si la cara sale de lado en esta posición de la tablet.
+  Future<void> _ajustarCamara() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Tema.superficie,
+      barrierColor: Colors.black26,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Ajuste de cámara', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            const Text(
+                'Si la cara se ve de lado o de cabeza, toca «Girar 90°» hasta verla derecha. '
+                'Se guarda para esta posición de la tablet (vertical u horizontal).',
+                style: TextStyle(fontSize: 15, color: Tema.textoSuave)),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: Tema.fondo, borderRadius: BorderRadius.circular(12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('DIAGNÓSTICO', style: Tema.etiqueta),
+                const SizedBox(height: 8),
+                Builder(builder: (_) {
+                  final t = PlantillasStore.instance.todas;
+                  final n = t.fold<int>(0, (a, p) => a + p.vectores.length);
+                  return Text('Rostros en esta tablet: ${t.length} empleados · $n plantillas',
+                      style: const TextStyle(fontSize: 14));
+                }),
+                const SizedBox(height: 4),
+                ValueListenableBuilder<String>(
+                  valueListenable: FaceAnalyzer.instance.diagnostico,
+                  builder: (_, v, __) => Text('Detección: $v', style: const TextStyle(fontSize: 14, color: Tema.textoSuave)),
+                ),
+                const SizedBox(height: 4),
+                ValueListenableBuilder<String>(
+                  valueListenable: FaceAnalyzer.instance.ultimoIntento,
+                  builder: (_, v, __) => Text('Último intento: $v', style: const TextStyle(fontSize: 14, color: Tema.textoSuave)),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      await SyncService.instance.refrescarPlantillas();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    icon: const Icon(Icons.sync, color: Tema.texto),
+                    label: const Text('Descargar rostros ahora', style: TextStyle(color: Tema.texto)),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(
+                child: SizedBox(
+                  height: 56,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: Tema.acento, foregroundColor: Tema.fondo),
+                    onPressed: FaceAnalyzer.instance.girarManual,
+                    icon: const Icon(Icons.rotate_90_degrees_cw),
+                    label: const Text('Girar 90°', style: TextStyle(fontSize: 17)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 56,
+                  child: OutlinedButton(
+                    onPressed: FaceAnalyzer.instance.recalibrarPosicion,
+                    child: const Text('Automático', style: TextStyle(fontSize: 17, color: Tema.texto)),
+                  ),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 52,
+              child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Listo')),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final error = _errorCamara;
+    if (error != null) {
+      return Scaffold(
+        body: AvisoCamara(problema: error.problema, detalle: error.detalle, reintentar: _iniciar),
+      );
+    }
+    final c = _camara;
+    final chico = MediaQuery.sizeOf(context).shortestSide < 600; // celular
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(chico ? 12 : 24),
+          child: DosPaneles(
+            anchoLateral: chico ? 300 : 400,
+            separacion: chico ? 12 : 24,
+            flexPrincipal: 5,
+            flexLateral: 4,
+            anchoMaxVertical: 560,
+            principal: _panelCamara(c, chico),
+            lateral: ListenableBuilder(
+              listenable: EstadoKiosco.instance,
+              builder: (context, _) => LayoutBuilder(
+                // Si no cabe todo (celular o pantalla baja), el panel se compacta y se desliza: nunca se desborda.
+                builder: (context, r) => r.maxHeight < 640 ? _lateralCompacto(chico) : _lateralCompleto(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+  }
+
+  /// Cámara con el óvalo guía; el óvalo se ajusta al alto disponible.
+  Widget _panelCamara(CameraController? c, bool chico) {
+    return Container(
+      decoration: Tema.tarjeta(radio: chico ? 18 : 24),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(builder: (context, r) {
+        final alto = (r.maxHeight * 0.62).clamp(160.0, 380.0);
+        final ancho = alto * 0.79;
+        return Stack(fit: StackFit.expand, children: [
+          if (c != null && c.value.isInitialized) VistaCamara(controller: c),
+          Align(
+            alignment: const Alignment(0, -0.2),
+            child: AroGuia(
+              ancho: ancho,
+              alto: alto,
+              visto: _rostroVisto,
+              reconociendo: _indicacion == 'No te muevas…',
+            ),
+          ),
+          // Indicación en una píldora oscura: se lee con cualquier fondo.
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: chico ? 10 : 24,
+            child: Center(
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: chico ? 16 : 24, vertical: chico ? 8 : 12),
+                decoration: BoxDecoration(color: Tema.velo, borderRadius: BorderRadius.circular(chico ? 18 : 24)),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_indicacion,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: chico ? 20 : 28, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(_facialDisponible ? _detalle : 'Reconocimiento facial no disponible en esta tablet: usa tu PIN',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: chico ? 13 : 15, color: Tema.textoSuave)),
+                ]),
+              ),
+            ),
+          ),
+        ]);
+      }),
+    );
+  }
+
+  Widget _encabezado() {
+    final e = EstadoKiosco.instance;
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      const MarcaPresente(tamano: 34),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(e.sucursal.isEmpty ? 'Presente' : e.sucursal, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+      // Mantener presionado: ajuste técnico de la cámara y diagnóstico (no se anuncia al empleado).
+      GestureDetector(
+        onLongPress: _ajustarCamara,
+        child: Text('Tablet ${e.codigoDispositivo}', style: const TextStyle(fontSize: 13, color: Tema.textoTenue)),
+      ),
+      ])),
+    ]);
+  }
+
+  Widget _botonPin({double alto = 60}) => SizedBox(
+        height: alto,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+              backgroundColor: Tema.acento,
+              foregroundColor: Tema.fondo,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          onPressed: () => _abrir(const PinScreen()),
+          icon: const Icon(Icons.dialpad),
+          label: const Text('Checar con mi PIN', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        ),
+      );
+
+  /// Botones secundarios: se acomodan en varias líneas si no caben.
+  Widget _enlaces() => Wrap(spacing: 4, runSpacing: 0, children: [
+        TextButton(
+            onPressed: () => _abrir(const EnrolamientoScreen()),
+            child: const Text('Registrar mi rostro', style: TextStyle(color: Tema.textoSuave))),
+        TextButton(
+            onPressed: () => _abrir(const AcuerdoScreen()),
+            child: const Text('Firmar acuerdo', style: TextStyle(color: Tema.textoSuave))),
+      ]);
+
+  /// Fila de "Últimas checadas": iniciales, nombre, tipo y hora, con flecha de entrada o salida.
+  Widget _filaReciente(ChecadaReciente r) {
+    final (fondo, color, icono, tipo) = switch (r.tipo) {
+      'ENTRADA' => (Tema.acentoFondo, Tema.acentoTexto, Icons.south_east, 'Entrada'),
+      'SALIDA' => (Tema.salidaFondo, Tema.salida, Icons.north_east, 'Salida'),
+      _ => (Tema.avisoFondo, Tema.aviso, Icons.schedule, 'Guardada'),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(children: [
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: fondo, shape: BoxShape.circle),
+          child: Text(_iniciales(r.nombre), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(r.nombre, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            Text('$tipo · ${r.hora} · ${r.estado}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: Tema.textoTenue)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Icon(icono, size: 20, color: color),
+      ]),
+    );
+  }
+
+  static String _iniciales(String nombre) {
+    final partes = nombre.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (partes.isEmpty) return '?';
+    final a = partes.first[0];
+    final b = partes.length > 1 ? partes[1][0] : '';
+    return (a + b).toUpperCase();
+  }
+
+  /// Tablet con espacio: reloj grande, tarjeta del PIN y lista de últimas checadas.
+  Widget _lateralCompleto() {
+    final e = EstadoKiosco.instance;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _encabezado(),
+      const SizedBox(height: 16),
+      Container(padding: const EdgeInsets.all(20), decoration: Tema.tarjeta(), child: const Reloj()),
+      const SizedBox(height: 16),
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: Tema.tarjeta(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('¿La cámara no te reconoce?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          const Text('Teclea tu número y PIN; la tablet tomará tu foto.', style: TextStyle(fontSize: 14, color: Tema.textoSuave)),
+          const SizedBox(height: 12),
+          _botonPin(),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: Tema.tarjeta(),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('ÚLTIMAS CHECADAS', style: Tema.etiqueta),
+            const SizedBox(height: 10),
+            Expanded(
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                itemCount: e.recientes.length,
+                itemBuilder: (context, i) => _filaReciente(e.recientes[i]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 12),
+      _enlaces(),
+      const BarraEstado(),
+    ]);
+  }
+
+  /// Poco espacio (celular, o tablet chica en horizontal): lo esencial arriba y todo se desliza.
+  Widget _lateralCompacto(bool chico) {
+    final e = EstadoKiosco.instance;
+    return SingleChildScrollView(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _encabezado()),
+          // Reloj reducido para que quepa.
+          SizedBox(height: 56, child: FittedBox(alignment: Alignment.topRight, child: const Reloj())),
+        ]),
+        const SizedBox(height: 10),
+        _botonPin(alto: 52),
+        if (e.recientes.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          const Text('ÚLTIMAS CHECADAS', style: Tema.etiqueta),
+          const SizedBox(height: 8),
+          for (final r in e.recientes.take(3)) _filaReciente(r),
+        ],
+        const SizedBox(height: 4),
+        _enlaces(),
+        const BarraEstado(),
+      ]),
+    );
+  }
+}

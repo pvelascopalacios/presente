@@ -1,0 +1,22 @@
+# Secretos: nunca se suben
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
+
+# Generados y dependencias
+node_modules/
+dist/
+.angular/
+target/
+build/
+.dart_tool/
+.flutter-plugins*
+*.iml
+.idea/
+.vscode/
+*.zip

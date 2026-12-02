@@ -1,0 +1,72 @@
+# Entorno local completo: PostgreSQL, MinIO y la API.
+#   docker compose up -d --build   (la primera vez o cuando cambies código)
+#   docker compose up -d           (las demás veces)
+# Puertos en tu máquina: PostgreSQL 5435, MinIO 9100/9101, API 8082.
+services:
+  db:
+    image: postgres:16
+    container_name: checador-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-checador}
+      POSTGRES_USER: ${DB_OWNER_USER:-checador_owner}
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?Define DB_OWNER_PASSWORD en .env}
+      DB_APP_USER: ${DB_APP_USER:-checador_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Define DB_APP_PASSWORD en .env}
+      TZ: UTC
+    ports:
+      - "${DB_PORT:-5435}:5432"
+    volumes:
+      - checador-data:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Almacenamiento de fotos compatible con S3 para desarrollo.
+  # MinIO ya no publica imágenes en Docker Hub; se usa la de Chainguard (gratuita).
+  # Corre como root para poder escribir en el volumen. API en 9100.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: checador-minio
+    user: "0:0"
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-checador}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?Define S3_SECRET_KEY en .env}
+    ports:
+      - "9100:9000"
+      - "9101:9001"
+    volumes:
+      - checador-fotos:/data
+
+  # API Spring Boot. Toma el .env y cambia solo las direcciones, porque dentro de Docker
+  # la base es "db" y MinIO es "minio", no localhost.
+  api:
+    build: .
+    image: checador-api:local
+    container_name: checador-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      SERVER_PORT: "8082"
+      S3_ENDPOINT: http://minio:9000
+      # Los links de las fotos los abre tu navegador, que ve a MinIO en localhost:9100.
+      S3_ENDPOINT_PUBLICO: http://localhost:9100
+      TZ: UTC
+    ports:
+      - "${SERVER_PORT:-8082}:8082"
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
+volumes:
+  checador-data:
+  checador-fotos:
