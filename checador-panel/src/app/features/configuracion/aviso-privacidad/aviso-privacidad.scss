@@ -1,0 +1,116 @@
+.aviso {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tarjeta-cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.resumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--c-texto-suave);
+
+  .completo {
+    color: var(--c-ok-texto);
+    font-weight: 600;
+  }
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.incluye {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--c-borde-2);
+  font-size: 13px;
+  color: var(--c-texto-suave);
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.subtitulo {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.anteriores {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--c-borde);
+    font-size: 13px;
+  }
+}
+
+.enlace {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--c-primario, #4338ca);
+  font: 600 13px var(--f-texto);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.texto-aviso {
+  max-height: 60vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.qr-hoja {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+
+  strong {
+    font-size: 20px;
+  }
+
+  .liga {
+    font-size: 12px;
+    color: var(--c-texto-suave);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media print {
+  .botones {
+    display: none;
+  }
+}

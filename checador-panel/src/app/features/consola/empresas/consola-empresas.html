@@ -1,0 +1,444 @@
+<div class="pagina" (click)="masAbierto.set(false)">
+  <header class="encabezado">
+    <div>
+      <div class="ceja">
+        {{ plural(empresas().length, 'empresa', 'empresas') }} · {{ plural(kpis().empleados, 'empleado', 'empleados') }}
+      </div>
+      <h1 class="titulo">Empresas</h1>
+    </div>
+    @if (auth.puede('ALTA')) {
+      <a class="btn btn--primario btn--con-icono" routerLink="/consola/empresas/nueva">
+        <app-consola-icono nombre="nueva" [tamano]="17" /> Nueva empresa
+      </a>
+    }
+  </header>
+
+  <!-- Indicadores: el ingreso destaca; por cobrar y activas al lado -->
+  <section class="resumen tarjeta" aria-label="Resumen">
+    <div class="resumen-principal">
+      <div class="etiqueta">Ingreso mensual</div>
+      <div class="cifra cifra--grande">{{ pesos(kpis().cobro) }}</div>
+      @if (tendencia(); as t) {
+        <svg class="tendencia" viewBox="0 0 120 32" preserveAspectRatio="none" role="img" [attr.aria-label]="t.nota">
+          <polygon [attr.points]="t.area" class="tendencia-area"></polygon>
+          <polyline [attr.points]="t.puntos" class="tendencia-linea" [class.tendencia-linea--baja]="!t.sube"></polyline>
+        </svg>
+        <div class="nota-cifra" [class.nota-cifra--sube]="t.sube" [class.nota-cifra--baja]="!t.sube">{{ t.nota }}</div>
+      } @else {
+        <div class="nota-cifra">Mensualidades y renta de equipos, sin IVA</div>
+      }
+    </div>
+    <div class="resumen-lado">
+      <div class="dato">
+        <div class="etiqueta">Por cobrar</div>
+        <div class="cifra" [class.cifra--aviso]="kpis().porCobrar > 0 && kpis().vencidas === 0" [class.cifra--error]="kpis().vencidas > 0">
+          {{ pesos(kpis().porCobrar) }}
+        </div>
+        <div class="nota-cifra">
+          @if (kpis().vencidas > 0) {
+            {{ plural(kpis().vencidas, 'vencida', 'vencidas') }} ·
+          }
+          {{ kpis().porVencer }} por vencer
+        </div>
+      </div>
+      <div class="dato">
+        <div class="etiqueta">Activas</div>
+        <div class="cifra">{{ kpis().activas }}</div>
+        <div class="nota-cifra">{{ kpis().enPrueba }} en prueba · {{ plural(kpis().suspendidas, 'suspendida', 'suspendidas') }}</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="columnas">
+    <!-- Lista -->
+    <section class="tarjeta lista" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista" class="sr-only">Lista de empresas</h2>
+      <div class="lista-cabeza">
+        <div class="pestanas" role="group" aria-label="Filtrar empresas">
+          @for (f of filtros; track f.id) {
+            <button type="button" class="pestana" [attr.aria-pressed]="filtro() === f.id" (click)="filtro.set(f.id)">
+              {{ f.texto }}
+              @if (conteos()[f.id] > 0) {
+                <span class="pestana-conteo">{{ conteos()[f.id] }}</span>
+              }
+            </button>
+          }
+        </div>
+        <div class="buscar">
+          <app-consola-icono nombre="buscar" [tamano]="16" />
+          <label for="buscar-empresa" class="sr-only">Buscar empresa</label>
+          <input id="buscar-empresa" type="search" placeholder="Nombre, RFC o dirección" (input)="buscar($event)">
+        </div>
+      </div>
+
+      @if (cargando()) {
+        <ul class="filas" aria-hidden="true">
+          @for (i of [1, 2, 3]; track i) {
+            <li class="fila fila--esqueleto"><span class="esq esq--avatar"></span><span class="esq esq--texto"></span></li>
+          }
+        </ul>
+      } @else if (visibles().length === 0) {
+        <div class="vacio">
+          @if (empresas().length === 0) {
+            <strong>Aún no hay empresas</strong>
+            <span>Da de alta la primera para empezar a cobrar.</span>
+            @if (auth.puede('ALTA')) {
+              <a class="btn btn--primario" routerLink="/consola/empresas/nueva">Nueva empresa</a>
+            }
+          } @else {
+            <strong>Nada con este filtro</strong>
+            <span>Prueba con otro filtro o búsqueda.</span>
+          }
+        </div>
+      } @else {
+        <ul class="filas">
+          @for (f of visibles(); track f.e.empresaId) {
+            <li>
+              <button type="button" class="fila" [class.fila--elegida]="seleccionadaId() === f.e.empresaId"
+                      [attr.aria-current]="seleccionadaId() === f.e.empresaId ? 'true' : null" (click)="seleccionar(f.e.empresaId)">
+                <span [class]="'avatar avatar--' + f.tono" aria-hidden="true">{{ f.iniciales }}</span>
+                <span class="fila-datos">
+                  <span class="fila-nombre">{{ f.e.nombre }}</span>
+                  <span class="fila-resumen">{{ f.resumen }}</span>
+                </span>
+                <span class="fila-cobro">
+                  <span class="fila-monto">{{ f.e.plan ? pesos(f.e.totalMensual) : '—' }}</span>
+                  <span [class]="'pastilla pastilla--' + f.pagoClase">{{ f.pagoTexto }}</span>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+        <p class="pie-lista">Montos al mes sin IVA: mensualidad del plan y renta de los equipos rentados.</p>
+      }
+    </section>
+
+    <!-- Detalle -->
+    <aside class="tarjeta detalle" aria-labelledby="titulo-detalle" aria-live="polite">
+      @if (sel(); as e) {
+        <div class="detalle-cabeza">
+          <span [class]="'avatar avatar--grande avatar--' + selTono()" aria-hidden="true">{{ selIniciales() }}</span>
+          <div class="detalle-nombre">
+            <h2 id="titulo-detalle">{{ e.nombre }}</h2>
+            <div class="secundario">
+              {{ e.rfc ?? 'Sin RFC' }} ·
+              <a [href]="e.direccionPanel" target="_blank" rel="noopener">{{ e.direccionPanel.replace('https://', '') }}</a>
+            </div>
+          </div>
+          @if (auth.puede('COBRANZA') || auth.puede('SOPORTE')) {
+            <div class="mas" (click)="$event.stopPropagation()">
+              <button type="button" class="icono-boton" aria-label="Más acciones" aria-haspopup="menu" [attr.aria-expanded]="masAbierto()"
+                      (click)="alternarMas()">
+                <span aria-hidden="true">⋯</span>
+              </button>
+              @if (masAbierto()) {
+                <div class="mas-menu" role="menu">
+                  @if (auth.puede('COBRANZA')) {
+                    <button type="button" role="menuitem" [disabled]="trabajando()" (click)="desdeMas(abrirPlan.bind(this))">
+                      {{ e.plan ? 'Cambiar plan' : 'Asignar plan' }}
+                    </button>
+                  }
+                  @if (auth.puede('SOPORTE')) {
+                    <button type="button" role="menuitem" [disabled]="trabajando()" (click)="desdeMas(restablecerRh.bind(this))">
+                      Restablecer acceso de RH
+                    </button>
+                  }
+                  @if (auth.puede('COBRANZA')) {
+                    @if (e.activo) {
+                      <button type="button" role="menuitem" class="peligro" [disabled]="trabajando()" (click)="desdeMas(abrirSuspender.bind(this))">
+                        Suspender empresa
+                      </button>
+                    } @else {
+                      <button type="button" role="menuitem" [disabled]="trabajando()" (click)="desdeMas(reactivar.bind(this))">
+                        Reactivar empresa
+                      </button>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        @if (cobroSel(); as c) {
+          <div [class]="'cobro cobro--' + c.clase">
+            <div class="cobro-texto">
+              <strong>{{ c.titulo }}</strong>
+              <span>{{ c.texto }}</span>
+            </div>
+            @if (c.pago && auth.puede('COBRANZA') && e.plan) {
+              <button type="button" class="btn btn--chico btn--primario" [disabled]="trabajando()" (click)="abrirPago()">Registrar pago</button>
+            } @else if (!e.plan && auth.puede('COBRANZA')) {
+              <button type="button" class="btn btn--chico" [disabled]="trabajando()" (click)="abrirPlan()">Asignar plan</button>
+            }
+          </div>
+        }
+
+        <div class="pestanas-detalle" role="tablist" aria-label="Detalle de la empresa">
+          <button type="button" role="tab" [attr.aria-selected]="pestana() === 'RESUMEN'" (click)="elegirPestana('RESUMEN')">Resumen</button>
+          <button type="button" role="tab" [attr.aria-selected]="pestana() === 'PAGOS'" (click)="elegirPestana('PAGOS')">
+            Pagos @if (detalle()?.pagos?.length) {<span class="pestana-conteo">{{ detalle()!.pagos.length }}</span>}
+          </button>
+          <button type="button" role="tab" [attr.aria-selected]="pestana() === 'EQUIPOS'" (click)="elegirPestana('EQUIPOS')">
+            Equipos @if (e.tablets > 0) {<span class="pestana-conteo">{{ e.tablets }}</span>}
+            @if (avisoEquipos()) {<span class="punto-aviso" aria-label="Revisar"></span>}
+          </button>
+        </div>
+
+        @switch (pestana()) {
+          @case ('RESUMEN') {
+            <div class="mosaico">
+              <div class="mosaico-dato">
+                <span class="etiqueta">Plan</span>
+                <strong>{{ e.plan ? PLAN_TEXTO[e.plan] : 'Sin plan' }}</strong>
+                <span class="secundario">
+                  @if (e.plan) {
+                    {{ pesos(e.mensualidad) }} · {{ e.periodicidad === 'ANUAL' ? 'anual' : 'mensual' }}
+                  } @else {
+                    Asígnale uno
+                  }
+                </span>
+              </div>
+              <div class="mosaico-dato">
+                <span class="etiqueta">Empleados</span>
+                @if (e.limiteEmpleados !== null) {
+                  <strong>{{ e.empleados }} de {{ e.limiteEmpleados }}</strong>
+                  <div class="barra" role="img" [attr.aria-label]="e.empleados + ' de ' + e.limiteEmpleados + ' del plan'">
+                    <div class="barra-relleno" [class.barra-relleno--excede]="e.empleados > e.limiteEmpleados"
+                         [style.width.%]="e.empleados >= e.limiteEmpleados ? 100 : (e.empleados * 100) / e.limiteEmpleados"></div>
+                  </div>
+                } @else {
+                  <strong>{{ e.empleados }}</strong>
+                  <span class="secundario">activos</span>
+                }
+              </div>
+              <div class="mosaico-dato">
+                <span class="etiqueta">Equipos</span>
+                <strong>{{ equiposTexto() }}</strong>
+                <span class="secundario">
+                  {{ e.tablets > 0 ? 'conexión ' + haceCuanto(e.tabletUltimaConexion) : 'Aún no registra' }}
+                </span>
+              </div>
+              <div class="mosaico-dato">
+                <span class="etiqueta">Cliente desde</span>
+                <strong>{{ fecha(e.creadoEn) }}</strong>
+                <span class="secundario">{{ plural(e.sucursales, 'sucursal', 'sucursales') }}</span>
+              </div>
+            </div>
+            <dl class="lineas">
+              <div><dt>RH</dt><dd class="romper">{{ e.adminCorreo ?? 'Sin usuario de RH activo' }}</dd></div>
+              <div><dt>Al mes</dt><dd>{{ e.plan ? pesos(e.totalMensual) : '—' }}{{ e.tabletsRenta > 0 ? ' (incluye ' + pesos(e.rentaTablets) + ' de renta)' : '' }}</dd></div>
+              <div><dt>Suspensión</dt>
+                <dd>{{ !e.suspensionAutomatica ? 'Solo manual' : 'Automática a los ' + plural(e.diasGracia, 'día', 'días') + ' de vencido' }}</dd>
+              </div>
+            </dl>
+          }
+
+          @case ('PAGOS') {
+            @if (detalle()?.pagos?.length) {
+              <ul class="pagos">
+                @for (p of detalle()!.pagos; track p.pagoId) {
+                  <li>
+                    <span class="pago-datos">
+                      <strong>{{ CONCEPTO_TEXTO[p.concepto] }}</strong>
+                      <span class="secundario">
+                        {{ fecha(p.fecha) }} · {{ METODO_TEXTO[p.metodo] }}{{ p.referencia ? ' · ' + p.referencia : '' }}
+                        @if (p.cubreHasta) { · cubre hasta {{ fecha(p.cubreHasta) }} }
+                      </span>
+                    </span>
+                    <span class="pago-monto">{{ pesosCentavos(p.monto) }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <div class="vacio vacio--chico">
+                <strong>Sin pagos todavía</strong>
+                @if (auth.puede('COBRANZA') && e.plan) {
+                  <button type="button" class="btn btn--chico" (click)="abrirPago()">Registrar el primero</button>
+                }
+              </div>
+            }
+          }
+
+          @case ('EQUIPOS') {
+            @if (avisoEquipos(); as av) {
+              <div class="cobro cobro--aviso">
+                <div class="cobro-texto"><span>{{ av }}</span></div>
+                @if (auth.puede('COBRANZA')) {
+                  <button type="button" class="btn btn--chico" [disabled]="trabajando()" (click)="confirmarEquipos()">Ya revisé</button>
+                }
+              </div>
+            }
+            @if (detalle()?.equipos?.length) {
+              <ul class="equipos">
+                @for (q of detalle()!.equipos; track q.dispositivoId) {
+                  <li [class.equipo--inactivo]="!q.activo">
+                    <span class="equipo-datos">
+                      <strong>{{ q.codigo }}{{ q.nombre ? ' · ' + q.nombre : '' }}</strong>
+                      <span class="secundario">
+                        {{ TIPO_EQUIPO[q.tipo] }} · {{ q.sucursal }} ·
+                        {{ !q.activo ? 'desactivado' : !q.vinculado ? 'sin vincular' : 'conexión ' + haceCuanto(q.ultimaConexion) }}
+                      </span>
+                    </span>
+                    <select [attr.aria-label]="'Propiedad de ' + q.codigo" [value]="q.propiedad"
+                            [disabled]="trabajando() || !q.activo || !auth.puede('COBRANZA')" (change)="cambiarPropiedad(q, $event)">
+                      <option value="RENTA">Rentado</option>
+                      <option value="PROPIO">Propio</option>
+                    </select>
+                  </li>
+                }
+              </ul>
+              <p class="pie-lista">Solo los rentados y activos se cobran. Los celulares personales de los empleados no aparecen aquí.</p>
+            } @else {
+              <div class="vacio vacio--chico">
+                <strong>Sin equipos</strong>
+                <span>Cuando RH registre una tablet o un celular de cuadrilla, entra como rentado.</span>
+              </div>
+            }
+          }
+        }
+      } @else if (cargandoDetalle()) {
+        <div class="esq esq--bloque" aria-hidden="true"></div>
+        <p class="sr-only">Cargando…</p>
+      } @else {
+        <div class="vacio">
+          <strong>Elige una empresa</strong>
+          <span>Su plan, pagos y equipos aparecen aquí.</span>
+        </div>
+      }
+    </aside>
+  </div>
+</div>
+
+<!-- Registrar pago -->
+<app-modal #modalPago titulo="Registrar pago">
+  <form class="formulario" [formGroup]="formPago" (ngSubmit)="guardarPago()" novalidate>
+    <p class="nota">{{ sel()?.nombre }} · próximo cobro {{ fecha(sel()?.proximoCobro) }}</p>
+    <div class="dos">
+      <div class="campo">
+        <label for="p-fecha">Fecha del pago</label>
+        <input id="p-fecha" type="date" formControlName="fecha" [attr.aria-invalid]="invalidoPago('fecha')">
+      </div>
+      <div class="campo">
+        <label for="p-concepto">Concepto</label>
+        <select id="p-concepto" formControlName="concepto" (change)="cambioConcepto()">
+          @for (c of conceptos; track c) {
+            <option [value]="c">{{ CONCEPTO_TEXTO[c] }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="p-monto">Monto (sin IVA)</label>
+        <input id="p-monto" type="number" min="0.01" step="0.01" formControlName="monto" [attr.aria-invalid]="invalidoPago('monto')">
+        @if (invalidoPago('monto')) {
+          <span class="campo-error">Escribe un monto mayor a cero.</span>
+        }
+      </div>
+      <div class="campo">
+        <label for="p-metodo">Método</label>
+        <select id="p-metodo" formControlName="metodo">
+          @for (m of metodos; track m) {
+            <option [value]="m">{{ METODO_TEXTO[m] }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    <div class="campo">
+      <label for="p-ref">Referencia (opcional)</label>
+      <input id="p-ref" formControlName="referencia" maxlength="120" placeholder="Folio de la transferencia">
+    </div>
+    <p class="nota">Una mensualidad adelanta el próximo cobro un mes; un pago anual, doce. Si la empresa estaba suspendida
+      por falta de pago y con esto queda al corriente, se reactiva sola. Los pagos no se pueden borrar.</p>
+    <div class="botones">
+      <button type="button" class="btn" (click)="modalPago.cerrar()">Cancelar</button>
+      <button type="submit" class="btn btn--primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Registrar pago' }}</button>
+    </div>
+  </form>
+</app-modal>
+
+<!-- Cambiar plan -->
+<app-modal #modalPlan titulo="Plan y cobro">
+  <form class="formulario" [formGroup]="formPlan" (ngSubmit)="guardarPlan()" novalidate>
+    <p class="nota">{{ sel()?.nombre }} · {{ sel()?.empleados }} empleados activos</p>
+    <fieldset class="planes">
+      <legend class="sr-only">Plan</legend>
+      @for (p of planesLista; track p) {
+        <label class="plan-opcion" [class.plan-opcion--activa]="formPlan.controls.plan.value === p">
+          <input type="radio" formControlName="plan" [value]="p">
+          <span class="plan-nombre">{{ PLAN_TEXTO[p] }}</span>
+        </label>
+      }
+    </fieldset>
+    <div class="dos">
+      <div class="campo">
+        <label for="s-per">Forma de pago</label>
+        <select id="s-per" formControlName="periodicidad">
+          <option value="MENSUAL">Mensual</option>
+          <option value="ANUAL">Anual</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="s-cobro">Próximo cobro</label>
+        <input id="s-cobro" type="date" formControlName="proximoCobro" [attr.aria-invalid]="invalidoPlan('proximoCobro')">
+      </div>
+      <div class="campo">
+        <label for="s-prueba">Prueba hasta (opcional)</label>
+        <input id="s-prueba" type="date" formControlName="pruebaHasta">
+      </div>
+      <div class="campo">
+        <label for="s-gracia">Días de gracia</label>
+        <input id="s-gracia" type="number" min="0" max="90" formControlName="diasGracia" [attr.aria-invalid]="invalidoPlan('diasGracia')">
+      </div>
+      <label class="casilla">
+        <input type="checkbox" formControlName="suspensionAutomatica">
+        Suspender sola si no paga
+      </label>
+    </div>
+    <div class="campo">
+      <label for="s-notas">Notas (opcional)</label>
+      <textarea id="s-notas" formControlName="notas" maxlength="500"></textarea>
+    </div>
+    <p class="total">{{ totalPlan() }}</p>
+    <div class="botones">
+      <button type="button" class="btn" (click)="modalPlan.cerrar()">Cancelar</button>
+      <button type="submit" class="btn btn--primario" [disabled]="trabajando()">{{ trabajando() ? 'Guardando…' : 'Guardar plan' }}</button>
+    </div>
+  </form>
+</app-modal>
+
+<!-- Suspender -->
+<app-modal #modalSuspender titulo="Suspender empresa">
+  <div class="formulario">
+    <p>¿Suspender <strong>{{ sel()?.nombre }}</strong>?</p>
+    <ul class="lista-puntos">
+      <li>Nadie podrá entrar a su panel y se cierran las sesiones abiertas.</li>
+      <li>Sus tablets siguen guardando checadas.</li>
+      <li>No se borra ningún dato. Al reactivarla, todo sigue igual.</li>
+    </ul>
+    <div class="botones">
+      <button type="button" class="btn" (click)="modalSuspender.cerrar()">Cancelar</button>
+      <button type="button" class="btn btn--peligro" [disabled]="trabajando()" (click)="suspender()">Suspender</button>
+    </div>
+  </div>
+</app-modal>
+
+<!-- Acceso de RH -->
+<app-modal #modalAcceso titulo="Contraseña temporal de RH" (cerrado)="acceso.set(null)">
+  @if (acceso(); as a) {
+    <div class="formulario">
+      <p>Entrégale esto al RH de <strong>{{ sel()?.nombre }}</strong>:</p>
+      <dl class="datos">
+        <dt>Dirección</dt>
+        <dd class="romper">{{ sel()?.direccionPanel }}</dd>
+        <dt>Correo</dt>
+        <dd class="romper">{{ a.correo }}</dd>
+      </dl>
+      <div class="contrasena">{{ a.contrasenaTemporal }}</div>
+      <p class="nota">No se vuelve a mostrar. Al entrar, el panel le pedirá cambiarla.</p>
+      <div class="botones">
+        <button type="button" class="btn" (click)="copiarAcceso()">Copiar datos de acceso</button>
+        <button type="button" class="btn btn--primario" (click)="cerrarAcceso()">Listo</button>
+      </div>
+    </div>
+  }
+</app-modal>

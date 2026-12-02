@@ -1,0 +1,173 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Quién entra al panel y qué puede ver</div>
+      <h1 class="pagina-titulo">Usuarios del panel</h1>
+    </div>
+    <button type="button" class="btn btn--primario" (click)="nuevo()"><app-consola-icono nombre="persona" [tamano]="17" /> Nuevo usuario</button>
+  </header>
+
+  <section class="tarjeta lista" aria-label="Usuarios">
+    <div class="lista-cabeza">
+      <div class="filtros" role="group" aria-label="Filtrar por rol">
+        <button type="button" class="filtro" [attr.aria-pressed]="filtroRol() === 'TODOS'" (click)="filtroRol.set('TODOS')">Todos <span class="filtro-n">{{ conteos().todos }}</span></button>
+        <button type="button" class="filtro" [attr.aria-pressed]="filtroRol() === 'ADMIN_RH'" (click)="filtroRol.set('ADMIN_RH')">RH <span class="filtro-n">{{ conteos().rh }}</span></button>
+        <button type="button" class="filtro" [attr.aria-pressed]="filtroRol() === 'JEFE_AREA'" (click)="filtroRol.set('JEFE_AREA')">Jefes de área <span class="filtro-n">{{ conteos().jefes }}</span></button>
+      </div>
+      <label class="buscar">
+        <app-consola-icono nombre="buscar" [tamano]="15" />
+        <input type="search" placeholder="Nombre o correo" aria-label="Buscar usuario" [value]="busqueda()" (input)="busqueda.set(leerValor($event))">
+      </label>
+    </div>
+
+    @if (cargando() && usuarios().length === 0) {
+      <div class="esqueletos" aria-hidden="true">
+        @for (i of [1, 2, 3]; track i) {
+          <div class="esq"></div>
+        }
+      </div>
+    } @else if (filas().length === 0) {
+      <div class="vacio">Ningún usuario coincide.</div>
+    } @else {
+      <div class="encabezados" aria-hidden="true"><span>Usuario</span><span>Rol y alcance</span><span>Estado</span><span>Último acceso</span><span></span></div>
+      <ul class="filas">
+        @for (f of filas(); track f.u.usuarioId) {
+          <li>
+            <div class="fila" role="button" tabindex="0" [class.fila--inactivo]="!f.u.activo" [class.fila--yo]="f.u.esYo"
+                 [class.fila--elegida]="panelAbierto() && editando()?.usuarioId === f.u.usuarioId"
+                 [attr.aria-label]="'Abrir ' + f.nombre" (click)="editar(f.u)" (keydown.enter)="editar(f.u)">
+              <span class="usuario">
+                <span [class]="'avatar-us avatar-us--' + f.u.rol" aria-hidden="true">{{ f.u.rol === 'ADMIN_RH' && !f.u.empleado ? 'RH' : f.ini }}</span>
+                <span class="usuario-texto">
+                  <span class="nombre">{{ f.nombre }}@if (f.u.esYo) {<span class="tu"> (tú)</span>}</span>
+                  <span class="secundario">{{ f.u.correo }}</span>
+                </span>
+              </span>
+              <span class="rol-celda">
+                <span [class]="'chip-rol chip-rol--' + f.u.rol">{{ f.rolTexto }}</span>
+                <span class="secundario alcance" [class.alcance--aviso]="f.sinAreas">{{ f.alcance }}</span>
+              </span>
+              <span class="estado-celda">
+                <span [class]="'estado estado--' + f.estadoClase">{{ f.estadoTexto }}</span>
+                @if (f.estadoNota) {
+                  <span class="secundario">{{ f.estadoNota }}</span>
+                }
+              </span>
+              <span class="texto-2 acceso">{{ f.acceso }}</span>
+              <span class="fila-accion">
+                @if (f.estado === 'BLOQUEADO' || f.estado === 'INACTIVO') {
+                  <button type="button" class="btn btn--chico" [disabled]="ocupado()" (click)="accionRapida(f, $event)">
+                    {{ f.estado === 'BLOQUEADO' ? 'Desbloquear' : 'Reactivar' }}
+                  </button>
+                } @else {
+                  <app-consola-icono class="flecha" nombre="derecha" [tamano]="16" />
+                }
+              </span>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+    <p class="pie">Siempre debe quedar al menos un usuario de RH activo. Nadie puede desactivarse ni quitarse el rol a sí mismo.</p>
+  </section>
+</div>
+
+<!-- ================= Usuario (panel lateral) ================= -->
+<app-panel-lateral [titulo]="editando() ? (editando()!.empleado ?? editando()!.correo) : 'Nuevo usuario'" ancho="480px"
+                   [abierto]="panelAbierto()" (cerrado)="cerrarPanel()">
+  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+    <fieldset class="opciones-rol" [disabled]="editando()?.esYo">
+      <legend>Rol</legend>
+      <label class="opcion-rol" [class.elegida]="rolElegido() === 'JEFE_AREA'">
+        <input id="us-rol-JEFE_AREA" type="radio" formControlName="rol" value="JEFE_AREA">
+        <span>
+          <strong>Jefe de área</strong>
+          <span class="opcion-texto">Solo la gente de las áreas que dirige: ve sus checadas y jornadas, y aprueba o rechaza sus incidencias. Se liga a un empleado que sea jefe de un área.</span>
+        </span>
+      </label>
+      <label class="opcion-rol" [class.elegida]="rolElegido() === 'ADMIN_RH'">
+        <input id="us-rol-ADMIN_RH" type="radio" formControlName="rol" value="ADMIN_RH">
+        <span>
+          <strong>Administrador de RH</strong>
+          <span class="opcion-texto">Todo el panel: empleados, turnos, tablets, correcciones, reportes, configuración y usuarios.</span>
+        </span>
+      </label>
+      @if (editando()?.esYo) {
+        <span class="nota">No puedes cambiar tu propio rol.</span>
+      }
+    </fieldset>
+
+    <div class="campo">
+      <label for="us-emp">Empleado @if (rolElegido() === 'ADMIN_RH') {<span class="opcional">(opcional)</span>}</label>
+      <select id="us-emp" formControlName="empleadoId" (change)="alElegirEmpleado()" [attr.aria-invalid]="invalido('empleadoId')">
+        <option [ngValue]="0">{{ rolElegido() === 'ADMIN_RH' ? 'Sin empleado ligado' : 'Elige el empleado' }}</option>
+        @for (e of empleadosLibres(); track e.empleadoId) {
+          <option [ngValue]="e.empleadoId">{{ e.nombreCompleto }} · {{ e.numeroEmpleado }}</option>
+        }
+      </select>
+      @if (invalido('empleadoId')) {
+        <span class="campo-error">{{ erroresCampo()['empleadoId'] || 'Un jefe de área se liga a su empleado.' }}</span>
+      } @else if (rolElegido() === 'JEFE_AREA' && jefaturaElegida(); as j) {
+        <span [class]="j.ok ? 'jefatura jefatura--ok' : 'jefatura jefatura--aviso'">{{ j.texto }}</span>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="us-correo">Correo para entrar</label>
+      <input id="us-correo" type="email" formControlName="correo" maxlength="160" autocomplete="off"
+             placeholder="nombre@empresa.mx" [attr.aria-invalid]="invalido('correo')">
+      @if (invalido('correo')) {
+        <span class="campo-error">{{ erroresCampo()['correo'] || 'Escribe un correo válido.' }}</span>
+      }
+    </div>
+
+    @if (errorForm()) {
+      <div class="banda banda--error" role="alert">{{ errorForm() }}</div>
+    }
+
+    <button type="submit" class="btn btn--primario" [disabled]="guardando()">
+      @if (guardando()) {
+        Guardando…
+      } @else {
+        {{ editando() ? 'Guardar cambios' : 'Crear y generar contraseña' }}
+      }
+    </button>
+
+    @if (editando(); as u) {
+      <div class="detalle-usuario">
+        <div><span>Creado</span><strong>{{ fechaHora(u.creadoEn) }}</strong></div>
+        <div><span>Último acceso</span><strong>{{ fechaHora(u.ultimoAcceso) }}</strong></div>
+      </div>
+      @if (!u.esYo) {
+        <div class="acciones-usuario">
+          @if (u.activo) {
+            <button type="button" class="btn" [disabled]="ocupado()" (click)="restablecer(u)">Restablecer contraseña</button>
+          }
+          @if (bloqueado(u)) {
+            <button type="button" class="btn" [disabled]="ocupado()" (click)="desbloquear(u)">Desbloquear</button>
+          }
+          <button type="button" class="btn" [class.btn--peligro]="u.activo" [disabled]="ocupado()" (click)="cambiarEstado(u)">
+            {{ u.activo ? 'Desactivar' : 'Reactivar' }}
+          </button>
+        </div>
+      } @else {
+        <p class="nota">Para tu propia contraseña usa “Cambiar mi contraseña”.</p>
+      }
+    }
+  </form>
+</app-panel-lateral>
+
+<!-- ================= Contraseña temporal ================= -->
+<app-panel-lateral titulo="Contraseña temporal" ancho="440px" [abierto]="!!temporal()" (cerrado)="cerrarTemporal()">
+  @if (temporal(); as t) {
+    <div class="temporal" aria-live="polite">
+      <p class="texto-2">Para <strong>{{ t.usuario.empleado ?? t.usuario.correo }}</strong>, que entra con <strong>{{ t.usuario.correo }}</strong>.</p>
+      <div class="temporal-valor">{{ t.contrasenaTemporal }}</div>
+      <div class="botones">
+        <button type="button" class="btn" (click)="copiar()">Copiar</button>
+        <button type="button" class="btn btn--primario" (click)="cerrarTemporal()">Listo</button>
+      </div>
+      <p class="nota">Entrégasela en persona o dísela por teléfono. Al entrar, el panel le pedirá cambiarla. No se vuelve a mostrar.</p>
+    </div>
+  }
+</app-panel-lateral>

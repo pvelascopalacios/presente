@@ -1,0 +1,243 @@
+<div class="pagina" (click)="masAbierto.set(false)">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Horas por día y topes de la LFT</div>
+      <h1 class="pagina-titulo">Jornadas y alertas</h1>
+    </div>
+    <div class="acciones">
+      <div class="semana-nav">
+        <button type="button" class="nav-boton" aria-label="Semana anterior" (click)="moverSemana(-1)">
+          <app-consola-icono nombre="izquierda" [tamano]="16" />
+        </button>
+        <span class="semana-rango" aria-live="polite">{{ rango() }}</span>
+        <button type="button" class="nav-boton" aria-label="Semana siguiente" [disabled]="esFutura()" (click)="moverSemana(1)">
+          <app-consola-icono nombre="derecha" [tamano]="16" />
+        </button>
+      </div>
+      @if (!esSemanaActual()) {
+        <button type="button" class="enlace-boton" (click)="irAHoy()">Esta semana</button>
+      }
+      @if (auth.esRh()) {
+        <div class="mas" (click)="$event.stopPropagation()">
+          <button type="button" class="btn btn--icono" aria-label="Más acciones" aria-haspopup="menu" [attr.aria-expanded]="masAbierto()"
+                  (click)="masAbierto.set(!masAbierto())">⋯</button>
+          @if (masAbierto()) {
+            <div class="mas-menu" role="menu">
+              <button type="button" role="menuitem" [disabled]="enviando()" (click)="recalcular()">
+                <app-consola-icono nombre="recargar" [tamano]="16" />
+                <span>
+                  <strong>Recalcular semana</strong>
+                  <span class="secundario">Vuelve a calcular jornadas y alertas del {{ rango() }}</span>
+                </span>
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </header>
+
+  <nav class="pestanas" role="tablist" aria-label="Jornadas y alertas">
+    <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'SEMANA'" (click)="pestana.set('SEMANA')">
+      Semana <span class="pestana-n">{{ conteos().TODOS }}</span>
+    </button>
+    <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'ALERTAS'" (click)="pestana.set('ALERTAS')">
+      Alertas <span class="pestana-n" [class.pestana-n--error]="nAbiertas() > 0">{{ nAbiertas() }}</span>
+    </button>
+  </nav>
+
+  @if (pestana() === 'SEMANA') {
+    <div class="columnas">
+      <section class="tarjeta semana" aria-label="Horas por día">
+        <div class="semana-cabeza">
+          <div class="filtros" role="group" aria-label="Filtrar">
+            <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'TODOS'" (click)="filtro.set('TODOS')">Todos <span class="filtro-n">{{ conteos().TODOS }}</span></button>
+            <button type="button" class="filtro filtro--aviso" [attr.aria-pressed]="filtro() === 'TOPE'" (click)="filtro.set('TOPE')">Cerca del tope <span class="filtro-n">{{ conteos().TOPE }}</span></button>
+            <button type="button" class="filtro filtro--error" [attr.aria-pressed]="filtro() === 'FALTAS'" (click)="filtro.set('FALTAS')">Con faltas <span class="filtro-n">{{ conteos().FALTAS }}</span></button>
+          </div>
+          <label class="orden">
+            <span>Ordenar:</span>
+            <select [value]="orden()" (change)="elegirOrden($event)">
+              @for (o of ordenes; track o.id) {
+                <option [value]="o.id" [selected]="orden() === o.id">{{ o.texto }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        @if (cargando() && filas().length === 0) {
+          <div class="esqueletos" aria-hidden="true">
+            @for (i of [1, 2, 3, 4]; track i) {
+              <div class="esq"></div>
+            }
+          </div>
+        } @else if (filas().length === 0) {
+          <div class="vacio">{{ conteos().TODOS === 0 ? 'No hay empleados activos.' : 'Nadie coincide con el filtro.' }}</div>
+        } @else {
+          <div class="tabla-contenedor">
+            <table class="mapa">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-nombre">Empleado</th>
+                  @for (d of cabecerasDias(); track d.fecha) {
+                    <th scope="col" class="col-dia" [class.col-dia--hoy]="d.esHoy">{{ d.texto }}</th>
+                  }
+                  <th scope="col" class="num">Extra</th>
+                  <th scope="col" class="col-tope">Tope de extra</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of filas(); track f.id) {
+                  <tr [class.fila--elegida]="elegidoId() === f.id" (click)="seleccionar(f.id)">
+                    <th scope="row" class="col-nombre">
+                      <button type="button" class="nombre-btn" [attr.aria-pressed]="elegidoId() === f.id" (click)="seleccionar(f.id); $event.stopPropagation()">
+                        <span class="nombre">{{ f.nombre }}</span>
+                        <span class="secundario">No. {{ f.numero }}</span>
+                      </button>
+                    </th>
+                    @for (c of f.celdas; track c.fecha) {
+                      <td class="celda-td">
+                        <div [class]="'celda celda--' + c.clase" [class.celda--hoy]="c.esHoy" [attr.title]="c.nota || null">
+                          <span class="celda-valor">{{ c.valor }}</span>
+                          <span class="celda-nota">{{ c.nota }}</span>
+                        </div>
+                      </td>
+                    }
+                    <td [class]="'num extra extra--' + f.extraClase">{{ f.extra }}</td>
+                    <td class="col-tope">
+                      <div class="barra" role="presentation"><div [class]="'barra-relleno barra-relleno--' + f.barraClase" [style.width]="f.barraAncho"></div></div>
+                      <div class="tope-texto">{{ f.tope }}</div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <ul class="leyenda" aria-label="Significado de los colores">
+            <li><span class="muestra celda--ok"></span>Completa</li>
+            <li><span class="muestra celda--aviso"></span>Extra o retardo</li>
+            <li><span class="muestra celda--error"></span>Falta, sin salida o pasó el límite diario</li>
+            <li><span class="muestra celda--info"></span>Incidencia</li>
+            <li><span class="muestra celda--descanso"></span>Descanso</li>
+          </ul>
+          @if (notaLimites()) {
+            <p class="nota-limites">Límites de la LFT: {{ notaLimites() }}.</p>
+          }
+        }
+      </section>
+
+      @if (detalle(); as d) {
+        <aside class="tarjeta detalle" aria-labelledby="det-titulo">
+          <div>
+            <h2 id="det-titulo" class="detalle-nombre">{{ d.nombre }}</h2>
+            <div class="secundario">
+              No. {{ d.numero }}
+              @if (d.alertasAbiertas > 0) {
+                · <button type="button" class="enlace-boton enlace-boton--error" (click)="pestana.set('ALERTAS')">
+                  {{ d.alertasAbiertas }} {{ d.alertasAbiertas === 1 ? 'alerta abierta' : 'alertas abiertas' }}
+                </button>
+              }
+            </div>
+          </div>
+          <div class="grafica" role="img" [attr.aria-label]="'Horas por día de ' + d.nombre">
+            @for (b of d.barras; track $index) {
+              <div class="grafica-col" [attr.title]="b.texto">
+                <div class="grafica-pila">
+                  @if (b.extraPct > 0) {
+                    <span class="grafica-extra" [style.height.%]="b.extraPct"></span>
+                  }
+                  @if (b.ordinarioPct > 0) {
+                    <span class="grafica-ord" [style.height.%]="b.ordinarioPct"></span>
+                  }
+                  @if (b.incidencia) {
+                    <span class="grafica-inc"></span>
+                  }
+                </div>
+                <span class="grafica-dia">{{ b.dia }}</span>
+              </div>
+            }
+          </div>
+          <ul class="grafica-leyenda" aria-hidden="true">
+            <li><span class="muestra muestra--ord"></span>Ordinarias</li>
+            <li><span class="muestra muestra--extra"></span>Extra</li>
+          </ul>
+          <dl class="resumen">
+            @for (x of d.datos; track x.k) {
+              <div [class]="'resumen-item resumen-item--' + x.clase">
+                <dt>{{ x.k }}</dt>
+                <dd>{{ x.v }}</dd>
+              </div>
+            }
+          </dl>
+          <p class="nota">Al doble hasta {{ d.tope }} h a la semana (art. 67). Al triple lo que pase, hasta el excedente (art. 68).
+            Fuera de ley lo que pase de ambos. El descanso o festivo trabajado se paga aparte.</p>
+        </aside>
+      }
+    </div>
+  } @else {
+    <section class="alertas" aria-label="Alertas de la LFT">
+      <div class="filtros" role="group" aria-label="Qué alertas ver">
+        <button type="button" class="filtro" [attr.aria-pressed]="!verTodasAlertas()" (click)="alternarAlertas(false)">Abiertas <span class="filtro-n">{{ nAbiertas() }}</span></button>
+        <button type="button" class="filtro" [attr.aria-pressed]="verTodasAlertas()" (click)="alternarAlertas(true)">Con atendidas · 30 días</button>
+      </div>
+
+      @if (alertasVista().length === 0) {
+        <div class="tarjeta todo-bien">
+          <app-consola-icono nombre="palomita" [tamano]="26" />
+          <strong>Sin alertas</strong>
+          <span>Nadie ha pasado los límites de la LFT.</span>
+        </div>
+      } @else {
+        <div class="rejilla">
+          @for (x of alertasVista(); track x.a.alertaId) {
+            <article [class]="'tarjeta alerta alerta--' + (x.abierta ? x.clase : 'cerrada')">
+              <div class="alerta-cabeza">
+                <span class="alerta-tipo">{{ x.titulo }}</span>
+                <span class="secundario">{{ x.cuando }}</span>
+              </div>
+              <div class="alerta-nombre">{{ x.a.nombre }} <span class="secundario">· No. {{ x.a.numeroEmpleado }}</span></div>
+              @if (x.conBarra) {
+                <div class="alerta-medida">
+                  <div class="alerta-medida-textos"><strong>{{ x.valorTexto }}</strong><span class="secundario">límite {{ x.limiteTexto }}</span></div>
+                  <div class="barra barra--gruesa" role="presentation">
+                    <div [class]="'barra-relleno barra-relleno--' + (x.clase === 'error' ? 'alto' : 'aviso')" [style.width.%]="x.pct"></div>
+                  </div>
+                </div>
+              }
+              <p class="alerta-detalle">{{ x.a.detalle }}</p>
+              @if (x.a.nota) {
+                <p class="alerta-nota">Nota: {{ x.a.nota }}</p>
+              }
+
+              @if (atendiendoId() === x.a.alertaId) {
+                <div class="campo">
+                  <label [for]="'nota-' + x.a.alertaId">¿Qué se hizo?</label>
+                  <textarea [id]="'nota-' + x.a.alertaId" rows="2" maxlength="500" [value]="nota()" (input)="nota.set(leerValor($event))"
+                            placeholder="Se habló con el empleado y su jefe; se ajusta la carga de la próxima semana."></textarea>
+                </div>
+                <div class="botones">
+                  <button type="button" class="btn btn--ok" [disabled]="enviando()" (click)="atender(x.a)">Marcar como atendida</button>
+                  <button type="button" class="btn" (click)="cancelarAtender()">Cancelar</button>
+                </div>
+              } @else {
+                <div class="botones">
+                  @if (x.estadoTexto) {
+                    <span class="estado estado--neutro">{{ x.estadoTexto }}</span>
+                  } @else if (auth.esRh()) {
+                    <button type="button" class="btn btn--primario" (click)="empezarAtender(x.a)">Atender</button>
+                  }
+                  @if (x.a.tipo === 'SIN_SALIDA' && x.abierta && auth.corrigeDirecto()) {
+                    <button type="button" class="btn" (click)="agregarSalida(x.a)">Agregar salida</button>
+                  } @else {
+                    <button type="button" class="btn" (click)="verSemana(x.a)">Ver semana</button>
+                  }
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+      <p class="nota">Si una corrección hace que una alerta ya no aplique, se cierra sola.</p>
+    </section>
+  }
+</div>

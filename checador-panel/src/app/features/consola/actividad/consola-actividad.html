@@ -1,0 +1,94 @@
+<div class="pagina">
+  <header class="encabezado">
+    <div>
+      <div class="ceja">Últimas 200 acciones del equipo de la consola</div>
+      <h1 class="titulo">Actividad</h1>
+    </div>
+    <button type="button" class="icono-boton icono-boton--borde" [disabled]="cargando()" aria-label="Actualizar" title="Actualizar" (click)="cargar()">
+      <app-consola-icono nombre="recargar" [tamano]="17" [class.girando]="cargando()" />
+    </button>
+  </header>
+
+  <!-- Filtros -->
+  <section class="tarjeta filtros" aria-label="Filtros">
+    <div class="pestanas" role="group" aria-label="Tipo de acción">
+      @for (c of categorias; track c.id) {
+        <button type="button" class="pestana" [attr.aria-pressed]="categoria() === c.id" (click)="categoria.set(c.id)">
+          {{ c.texto }} <span class="pestana-conteo">{{ conteos()[c.id] }}</span>
+        </button>
+      }
+    </div>
+    <div class="filtros-fila">
+      <label class="buscar">
+        <app-consola-icono nombre="buscar" [tamano]="16" />
+        <input type="search" placeholder="Persona, empresa o acción" aria-label="Buscar en la actividad"
+               [value]="busqueda()" (input)="busqueda.set(leerValor($event))">
+      </label>
+      <label class="sr-only" for="act-persona">Persona</label>
+      <select id="act-persona" class="selector" [value]="persona()" (change)="persona.set(leerValor($event))">
+        <option value="">Todos</option>
+        @for (p of personas(); track p) {
+          <option [value]="p">{{ p }}</option>
+        }
+      </select>
+    </div>
+  </section>
+
+  <!-- Línea de tiempo -->
+  <section class="tarjeta" aria-labelledby="titulo-linea">
+    <h2 id="titulo-linea" class="sr-only">Movimientos</h2>
+    @if (cargando() && registros().length === 0) {
+      <ul class="linea" aria-hidden="true">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <li class="evento"><span class="esq esq--icono"></span><span class="esq esq--texto"></span></li>
+        }
+      </ul>
+    } @else if (registros().length === 0) {
+      <div class="vacio">
+        <strong>Sin actividad todavía</strong>
+        <span>Aquí aparecerán los pagos, cambios de plan, suspensiones y accesos que haga el equipo.</span>
+      </div>
+    } @else if (dias().length === 0) {
+      <div class="vacio">
+        <strong>Nada con esos filtros</strong>
+        <button type="button" class="btn btn--chico" (click)="limpiar()">Quitar filtros</button>
+      </div>
+    } @else {
+      @for (d of dias(); track d.clave) {
+        <div class="dia">
+          <h3 class="dia-titulo">{{ d.titulo }}</h3>
+          <ul class="linea">
+            @for (e of d.eventos; track e.a.actividadId) {
+              <li class="evento">
+                <span [class]="'evento-icono evento-icono--' + e.tipo.tono" aria-hidden="true">
+                  <app-consola-icono [nombre]="e.tipo.icono" [tamano]="15" />
+                </span>
+                <div class="evento-datos">
+                  <div class="evento-texto">
+                    <strong>{{ e.a.admin }}</strong> {{ e.tipo.texto }}
+                  </div>
+                  <div class="evento-sub">
+                    @if (e.a.empresaId && e.a.empresa) {
+                      <a class="enlace" routerLink="/consola/empresas" [queryParams]="{ empresa: e.a.empresaId }">{{ e.a.empresa }}</a>
+                      <span aria-hidden="true">·</span>
+                    }
+                    @if (e.extra) {
+                      <span>{{ e.extra }}</span>
+                      <span aria-hidden="true">·</span>
+                    }
+                    <span class="rol">{{ ROL_TEXTO[e.a.rol] }}</span>
+                    <span aria-hidden="true">·</span>
+                    <time [attr.datetime]="e.a.fecha">{{ e.hora }}</time>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+      @if (hayFiltro()) {
+        <p class="pie">{{ filtrados().length }} de {{ registros().length }} acciones · <button type="button" class="enlace-boton" (click)="limpiar()">Quitar filtros</button></p>
+      }
+    }
+  </section>
+</div>

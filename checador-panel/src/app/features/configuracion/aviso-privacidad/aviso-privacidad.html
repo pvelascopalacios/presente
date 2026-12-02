@@ -1,0 +1,113 @@
+<section class="tarjeta bloque aviso" aria-labelledby="tit-aviso">
+  <div class="tarjeta-cabeza">
+    <h2 id="tit-aviso" class="tarjeta-titulo">Aviso de privacidad</h2>
+    @if (vigente(); as v) {
+      <span class="estado estado--ok">Versión {{ v.version }} · vigente</span>
+    } @else if (!cargando()) {
+      <span class="estado estado--aviso">Sin publicar</span>
+    }
+  </div>
+
+  @if (vigente(); as v) {
+    <div class="resumen">
+      <div>Publicada el {{ fecha(v.publicadoEn) }}{{ v.publicadoPor ? ' por ' + v.publicadoPor : '' }}</div>
+      @if (estado(); as e) {
+        <div [class.completo]="e.firmaron >= e.empleados">Firmado por {{ e.firmaron }} de {{ e.empleados }} empleados</div>
+      }
+    </div>
+  } @else if (!cargando()) {
+    <div class="banda banda--aviso">
+      La ley pide un aviso de privacidad y el consentimiento expreso y por escrito para usar el rostro. Llena los datos y publícalo.
+    </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="publicar()" novalidate class="formulario">
+    @if (error()) {
+      <div class="banda banda--error" role="alert">{{ error() }}</div>
+    }
+    <div class="dos">
+      <div class="campo">
+        <label for="av-resp">Responsable</label>
+        <input id="av-resp" formControlName="responsable" placeholder="Promotora Centro S.A. de C.V." [attr.aria-invalid]="invalido('responsable')">
+        @if (invalido('responsable')) {
+          <span class="campo-error">Escribe la razón social o el nombre del responsable.</span>
+        }
+      </div>
+      <div class="campo">
+        <label for="av-dom">Domicilio</label>
+        <input id="av-dom" formControlName="domicilio" placeholder="Av. Juárez 120, Centro, Oaxaca, Oax." [attr.aria-invalid]="invalido('domicilio')">
+        @if (invalido('domicilio')) {
+          <span class="campo-error">Escribe el domicilio.</span>
+        }
+      </div>
+      <div class="campo">
+        <label for="av-correo">Correo para derechos ARCO</label>
+        <input id="av-correo" type="email" formControlName="correoArco" placeholder="privacidad@tuempresa.mx" [attr.aria-invalid]="invalido('correoArco')">
+        @if (invalido('correoArco')) {
+          <span class="campo-error">Escribe un correo válido.</span>
+        }
+      </div>
+      <div class="campo">
+        <label for="av-enc">Quién atiende las solicitudes</label>
+        <input id="av-enc" formControlName="encargado" placeholder="Lic. Marta Díaz, Recursos Humanos" [attr.aria-invalid]="invalido('encargado')">
+        @if (invalido('encargado')) {
+          <span class="campo-error">Escribe el nombre y el puesto.</span>
+        }
+      </div>
+    </div>
+
+    <p class="incluye">
+      Ya incluido en el texto: el rostro como dato sensible y para qué se usa, la opción de checar con PIN, las fotos de evidencia,
+      la conservación hasta un año después de la baja, con quién se comparten los datos y cómo revocar el consentimiento.
+      Pide a tu abogado que lo revise antes de publicarlo.
+    </p>
+
+    <div class="botones">
+      @if (vigente(); as v) {
+        <button type="button" class="btn" (click)="verTexto(v)">Ver texto vigente</button>
+      }
+      @if (estado()?.ligaPublica) {
+        <button type="button" class="btn" (click)="abrirQr()">Imprimir QR para la tablet</button>
+      }
+      <button type="submit" class="btn btn--primario" [disabled]="guardando()">
+        {{ guardando() ? 'Publicando…' : 'Publicar versión ' + siguiente() }}
+      </button>
+    </div>
+    <div class="nota">
+      Una versión publicada no se edita. Al publicar otra, el acuerdo de registro se vuelve a publicar con el aviso incluido
+      y la tablet le pide a cada empleado firmarlo la próxima vez que cheque.
+    </div>
+  </form>
+
+  @if ((estado()?.anteriores?.length ?? 0) > 0) {
+    <h3 class="subtitulo">Versiones anteriores</h3>
+    <ul class="anteriores">
+      @for (a of estado()!.anteriores; track a.avisoPrivacidadId) {
+        <li>
+          <span>Versión {{ a.version }} · {{ fecha(a.publicadoEn) }}</span>
+          <button type="button" class="enlace" (click)="verTexto(a)">Ver texto</button>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+<app-modal #modalTexto [titulo]="'Aviso de privacidad · versión ' + (textoVisible()?.version ?? '')">
+  @if (textoVisible(); as t) {
+    <div class="texto-aviso">{{ t.texto }}</div>
+  }
+</app-modal>
+
+<app-modal #modalQr titulo="Código QR del aviso">
+  <div class="qr-hoja">
+    <strong>Aviso de privacidad</strong>
+    <span>Escanea para leer cómo usamos tus datos en el control de asistencia.</span>
+    @if (qr(); as src) {
+      <img [src]="src" alt="Código QR con la liga al aviso de privacidad" width="240" height="240">
+    }
+    <span class="liga">{{ estado()?.ligaPublica }}</span>
+  </div>
+  <div class="botones">
+    <button type="button" class="btn btn--primario" (click)="imprimir()">Imprimir</button>
+  </div>
+</app-modal>

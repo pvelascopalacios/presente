@@ -1,0 +1,82 @@
+<app-entrada-marco tono="rh" frase="La asistencia de tu equipo, clara y conforme a la ley." [puntos]="puntos"
+                   pie="Registro electrónico de la jornada · art. 132 fr. XXXIV LFT">
+  @switch (estado()) {
+    @case ('cargando') {
+      <div class="cargando-entrada" aria-label="Cargando"></div>
+    }
+
+    @case ('pausada') {
+      <div class="tarjeta-entrada" role="alert">
+        <div class="direccion">{{ host }}</div>
+        <span class="estado-icono estado-icono--aviso" aria-hidden="true"><app-consola-icono nombre="pausa" [tamano]="24" /></span>
+        <h1 class="titulo">El panel de {{ empresa()?.nombre }} está pausado</h1>
+        <p class="texto">Sus checadas siguen guardándose y no se ha borrado ningún dato. Para reactivarlo, comunícate con tu proveedor.</p>
+      </div>
+    }
+
+    @case ('no-existe') {
+      <div class="tarjeta-entrada" role="alert">
+        <div class="direccion">{{ host }}</div>
+        <span class="estado-icono estado-icono--neutro" aria-hidden="true"><app-consola-icono nombre="buscar" [tamano]="24" /></span>
+        <h1 class="titulo">No encontramos esta dirección</h1>
+        <p class="texto">Revisa que esté bien escrita. Normalmente se ve así: <b>{{ ejemplo() }}</b>, con guiones entre palabras.</p>
+      </div>
+    }
+
+    @case ('sin-conexion') {
+      <div class="tarjeta-entrada" role="alert">
+        <span class="estado-icono estado-icono--error" aria-hidden="true"><app-consola-icono nombre="alerta" [tamano]="24" /></span>
+        <h1 class="titulo">Sin conexión con el servidor</h1>
+        <p class="texto">Revisa tu internet e intenta de nuevo.</p>
+        <button type="button" class="btn btn--primario entrar" (click)="reintentar()">Reintentar</button>
+      </div>
+    }
+  }
+
+  @if (mostrarFormulario()) {
+    <form class="tarjeta-entrada" [formGroup]="form" (ngSubmit)="entrar()" novalidate>
+      @if (empresa(); as e) {
+        <div class="direccion">{{ host }}</div>
+        <div class="empresa">
+          <span class="empresa-logo" aria-hidden="true">{{ inicialesEmpresa() }}</span>
+          <div>
+            <h1 class="titulo">{{ e.nombre }}</h1>
+            <p class="subtitulo">Panel de asistencia</p>
+          </div>
+        </div>
+      } @else {
+        <div>
+          <h1 class="titulo">Entrar al panel</h1>
+          <p class="subtitulo">Recursos Humanos y jefes de área</p>
+        </div>
+      }
+
+      @if (error()) {
+        <div class="error-general" role="alert">{{ error() }}</div>
+      }
+
+      <div class="campo">
+        <label for="correo">Correo</label>
+        <input id="correo" type="email" formControlName="correo" autocomplete="username" placeholder="rh@empresa.mx"
+               [attr.aria-invalid]="invalido('correo')" aria-describedby="correo-error">
+        @if (invalido('correo')) {
+          <span id="correo-error" class="campo-error">Escribe un correo válido.</span>
+        }
+      </div>
+
+      <div class="campo">
+        <label for="password">Contraseña</label>
+        <app-campo-clave inputId="password" formControlName="password" autocomplete="current-password"
+                         [invalido]="invalido('password')" describedby="password-error" />
+        @if (invalido('password')) {
+          <span id="password-error" class="campo-error">Escribe tu contraseña.</span>
+        }
+      </div>
+
+      <button type="submit" class="btn btn--primario entrar" [disabled]="enviando()">
+        {{ enviando() ? 'Entrando…' : 'Entrar' }}
+      </button>
+      <p class="nota">¿Olvidaste tu contraseña? Pídele a tu administrador de RH que la restablezca. Después de 5 intentos fallidos la cuenta se bloquea 15 minutos.</p>
+    </form>
+  }
+</app-entrada-marco>

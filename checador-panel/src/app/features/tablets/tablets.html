@@ -1,0 +1,239 @@
+<div class="pagina" (click)="menuId.set(null)">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Tablets en las entradas y celulares de cuadrilla · cada uno queda ligado a su sucursal</div>
+      <h1 class="pagina-titulo titulo-con-ayuda">
+        Tablets y celulares
+        <button type="button" class="ayuda-boton" aria-label="¿Qué significa cada estado?" [attr.aria-expanded]="ayudaAbierta()"
+                (click)="ayudaAbierta.set(!ayudaAbierta()); $event.stopPropagation()">?</button>
+      </h1>
+    </div>
+    <button type="button" class="btn btn--primario" (click)="abrirAlta()"><app-consola-icono nombre="nueva" [tamano]="17" /> Registrar equipo</button>
+  </header>
+
+  @if (ayudaAbierta()) {
+    <section class="tarjeta ayuda" aria-label="Qué significa cada estado" (click)="$event.stopPropagation()">
+      <div class="ayuda-cabeza">
+        <h2 class="subtitulo">¿Qué significa?</h2>
+        <button type="button" class="btn btn--icono" aria-label="Cerrar ayuda" (click)="ayudaAbierta.set(false)">×</button>
+      </div>
+        <dl>
+        <div><dt>En línea</dt><dd>Reportó su estado en los últimos minutos.</dd></div>
+        <div><dt>Sin conexión</dt><dd>Sigue registrando checadas y las envía al volver la red.</dd></div>
+        <div><dt>En cola</dt><dd>Checadas guardadas en la tablet que aún no llegan al servidor.</dd></div>
+        <div><dt>Sin vincular</dt><dd>Registrada en el panel, pero aún no se teclea su código en la tablet.</dd></div>
+        <div><dt>Desactivar</dt><dd>El equipo deja de poder registrar checadas (por ejemplo, si se pierde).</dd></div>
+        <div><dt>Celular de cuadrilla</dt><dd>Va con un equipo de trabajo fuera de la oficina. Checan todos los de su sucursal y cada checada guarda la ubicación.</dd></div>
+        <div><dt>Rentado o propio</dt><dd>Si el equipo es rentado por tu proveedor o lo compró la empresa. Lo define tu proveedor.</dd></div>
+      </dl>
+    </section>
+  }
+
+  @if (resumen().total > 0) {
+    <div class="kpis">
+      <div class="tarjeta kpi">
+        <span class="kpi-etiqueta">En línea</span>
+        <strong class="kpi-cifra kpi-cifra--ok">{{ resumen().enLinea }} <span class="kpi-de">de {{ resumen().total }}</span></strong>
+      </div>
+      <div class="tarjeta kpi" [class.kpi--error]="resumen().sinConexion > 0">
+        <span class="kpi-etiqueta">Sin conexión</span>
+        <strong class="kpi-cifra">{{ resumen().sinConexion }}</strong>
+      </div>
+      <div class="tarjeta kpi" [class.kpi--aviso]="resumen().cola > 0">
+        <span class="kpi-etiqueta">Checadas por enviar</span>
+        <strong class="kpi-cifra">{{ resumen().cola }}</strong>
+      </div>
+      <div class="tarjeta kpi" [class.kpi--aviso]="resumen().bateriaBaja > 0">
+        <span class="kpi-etiqueta">Batería baja</span>
+        <strong class="kpi-cifra">{{ resumen().bateriaBaja }}</strong>
+      </div>
+    </div>
+  }
+
+  @if (resumen().tablets > 0 && resumen().cuadrillas > 0) {
+    <div class="filtros" role="group" aria-label="Tipo de equipo">
+      <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'TODOS'" (click)="filtro.set('TODOS')">Todos <span class="filtro-n">{{ tarjetas().length }}</span></button>
+      <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'TABLET'" (click)="filtro.set('TABLET')">Tablets <span class="filtro-n">{{ resumen().tablets }}</span></button>
+      <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'CUADRILLA'" (click)="filtro.set('CUADRILLA')">Celulares de cuadrilla <span class="filtro-n">{{ resumen().cuadrillas }}</span></button>
+    </div>
+  }
+
+  @if (cargando() && dispositivos().length === 0) {
+    <div class="rejilla" aria-hidden="true">
+      @for (i of [1, 2]; track i) {
+        <div class="esq"></div>
+      }
+    </div>
+  } @else if (tarjetas().length === 0) {
+    <div class="tarjeta vacio-grande">
+      <app-consola-icono nombre="tableta" [tamano]="30" />
+      <strong>Aún no hay equipos</strong>
+      <span>Registra el primero y teclea su código en la app Presente.</span>
+      <button type="button" class="btn btn--primario" (click)="abrirAlta()">Registrar equipo</button>
+    </div>
+  } @else {
+    @for (g of grupos(); track g.sucursal) {
+      @if (variasSucursales()) {
+        <h2 class="grupo">{{ g.sucursal }} · {{ g.tarjetas.length }} {{ g.tarjetas.length === 1 ? 'equipo' : 'equipos' }}</h2>
+      }
+      <div class="rejilla">
+        @for (t of g.tarjetas; track t.d.dispositivoId) {
+          @if (t.estado === 'SIN_VINCULAR') {
+            <article class="tarjeta equipo equipo--pendiente" [attr.aria-label]="(t.d.tipo === 'TABLET' ? 'Tablet ' : 'Celular de cuadrilla ') + t.d.codigo">
+              <div class="equipo-cabeza">
+                <span class="icono icono--neutro" aria-hidden="true"><app-consola-icono [nombre]="t.d.tipo === 'TABLET' ? 'tableta' : 'celular'" [tamano]="22" /></span>
+                <div class="equipo-titulo">
+                  <span class="equipo-codigo">{{ t.d.codigo }}</span>
+                  <span class="secundario">{{ t.d.nombre || (t.d.tipo === 'TABLET' ? 'Tablet' : 'Celular de cuadrilla') }}{{ variasSucursales() ? '' : ' · ' + t.d.sucursal }}</span>
+                </div>
+                <span class="estado estado--neutro">Sin vincular</span>
+              </div>
+              <p class="detalle">{{ t.detalle }}</p>
+              <div class="botones">
+                <button type="button" class="btn btn--primario" [disabled]="ocupado() === t.d.dispositivoId" (click)="nuevoCodigo(t)">Generar código</button>
+                <button type="button" class="btn" [disabled]="ocupado() === t.d.dispositivoId" (click)="cambiarEstado(t)">Desactivar</button>
+              </div>
+            </article>
+          } @else {
+            <article class="tarjeta equipo" [class.equipo--error]="t.estado === 'SIN_CONEXION'" [class.equipo--apagado]="t.estado === 'DESACTIVADA'"
+                     [attr.aria-label]="(t.d.tipo === 'TABLET' ? 'Tablet ' : 'Celular de cuadrilla ') + t.d.codigo">
+              <div class="equipo-cabeza">
+                <span [class]="'icono icono--' + t.estadoClase" aria-hidden="true">
+                  <app-consola-icono [nombre]="t.d.tipo === 'TABLET' ? 'tableta' : 'celular'" [tamano]="22" />
+                  <span [class]="'icono-punto icono-punto--' + t.estadoClase"></span>
+                </span>
+                <div class="equipo-titulo">
+                  <span class="equipo-codigo">{{ t.d.codigo }}</span>
+                  <span class="secundario">{{ t.d.nombre || 'Sin nombre' }}{{ variasSucursales() ? '' : ' · ' + t.d.sucursal }}</span>
+                </div>
+                <div class="mas" (click)="$event.stopPropagation()">
+                  <button type="button" class="btn btn--icono btn--chico" aria-label="Acciones del equipo" aria-haspopup="menu"
+                          [attr.aria-expanded]="menuId() === t.d.dispositivoId" (click)="alternarMenu(t.d.dispositivoId, $event)">⋯</button>
+                  @if (menuId() === t.d.dispositivoId) {
+                    <div class="mas-menu" role="menu">
+                      @if (t.d.activo) {
+                        <button type="button" role="menuitem" [disabled]="ocupado() === t.d.dispositivoId" (click)="nuevoCodigo(t)">
+                          <app-consola-icono nombre="recargar" [tamano]="16" /> Nuevo código (reinstalar)
+                        </button>
+                        <button type="button" role="menuitem" class="peligro" [disabled]="ocupado() === t.d.dispositivoId" (click)="cambiarEstado(t)">
+                          <app-consola-icono nombre="pausa" [tamano]="16" /> Desactivar
+                        </button>
+                      } @else {
+                        <button type="button" role="menuitem" [disabled]="ocupado() === t.d.dispositivoId" (click)="cambiarEstado(t)">
+                          <app-consola-icono nombre="reanudar" [tamano]="16" /> Reactivar
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <div class="etiquetas">
+                <span class="etiqueta">{{ t.d.tipo === 'TABLET' ? 'Tablet' : 'Celular de cuadrilla' }}</span>
+                <span class="etiqueta" [class.etiqueta--propio]="t.d.propiedad === 'PROPIO'"
+                      [attr.title]="t.d.propiedad === 'PROPIO' ? 'Equipo de la empresa' : 'Equipo rentado por tu proveedor'">
+                  {{ t.d.propiedad === 'PROPIO' ? 'Propio' : 'Rentado' }}
+                </span>
+              </div>
+
+              <dl class="datos">
+                <div [class.dato--mal]="t.bateriaBaja"><dt>Batería</dt><dd>{{ t.bateria }}</dd></div>
+                <div [class.dato--aviso]="t.colaAlta"><dt>En cola</dt><dd>{{ t.cola }}</dd></div>
+                <div><dt>Versión</dt><dd>{{ t.version }}</dd></div>
+              </dl>
+
+              <p [class]="'conexion conexion--' + t.estadoClase">
+                <span class="punto-texto" aria-hidden="true">●</span> {{ t.conexion }}
+                @if (t.estado === 'SIN_CONEXION' && t.colaAlta) {
+                  · enviará {{ t.cola }} {{ t.cola === '1' ? 'checada' : 'checadas' }} al volver la red
+                }
+                @if (t.estado === 'DESACTIVADA') {
+                  · no puede registrar checadas
+                }
+              </p>
+            </article>
+          }
+        }
+      </div>
+    }
+    <p class="nota-pie">Los celulares personales se administran en la ficha de cada empleado (pestaña Cómo checa).</p>
+  }
+</div>
+
+<!-- ================= Código de vinculación ================= -->
+<app-panel-lateral [titulo]="'Código para ' + (vistaCodigo()?.tablet ?? '')" ancho="420px" [abierto]="!!vistaCodigo()" (cerrado)="ocultarCodigo()">
+  @if (vistaCodigo(); as c) {
+    <div class="codigo-panel" aria-live="polite">
+      <div class="codigo-valor" [class.vencido]="c.vencido">{{ c.codigo }}</div>
+      @if (c.vencido) {
+        <div class="banda banda--error">Este código ya venció. Genera otro desde la tarjeta del equipo.</div>
+      } @else {
+        <div class="cuenta">
+          <span class="anillo" [style.--pct]="c.pct" aria-hidden="true"></span>
+          Quedan <strong>{{ c.restante }}</strong> · vence a las {{ c.vence }} · sirve una sola vez
+        </div>
+      }
+      <ol class="pasos">
+        <li>Abre la app Presente en {{ c.tipo === 'TABLET' ? 'la tablet' : 'el celular' }}.</li>
+        <li>En “Vincula este equipo”, escribe el código.</li>
+        <li>Toca Vincular: queda listo para checar.</li>
+      </ol>
+      <p class="nota">No se vuelve a mostrar. Generar un código nuevo desvincula el equipo que tenga ese registro: úsalo al reinstalar o cambiar de equipo.</p>
+      <button type="button" class="btn btn--primario ancho" (click)="ocultarCodigo()">Listo, ya lo tecleé</button>
+    </div>
+  }
+</app-panel-lateral>
+
+<!-- ================= Registrar equipo ================= -->
+<app-panel-lateral titulo="Registrar equipo" ancho="480px" [abierto]="panelAlta()" (cerrado)="cerrarAlta()">
+  <form class="modal-form" [formGroup]="form" (ngSubmit)="registrar()" novalidate>
+    <fieldset class="tipos">
+      <legend class="sr-only">Tipo de equipo</legend>
+      <button type="button" class="tipo" [class.tipo--elegido]="tipoAlta() === 'TABLET'" [attr.aria-pressed]="tipoAlta() === 'TABLET'"
+              (click)="elegirTipo('TABLET')">
+        <span class="tipo-nombre">Tablet</span>
+        <span class="tipo-desc">Fija en la entrada de la sucursal</span>
+      </button>
+      <button type="button" class="tipo" [class.tipo--elegido]="tipoAlta() === 'CUADRILLA'" [attr.aria-pressed]="tipoAlta() === 'CUADRILLA'"
+              (click)="elegirTipo('CUADRILLA')">
+        <span class="tipo-nombre">Celular de cuadrilla</span>
+        <span class="tipo-desc">Va con el equipo de trabajo y guarda la ubicación</span>
+      </button>
+    </fieldset>
+    <div class="campo">
+      <label for="tb-cod">Código del equipo</label>
+      <input id="tb-cod" formControlName="codigo" maxlength="20" autocomplete="off" (input)="mayusculas()" [attr.aria-invalid]="invalido('codigo')" aria-describedby="tb-cod-ayuda">
+      <span id="tb-cod-ayuda" class="nota">Mayúsculas, números y guiones; por ejemplo {{ tipoAlta() === 'TABLET' ? 'ENT-01' : 'CUA-01' }}. Ponle una etiqueta igual al equipo.</span>
+      @if (invalido('codigo')) {
+        <span class="campo-error">{{ erroresCampo()['codigo'] || 'Usa solo mayúsculas, números y guiones (2 a 20).' }}</span>
+      }
+    </div>
+    <div class="campo">
+      <label for="tb-nom">Nombre <span class="opcional">(opcional)</span></label>
+      <input id="tb-nom" formControlName="nombre" maxlength="80" [placeholder]="tipoAlta() === 'TABLET' ? 'Tablet de la entrada' : 'Cuadrilla Norte'">
+    </div>
+    <div class="campo">
+      <label for="tb-suc">Sucursal</label>
+      <select id="tb-suc" formControlName="sucursalId" [attr.aria-invalid]="invalido('sucursalId')">
+        <option [ngValue]="0" disabled>Elige la sucursal</option>
+        @for (s of sucursales(); track s.sucursalId) {
+          <option [ngValue]="s.sucursalId">{{ s.nombre }}</option>
+        }
+      </select>
+      @if (invalido('sucursalId')) {
+        <span class="campo-error">{{ erroresCampo()['sucursalId'] || 'Elige la sucursal del equipo.' }}</span>
+      }
+      @if (tipoAlta() === 'CUADRILLA') {
+        <span class="nota">Podrán checar en él todos los empleados activos de esta sucursal, con rostro o PIN.</span>
+      }
+    </div>
+    @if (errorAlta()) {
+      <div class="banda banda--error" role="alert">{{ errorAlta() }}</div>
+    }
+    <div class="nota">Al registrarlo se genera su código de vinculación (vale 30 minutos).</div>
+    <div class="botones">
+      <button type="button" class="btn" (click)="cerrarAlta()">Cancelar</button>
+      <button type="submit" class="btn btn--primario" [disabled]="guardando()">{{ guardando() ? 'Registrando…' : 'Registrar y generar código' }}</button>
+    </div>
+  </form>
+</app-panel-lateral>

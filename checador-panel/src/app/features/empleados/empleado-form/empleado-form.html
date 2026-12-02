@@ -1,0 +1,120 @@
+<form [formGroup]="form" (ngSubmit)="guardar()" novalidate class="formulario">
+  @if (error()) {
+    <div class="error-general" role="alert">{{ error() }}</div>
+  }
+
+  <h3 class="seccion">Datos personales</h3>
+  <div class="rejilla">
+    <div class="campo">
+      <label for="e-num">Número de empleado</label>
+      <input id="e-num" formControlName="numeroEmpleado" inputmode="numeric" maxlength="8" placeholder="0124">
+      @if (errorDe('numeroEmpleado'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+    <div class="campo">
+      <label for="e-ingreso">Fecha de ingreso</label>
+      <input id="e-ingreso" type="date" formControlName="fechaIngreso" [max]="hoy">
+      @if (errorDe('fechaIngreso'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+
+    <div class="campo">
+      <label for="e-nombre">Nombre(s)</label>
+      <input id="e-nombre" formControlName="nombre" autocomplete="off">
+      @if (errorDe('nombre'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+    <div class="campo">
+      <label for="e-pat">Apellido paterno</label>
+      <input id="e-pat" formControlName="apellidoPaterno" autocomplete="off">
+      @if (errorDe('apellidoPaterno'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+    <div class="campo">
+      <label for="e-mat">Apellido materno</label>
+      <input id="e-mat" formControlName="apellidoMaterno" autocomplete="off">
+    </div>
+    <div class="campo">
+      <label for="e-tel">Teléfono</label>
+      <input id="e-tel" type="tel" formControlName="telefono">
+      @if (errorDe('telefono'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+    <div class="campo ancho">
+      <label for="e-correo">Correo</label>
+      <input id="e-correo" type="email" formControlName="correo">
+      @if (errorDe('correo'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+
+  </div>
+
+  <h3 class="seccion">Trabajo</h3>
+  <div class="rejilla">
+    <div class="campo">
+      <label for="e-suc">Sucursal</label>
+      <select id="e-suc" formControlName="sucursalId">
+        <option [ngValue]="0" disabled>Elige la sucursal</option>
+        @for (s of sucursales(); track s.sucursalId) {
+          <option [ngValue]="s.sucursalId">{{ s.nombre }}</option>
+        }
+      </select>
+      @if (errorDe('sucursalId'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+    <div class="campo">
+      <label for="e-area">Área</label>
+      <select id="e-area" formControlName="areaId">
+        <option [ngValue]="0">Sin área</option>
+        @for (a of areas(); track a.areaId) {
+          <option [ngValue]="a.areaId">{{ a.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="campo">
+      <label for="e-puesto">Puesto</label>
+      <select id="e-puesto" formControlName="puestoId">
+        <option [ngValue]="0">Sin puesto</option>
+        @for (p of puestos(); track p.puestoId) {
+          <option [ngValue]="p.puestoId">{{ p.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="campo">
+      <label for="e-jefe">Jefe directo</label>
+      <select id="e-jefe" formControlName="jefeId">
+        <option [ngValue]="0">Sin jefe directo</option>
+        @for (j of jefes(); track j.empleadoId) {
+          <option [ngValue]="j.empleadoId">{{ j.nombreCompleto }}</option>
+        }
+      </select>
+    </div>
+
+  </div>
+
+  <h3 class="seccion">Cómo checa</h3>
+  <div class="rejilla">
+    <fieldset class="campo ancho metodo">
+      <legend class="sr-only">Cómo checa</legend>
+      <div class="metodos">
+        <label class="metodo-tarjeta" [class.metodo-tarjeta--elegida]="form.controls.metodoChecada.value === 'FACIAL'">
+          <input type="radio" formControlName="metodoChecada" value="FACIAL">
+          <span class="metodo-titulo">Rostro</span>
+          <span class="metodo-texto">La tablet lo reconoce. Con PIN de respaldo por si falla.</span>
+        </label>
+        <label class="metodo-tarjeta" [class.metodo-tarjeta--elegida]="form.controls.metodoChecada.value === 'PIN'">
+          <input type="radio" formControlName="metodoChecada" value="PIN">
+          <span class="metodo-titulo">Solo PIN</span>
+          <span class="metodo-texto">Teclea su número y PIN; la tablet toma su foto.</span>
+        </label>
+      </div>
+      <span class="nota">El rostro solo se usa si el empleado firma el acuerdo con consentimiento biométrico.</span>
+    </fieldset>
+
+    @if (esAlta()) {
+      <div class="campo">
+        <label for="e-pin">PIN inicial (4 a 6 dígitos)</label>
+        <input id="e-pin" type="password" formControlName="pin" inputmode="numeric" maxlength="6" autocomplete="new-password">
+        @if (errorDe('pin'); as m) { <span class="campo-error">{{ m }}</span> }
+      </div>
+    }
+  </div>
+
+  <div class="pie">
+    <button type="button" class="btn" (click)="cancelado.emit()">Cancelar</button>
+    <button type="submit" class="btn btn--primario" [disabled]="enviando()">{{ enviando() ? 'Guardando…' : (esAlta() ? 'Dar de alta' : 'Guardar cambios') }}</button>
+  </div>
+</form>

@@ -1,0 +1,236 @@
+@use '../nucleo/consola-ui';
+
+/* ---------------- Contadores ---------------- */
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fila--apagada {
+  opacity: 0.6;
+}
+
+.avatar--redondo {
+  border-radius: 50%;
+}
+
+.detalle-titulo {
+  margin: 0;
+  font: 700 17px var(--f-titulo);
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.error-general {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--c-error-fondo);
+  color: var(--c-error-texto);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.acciones {
+  padding-top: 12px;
+  border-top: 1px solid var(--c-linea);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  &--parejas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mosaico-dato--ancho {
+  grid-column: 1 / -1;
+}
+
+.permisos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  li {
+    position: relative;
+    padding-left: 22px;
+
+    &::before {
+      position: absolute;
+      left: 2px;
+      top: 0;
+      font-weight: 700;
+    }
+
+    &.si::before {
+      content: '✓';
+      color: var(--c-ok);
+    }
+
+    &.no::before {
+      content: '✕';
+      color: var(--c-error);
+    }
+  }
+}
+
+/* Selector de empresas */
+
+.selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .buscar {
+    min-width: 0;
+  }
+}
+
+.selector-barra {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--c-texto-suave);
+  font-size: 12px;
+}
+
+.enlace {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cs-acento, var(--c-info));
+  font: 500 12px var(--f-texto);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.empresas {
+  max-height: 340px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  border: 1px solid var(--c-linea);
+  border-radius: 10px;
+}
+
+.empresa {
+  min-height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--c-linea);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--c-superficie-2);
+  }
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--cs-acento, var(--c-info));
+  }
+}
+
+li:last-child .empresa {
+  border-bottom: 0;
+}
+
+.empresa-nombre {
+  flex: 1;
+  min-width: 0;
+}
+
+.empresas-vacio {
+  padding: 18px 12px;
+  color: var(--c-texto-suave);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Modal de acceso */
+
+.modal-acceso {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.acceso {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--c-superficie-2);
+  border: 1px solid var(--c-linea);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+
+  div {
+    display: grid;
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+  }
+
+  dt {
+    color: var(--c-texto-suave);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.contrasena {
+  font: 700 18px var(--f-mono);
+  letter-spacing: 0.06em;
+  user-select: all;
+}
+
+.acceso-botones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+
+  .btn {
+    text-decoration: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .acceso-botones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

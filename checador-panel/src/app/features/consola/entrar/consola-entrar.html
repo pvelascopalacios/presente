@@ -1,0 +1,36 @@
+<app-entrada-marco tono="consola" etiqueta="Consola" frase="Empresas, cobros y equipos en un solo lugar."
+                   pie="Solo para el equipo de Presente">
+  <form class="tarjeta-entrada" [formGroup]="form" (ngSubmit)="entrar()" novalidate>
+    <div>
+      <h1 class="titulo">Entrar a la consola</h1>
+      <p class="subtitulo">Las empresas entran por su propia dirección.</p>
+    </div>
+
+    @if (error()) {
+      <div class="error-general" role="alert">{{ error() }}</div>
+    }
+
+    <div class="campo">
+      <label for="c-correo">Correo</label>
+      <input id="c-correo" type="email" formControlName="correo" autocomplete="username"
+             [attr.aria-invalid]="invalido('correo')" aria-describedby="c-correo-error">
+      @if (invalido('correo')) {
+        <span id="c-correo-error" class="campo-error">Escribe un correo válido.</span>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="c-password">Contraseña</label>
+      <app-campo-clave inputId="c-password" formControlName="password" autocomplete="current-password"
+                       [invalido]="invalido('password')" describedby="c-password-error" />
+      @if (invalido('password')) {
+        <span id="c-password-error" class="campo-error">Escribe tu contraseña.</span>
+      }
+    </div>
+
+    <button type="submit" class="btn btn--primario entrar boton-indigo" [disabled]="enviando()">
+      {{ enviando() ? 'Entrando…' : 'Entrar' }}
+    </button>
+    <p class="nota">La sesión dura 2 horas y se cierra al cerrar la pestaña.</p>
+  </form>
+</app-entrada-marco>

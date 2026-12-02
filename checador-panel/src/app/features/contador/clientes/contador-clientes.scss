@@ -1,0 +1,667 @@
+@use '../../consola/nucleo/consola-ui';
+
+/* =====================================================================
+   Portal del contador. Identidad verde azulado (teal) para no confundirlo con la consola (índigo)
+   ni con el panel de una empresa. El modo oscuro reescribe las variables globales solo aquí.
+   ===================================================================== */
+
+:host {
+  display: block;
+  --cs-acento: #0d9488;
+  --cs-acento-suave: rgba(13, 148, 136, 0.12);
+  --cs-fondo: #f3f7f7;
+  --cs-sombra: 0 1px 2px rgba(15, 37, 48, 0.06), 0 1px 1px rgba(15, 37, 48, 0.04);
+  --cs-sombra-flotante: 0 20px 50px rgba(15, 37, 48, 0.22), 0 4px 12px rgba(15, 37, 48, 0.1);
+  --cx-barra: #0b2530;
+  --foco: 0 0 0 3px rgba(13, 148, 136, 0.35);
+  --c-nav: #0f766e;
+  --c-nav-activo: #115e59;
+  color-scheme: light;
+}
+
+:host([data-tema='oscuro']) {
+  --cs-fondo: #0a1417;
+  --cs-acento: #2dd4bf;
+  --cs-acento-suave: rgba(45, 212, 191, 0.16);
+  --cs-sombra: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --cs-sombra-flotante: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --cx-barra: #071a20;
+  --c-nav: #0d9488;
+  --c-nav-activo: #0f766e;
+  color-scheme: dark;
+
+  --c-fondo: #0a1417;
+  --c-superficie: #111f24;
+  --c-superficie-2: #16282e;
+  --c-texto: #e6f2f1;
+  --c-texto-2: #c6d8d6;
+  --c-texto-suave: #93aeab;
+  --c-borde: #21363c;
+  --c-borde-2: #2e474e;
+  --c-linea: #1b2e33;
+  --c-ok: #34d399;
+  --c-ok-fondo: rgba(52, 211, 153, 0.14);
+  --c-ok-texto: #6ee7b7;
+  --c-aviso: #f59e0b;
+  --c-aviso-fondo: rgba(245, 158, 11, 0.14);
+  --c-aviso-texto: #fcd34d;
+  --c-error: #f87171;
+  --c-error-fondo: rgba(248, 113, 113, 0.14);
+  --c-error-texto: #fca5a5;
+  --c-info: #38bdf8;
+  --c-info-fondo: rgba(56, 189, 248, 0.14);
+  --c-info-texto: #bae6fd;
+  --c-lila-fondo: rgba(167, 139, 250, 0.16);
+  --c-lila-texto: #ddd6fe;
+  --c-neutro-fondo: #1c2f35;
+}
+
+.contador {
+  min-height: 100vh;
+  background: var(--cs-fondo);
+  color: var(--c-texto);
+}
+
+/* ---------------- Barra superior ---------------- */
+
+.cabecera {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  height: 58px;
+  padding: 0 28px;
+  background: var(--cx-barra);
+  color: #e6fffb;
+}
+
+.barra-marca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.marca {
+  font-family: var(--f-titulo);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sello {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(45, 212, 191, 0.18);
+  color: #5eead4;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.usuario {
+  position: relative;
+}
+
+.usuario-boton {
+  height: 38px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e6fffb;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 14px var(--f-texto);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.45);
+  }
+}
+
+.usuario-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.usuario-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 250px;
+  padding: 6px;
+  border: 1px solid var(--c-borde);
+  border-radius: 12px;
+  background: var(--c-superficie);
+  color: var(--c-texto);
+  box-shadow: var(--cs-sombra-flotante);
+
+  button {
+    width: 100%;
+    min-height: 38px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--c-texto);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 500 14px var(--f-texto);
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--c-superficie-2);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--foco);
+    }
+  }
+}
+
+.usuario-datos {
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--c-linea);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: 14px;
+  }
+
+  span {
+    color: var(--c-texto-suave);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---------------- Contenido ---------------- */
+
+.contenido {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 28px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  outline: none;
+}
+
+.encabezado .buscar {
+  min-width: 240px;
+}
+
+/* Indicadores */
+
+.kpis {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  &--aviso {
+    border-color: var(--c-aviso);
+
+    .kpi-cifra {
+      color: var(--c-aviso-texto);
+    }
+  }
+
+  &--error .kpi-cifra {
+    color: var(--c-error-texto);
+  }
+}
+
+.kpi-etiqueta {
+  color: var(--c-texto-suave);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.kpi-cifra {
+  font-family: var(--f-titulo);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-nota {
+  color: var(--c-texto-suave);
+  font-size: 12px;
+}
+
+
+/* Dos columnas */
+
+.columnas-contador {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+
+/* ---------------- Empresas ---------------- */
+
+.lista-empresas {
+  padding: 10px;
+  min-width: 0;
+
+  .pestanas {
+    padding: 2px 2px 8px;
+  }
+}
+
+.filas-empresa {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empresa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px;
+  border-top: 1px solid var(--c-linea);
+
+  &--pausada {
+    .avatar,
+    .empresa-datos {
+      opacity: 0.6;
+    }
+  }
+}
+
+.empresa-datos {
+  flex: 1;
+  min-width: 0;
+}
+
+.empresa-nombre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.empresa-sub {
+  margin-top: 2px;
+  color: var(--c-texto-suave);
+  font-size: 12px;
+}
+
+.cifras {
+  margin: 0;
+  display: flex;
+  gap: 4px;
+
+  div {
+    min-width: 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  dt {
+    color: var(--c-texto-suave);
+    font-size: 11px;
+  }
+
+  .cifra-aviso dd {
+    color: var(--c-aviso-texto);
+  }
+
+  .cifra-error dd {
+    color: var(--c-error-texto);
+  }
+}
+
+.empresa .btn {
+  flex: none;
+}
+
+/* ---------------- Preparar nómina ---------------- */
+
+.nomina {
+  position: sticky;
+  top: 74px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nomina-titulo {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--f-titulo);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.nomina-nota {
+  margin: 2px 0 0;
+  color: var(--c-texto-suave);
+  font-size: 12px;
+
+  &.centro {
+    margin-top: -6px;
+    text-align: center;
+  }
+}
+
+.bloque {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.segmentado {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--c-superficie-2);
+  border: 1px solid var(--c-borde);
+
+  button {
+    height: 30px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--c-texto-suave);
+    font: 500 13px var(--f-texto);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--c-texto);
+    }
+
+    &[aria-checked='true'] {
+      background: var(--c-superficie);
+      color: var(--c-texto);
+      font-weight: 600;
+      box-shadow: var(--cs-sombra), 0 0 0 1px var(--c-borde);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--foco);
+    }
+  }
+}
+
+.navegador {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .icono-boton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.navegador-texto {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fechas {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Archivos */
+
+.archivos {
+  border-top: 1px solid var(--c-linea);
+}
+
+.archivo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--c-linea);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    margin: 1px 0 0;
+    accent-color: var(--c-nav);
+  }
+}
+
+.archivo-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+
+  strong {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--c-texto-suave);
+    font-size: 12px;
+  }
+}
+
+/* Empresas de la descarga */
+
+.empresas-resumen {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+
+.enlace {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cs-acento);
+  font: 600 13px var(--f-texto);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--foco);
+    border-radius: 4px;
+  }
+}
+
+.empresas-elegir {
+  margin-top: 8px;
+  padding: 8px 10px;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--c-borde);
+  border-radius: 10px;
+  background: var(--c-superficie-2);
+}
+
+.enlaces {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 4px;
+}
+
+.empresa-elegir {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 13px;
+  cursor: pointer;
+
+  span:first-of-type {
+    flex: 1;
+  }
+
+  input {
+    accent-color: var(--c-nav);
+  }
+}
+
+.aviso-nomina {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--c-aviso-fondo);
+  color: var(--c-aviso-texto);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.descargar {
+  width: 100%;
+  min-height: 44px;
+}
+
+/* ---------------- Avisos ---------------- */
+
+.avisos {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(420px, calc(100vw - 40px));
+}
+
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15);
+
+  &--ok { background: #047857; color: #fff; }
+  &--error { background: #b91c1c; color: #fff; }
+  &--info { background: #0b2530; color: #fff; }
+
+  span {
+    flex: 1 1 auto;
+  }
+}
+
+.aviso-cerrar {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* ---------------- Pantallas chicas ---------------- */
+
+@media (max-width: 1000px) {
+  .columnas-contador {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nomina {
+    position: static;
+  }
+
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .cabecera,
+  .contenido {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .usuario-nombre {
+    display: none;
+  }
+
+  .encabezado .buscar {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .empresa {
+    flex-wrap: wrap;
+  }
+
+  .empresa-datos {
+    flex-basis: calc(100% - 52px);
+  }
+
+  .cifras {
+    flex: 1;
+    justify-content: flex-start;
+    padding-left: 44px;
+  }
+}

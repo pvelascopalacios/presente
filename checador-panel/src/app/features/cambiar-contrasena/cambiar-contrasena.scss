@@ -1,0 +1,19 @@
+@use '../../shared/entrada-marco/entrada-form';
+
+.pantalla {
+  min-height: 100vh;
+  padding: 32px 16px;
+  background: var(--c-fondo);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.formulario {
+  width: 100%;
+  max-width: 420px;
+}
+
+.marca {
+  font: 700 18px var(--f-titulo);
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 84" width="84" height="84">
+  <title>Presente</title>
+  <rect width="84" height="84" rx="20" fill="#0f766e"/>
+  <circle cx="58.5" cy="25.5" r="7" fill="#fff"/>
+  <path d="M22.5 47.5 L36.5 61.5 L58.5 37.5" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

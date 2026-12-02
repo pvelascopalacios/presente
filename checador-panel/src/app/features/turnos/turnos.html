@@ -1,0 +1,290 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Cada turno se valida contra la jornada máxima de la LFT del año</div>
+      <h1 class="pagina-titulo">Turnos y festivos</h1>
+    </div>
+    @if (pestana() === 'TURNOS') {
+      <button type="button" class="btn btn--primario" (click)="nuevo()"><app-consola-icono nombre="nueva" [tamano]="17" /> Nuevo turno</button>
+    } @else {
+      <button type="button" class="btn btn--primario" (click)="abrirFestivo()"><app-consola-icono nombre="nueva" [tamano]="17" /> Agregar día festivo</button>
+    }
+  </header>
+
+  <nav class="pestanas" role="tablist" aria-label="Turnos y festivos">
+    <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'TURNOS'" (click)="pestana.set('TURNOS')">
+      Turnos <span class="pestana-n">{{ activos() }}</span>
+    </button>
+    <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'FESTIVOS'" (click)="pestana.set('FESTIVOS')">
+      Festivos {{ anio() }} <span class="pestana-n" [class.pestana-n--aviso]="faltanOficiales()">{{ conteoFestivos().total }}</span>
+    </button>
+  </nav>
+
+  @if (pestana() === 'TURNOS') {
+    @if (inactivos() > 0) {
+      <div class="filtro-fila">
+        <button type="button" class="filtro" [attr.aria-pressed]="verInactivos()" (click)="verInactivos.set(!verInactivos())">
+          Ver también inactivos <span class="filtro-n">{{ inactivos() }}</span>
+        </button>
+      </div>
+    }
+
+    @if (cargando() && turnos().length === 0) {
+      <div class="rejilla" aria-hidden="true">
+        @for (i of [1, 2, 3]; track i) {
+          <div class="esq"></div>
+        }
+      </div>
+    } @else {
+      <div class="rejilla">
+        @for (f of filas(); track f.t.turnoId) {
+          <article class="tarjeta turno" [class.turno--inactivo]="!f.t.activo">
+            <div class="turno-cabeza">
+              <h2 class="turno-nombre">{{ f.t.nombre }}</h2>
+              @if (!f.t.activo) {
+                <span class="estado estado--neutro">Inactivo</span>
+              } @else {
+                <span [class]="'tipo tipo--' + f.tono">
+                  <app-consola-icono [nombre]="f.tono === 'nocturna' ? 'luna' : f.tono === 'mixta' ? 'reloj' : 'sol'" [tamano]="13" /> {{ f.tipo }}
+                </span>
+              }
+            </div>
+
+            <div>
+              <div class="turno-horario">
+                <strong>{{ f.horario }}</strong>
+                <span class="secundario">{{ f.comida }}</span>
+              </div>
+              <div class="eje" role="img" [attr.aria-label]="'Horario ' + f.horario">
+                @for (t of f.tramos; track $index) {
+                  <span [class]="'tramo tramo--' + f.tono" [style.left.%]="t.izq" [style.width.%]="t.ancho"></span>
+                }
+              </div>
+              <div class="eje-horas" aria-hidden="true">
+                @for (h of horas; track h) {
+                  <span>{{ h }}</span>
+                }
+              </div>
+            </div>
+
+            <div class="dias-mini" [attr.aria-label]="'Días laborables del turno ' + f.t.nombre">
+              @for (d of f.dias; track d.n) {
+                <span class="dia-mini" [class.on]="d.on" [attr.title]="d.nombre + (d.on ? ': laborable' : ': descanso')">{{ d.l }}</span>
+              }
+            </div>
+
+            <div>
+              <div class="turno-horas"><span>{{ f.horas }} por semana</span><span class="secundario">máximo {{ f.maxSemana }}</span></div>
+              <div class="barra" role="presentation"><div [class]="'barra-relleno barra-relleno--' + f.barraClase" [style.width.%]="f.pctMax"></div></div>
+              @if (f.aviso) {
+                <div class="aviso-ley">{{ f.aviso }}: ajústalo antes</div>
+              }
+              @if (f.pasaTope) {
+                <div class="aviso-ley">Pasa del máximo diario: hay extra cada día</div>
+              }
+            </div>
+
+            <div class="turno-pie">
+              <span class="secundario"><app-consola-icono nombre="equipo" [tamano]="14" /> {{ f.personas === null ? '—' : f.personas }} {{ f.personas === 1 ? 'persona' : 'personas' }}</span>
+              <button type="button" class="enlace" (click)="editar(f.t)">Editar</button>
+            </div>
+          </article>
+        }
+        <button type="button" class="tarjeta turno-nuevo" (click)="nuevo()">
+          <app-consola-icono nombre="nueva" [tamano]="22" />
+          <strong>Nuevo turno</strong>
+          <span class="secundario">Con la revisión de la LFT en vivo</span>
+        </button>
+      </div>
+    }
+  } @else {
+    <div class="festivos-vista">
+      <div class="festivos-lado">
+        @if (proximo(); as p) {
+          <div class="proximo">
+            <span class="proximo-etiqueta">Próximo festivo</span>
+            <strong class="proximo-nombre">{{ p.fila.f.descripcion }}</strong>
+            <span class="proximo-cuando">{{ p.fila.diaSemana }} {{ p.fila.dia }} {{ p.fila.mes }} · {{ p.dias === 0 ? 'hoy' : p.dias === 1 ? 'mañana' : 'en ' + p.dias + ' días' }}</span>
+          </div>
+        }
+        <section class="tarjeta controles" aria-label="Año y días oficiales">
+          <div class="anio-nav">
+            <button type="button" class="nav-boton" aria-label="Año anterior" (click)="moverAnio(-1)"><app-consola-icono nombre="izquierda" [tamano]="16" /></button>
+            <strong>{{ anio() }}</strong>
+            <button type="button" class="nav-boton" aria-label="Año siguiente" (click)="moverAnio(1)"><app-consola-icono nombre="derecha" [tamano]="16" /></button>
+          </div>
+          <button type="button" class="btn" [disabled]="cargandoOficiales()" (click)="cargarOficiales()">
+            {{ cargandoOficiales() ? 'Cargando…' : 'Cargar oficiales (art. 74)' }}
+          </button>
+          <button type="button" class="btn" (click)="abrirFestivo()"><app-consola-icono nombre="nueva" [tamano]="16" /> Agregar día de la empresa</button>
+          <p class="secundario">{{ conteoFestivos().oficiales }} oficiales · {{ conteoFestivos().empresa }} de la empresa</p>
+        </section>
+      </div>
+
+      <section class="tarjeta festivos-lista" [attr.aria-label]="'Días festivos ' + anio()">
+        @if (faltanOficiales()) {
+          <div class="banda banda--aviso">
+            Este año no tiene cargados los días de descanso obligatorio. Sin ellos, quien trabaje un festivo no se marca como tal.
+          </div>
+        }
+        @if (cargandoFestivos() && festivos().length === 0) {
+          <div class="esq esq--lista" aria-hidden="true"></div>
+        } @else if (filasFestivos().length === 0) {
+          <div class="vacio">Sin días festivos en {{ anio() }}.</div>
+        } @else {
+          <ul class="festivos">
+            @for (f of filasFestivos(); track f.f.diaFestivoId) {
+              <li class="festivo" [class.pasado]="f.pasado" [class.festivo--proximo]="proximo()?.fila?.f?.diaFestivoId === f.f.diaFestivoId">
+                <div class="fecha" [class.fecha--empresa]="!f.oficial">
+                  <span class="fecha-dia">{{ f.dia }}</span>
+                  <span class="fecha-mes">{{ f.mes }}</span>
+                </div>
+                <div class="festivo-texto">
+                  <div class="festivo-nombre">{{ f.f.descripcion }}</div>
+                  <div class="festivo-origen" [class.empresa]="!f.oficial">{{ f.diaSemana }} · {{ f.origen }}</div>
+                </div>
+                @if (proximo()?.fila?.f?.diaFestivoId === f.f.diaFestivoId) {
+                  <span class="etiqueta-proximo">próximo</span>
+                } @else if (f.pasado) {
+                  <span class="secundario">pasó</span>
+                }
+                <button type="button" class="btn btn--icono btn--quitar" [attr.aria-label]="'Quitar ' + f.f.descripcion" (click)="quitarFestivo(f)">×</button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  }
+</div>
+
+<!-- ================= Turno (panel lateral) ================= -->
+<app-panel-lateral [titulo]="editando() ? 'Editar turno' : 'Nuevo turno'" [abierto]="panelTurno()" (cerrado)="cerrarTurno()">
+  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <div class="campo">
+        <label for="t-nombre">Nombre</label>
+        <input id="t-nombre" formControlName="nombre" maxlength="80" placeholder="Oficina L-V" [attr.aria-invalid]="tieneError('nombre')">
+        @if (tieneError('nombre') || erroresCampo()['nombre']) {
+          <span class="campo-error">{{ erroresCampo()['nombre'] || 'Escribe el nombre del turno.' }}</span>
+        }
+      </div>
+
+      <div class="rejilla-2">
+        <div class="campo">
+          <label for="t-ent">Entrada</label>
+          <input id="t-ent" type="time" formControlName="horaEntrada" [attr.aria-invalid]="tieneError('horaEntrada')">
+        </div>
+        <div class="campo">
+          <label for="t-sal">Salida</label>
+          <input id="t-sal" type="time" formControlName="horaSalida" [attr.aria-invalid]="tieneError('horaSalida')">
+        </div>
+        <div class="campo">
+          <label for="t-com">Comida (min)</label>
+          <input id="t-com" type="number" min="0" max="240" step="5" formControlName="comidaMin" [attr.aria-invalid]="tieneError('comidaMin')">
+        </div>
+        <div class="campo">
+          <label for="t-tol">Tolerancia (min)</label>
+          <input id="t-tol" type="number" min="0" max="120" step="1" formControlName="toleranciaMin" [attr.aria-invalid]="tieneError('toleranciaMin')">
+        </div>
+      </div>
+      @if (vista()?.cruza) {
+        <div class="nota">La salida es al día siguiente (turno que cruza la medianoche).</div>
+      }
+
+      <fieldset class="dias">
+        <legend>Días laborables <span class="leyenda-suave">(los demás son descanso)</span></legend>
+        <div class="dias-botones">
+          @for (d of DIAS; track d.n) {
+            <button type="button" class="dia" [attr.aria-pressed]="diaActivo(d.n)" [attr.aria-label]="d.nombre" (click)="alternarDia(d.n)">{{ d.l }}</button>
+          }
+        </div>
+      </fieldset>
+
+      @if (vista(); as v) {
+        <div class="tipo-jornada" [class]="'tipo-jornada tipo-jornada--' + v.tipo.toLowerCase()" role="status">
+          <span class="tipo-icono" aria-hidden="true">{{ v.tipoIcono }}</span>
+          <div>
+            <strong>Jornada {{ v.tipoEtiqueta.toLowerCase() }} · máximo {{ v.maxDia }} por día</strong>
+            <span>Se calcula con el horario (art. 60 LFT). Lo que pase de ahí cuenta como tiempo extra.</span>
+          </div>
+        </div>
+        @if (v.sobraDia > 0) {
+          <div class="banda banda--aviso">Este turno tiene {{ v.jornadaDia }} de trabajo y la jornada {{ v.tipoEtiqueta.toLowerCase() }} permite {{ v.maxDia }}: {{ v.sobraDia }} min por día saldrán como tiempo extra. Acorta la salida o la jornada si no es lo que quieres.</div>
+        }
+        <div class="resumen">
+          <div><span>Jornada por día</span><strong>{{ v.jornadaDia }}</strong></div>
+          <div><span>Horas por semana</span><strong>{{ v.horasSemana }}</strong></div>
+          <div>
+            <span>Máximo legal {{ v.anioVigente }}</span>
+            <strong [class.ok]="!v.excede" [class.mal]="v.excede">{{ v.vigente }} h · {{ v.excede ? 'lo rebasa' : 'cumple' }}</strong>
+          </div>
+        </div>
+        @if (v.comidaInvalida) {
+          <div class="banda banda--error">La comida es igual o mayor que el tiempo entre entrada y salida.</div>
+        } @else if (v.excede) {
+          <div class="banda banda--error">Este turno pasa del máximo legal de {{ v.vigente }} h a la semana. Quita un día o acorta el horario.</div>
+        } @else if (v.siguiente) {
+          <div class="banda banda--aviso">{{ v.siguiente }}</div>
+        }
+        @if (v.sinDescanso) {
+          <div class="banda banda--error">Deja al menos un día de descanso a la semana (art. 69 LFT).</div>
+        }
+        @if (dias().length === 0) {
+          <div class="banda banda--error">Elige al menos un día laborable.</div>
+        }
+      }
+
+      @if (errorForm()) {
+        <div class="banda banda--error" role="alert">{{ errorForm() }}</div>
+      }
+      @if (avisoLey()) {
+        <div class="banda banda--aviso" role="status">{{ avisoLey() }}</div>
+      }
+
+      <div class="botones">
+        @if (editando(); as t) {
+          <button type="button" class="btn" [class.btn--peligro]="t.activo" (click)="cambiarEstado(t)">{{ t.activo ? 'Desactivar' : 'Reactivar' }}</button>
+        } @else {
+          <button type="button" class="btn" (click)="nuevo()">Limpiar</button>
+        }
+        <button type="submit" class="btn btn--primario" [disabled]="!puedeGuardar()">{{ guardando() ? 'Guardando…' : 'Guardar turno' }}</button>
+      </div>
+      <div class="nota">Si cambias un turno que ya tiene personas, recalcula sus jornadas desde Configuración.</div>
+  </form>
+</app-panel-lateral>
+
+<!-- ================= Festivo (panel lateral) ================= -->
+<app-panel-lateral titulo="Agregar día festivo" ancho="440px" [abierto]="panelFestivo()" (cerrado)="cerrarFestivo()">
+  <form class="modal-form" [formGroup]="formFestivo" (ngSubmit)="guardarFestivo()" novalidate>
+    <div class="campo">
+      <label for="fe-fecha">Fecha</label>
+      <input id="fe-fecha" type="date" formControlName="fecha" [attr.aria-invalid]="festivoInvalido('fecha')">
+      @if (festivoInvalido('fecha')) {
+        <span class="campo-error">Elige la fecha.</span>
+      }
+    </div>
+    <div class="campo">
+      <label for="fe-desc">Descripción</label>
+      <input id="fe-desc" formControlName="descripcion" maxlength="160" placeholder="Día de la Virgen de Guadalupe" [attr.aria-invalid]="festivoInvalido('descripcion')">
+      @if (festivoInvalido('descripcion')) {
+        <span class="campo-error">Escribe qué se celebra.</span>
+      }
+    </div>
+    <div class="campo">
+      <label for="fe-suc">Aplica a</label>
+      <select id="fe-suc" formControlName="sucursalId">
+        <option [ngValue]="0">Todas las sucursales</option>
+        @for (s of sucursales(); track s.sucursalId) {
+          <option [ngValue]="s.sucursalId">{{ s.nombre }}</option>
+        }
+      </select>
+    </div>
+    @if (errorFestivo()) {
+      <div class="banda banda--error" role="alert">{{ errorFestivo() }}</div>
+    }
+    <div class="botones">
+      <button type="button" class="btn" (click)="cerrarFestivo()">Cancelar</button>
+      <button type="submit" class="btn btn--primario" [disabled]="guardandoFestivo()">{{ guardandoFestivo() ? 'Guardando…' : 'Agregar' }}</button>
+    </div>
+  </form>
+</app-panel-lateral>

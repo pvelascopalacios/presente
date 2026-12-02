@@ -1,0 +1,158 @@
+<a class="skip-link" href="#contenido-consola">Saltar al contenido</a>
+
+<div class="consola">
+  <!-- Celular: barra arriba con el título de la pantalla -->
+  <header class="barra-movil">
+    <button type="button" class="icono-boton icono-boton--claro" [attr.aria-expanded]="menuAbierto()" aria-controls="menu-consola"
+            aria-label="Abrir o cerrar el menú" (click)="alternarMenu()">
+      <app-consola-icono [nombre]="menuAbierto() ? 'cerrar' : 'menu'" [tamano]="20" />
+    </button>
+    <span class="barra-movil-titulo">{{ pantalla() }}</span>
+    <button type="button" class="icono-boton icono-boton--claro" aria-label="Buscar" (click)="abrirBuscador()">
+      <app-consola-icono nombre="buscar" [tamano]="19" />
+    </button>
+  </header>
+
+  @if (menuAbierto()) {
+    <div class="velo velo--menu" aria-hidden="true" (click)="cerrarMenus()"></div>
+  }
+
+  <nav id="menu-consola" class="nav" [class.nav--abierto]="menuAbierto()" aria-label="Menú de la consola">
+    <div class="nav-marca">
+      <app-marca class="logo" fondo="#6c63ff" [soloIcono]="true" aria-hidden="true" />
+      <span class="nav-marca-texto">
+        <span class="nav-marca-nombre">presente</span>
+        <span class="nav-marca-sub">Consola</span>
+      </span>
+    </div>
+
+    <ul class="nav-lista">
+      @for (m of principal(); track m.ruta) {
+        <li>
+          <a class="nav-item" [routerLink]="m.ruta" routerLinkActive="nav-item--activo"
+             [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" (click)="cerrarMenus()">
+            <app-consola-icono [nombre]="m.icono" />
+            <span class="nav-item-texto">{{ m.etiqueta }}</span>
+            @if (m.ruta === '/consola/empresas' && vencidas() > 0) {
+              <span class="nav-contador" [attr.aria-label]="vencidas() + ' con pago vencido'">{{ vencidas() }}</span>
+            }
+          </a>
+        </li>
+      }
+    </ul>
+
+    @if (admin().length > 0) {
+      <div class="nav-grupo">Administración</div>
+      <ul class="nav-lista">
+        @for (m of admin(); track m.ruta) {
+          <li>
+            <a class="nav-item" [routerLink]="m.ruta" routerLinkActive="nav-item--activo"
+               [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" (click)="cerrarMenus()">
+              <app-consola-icono [nombre]="m.icono" />
+              <span class="nav-item-texto">{{ m.etiqueta }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+
+    <div class="nav-usuario">
+      @if (usuarioAbierto()) {
+        <div class="usuario-menu" role="menu" aria-label="Tu cuenta">
+          <a class="usuario-opcion" role="menuitem" routerLink="/consola/cuenta" (click)="cerrarMenus()">
+            <app-consola-icono nombre="cuenta" [tamano]="17" /> Mi cuenta
+          </a>
+          <button type="button" class="usuario-opcion" role="menuitem" (click)="tema.alternar()">
+            <app-consola-icono [nombre]="tema.tema() === 'oscuro' ? 'sol' : 'luna'" [tamano]="17" />
+            {{ tema.tema() === 'oscuro' ? 'Modo claro' : 'Modo oscuro' }}
+          </button>
+          <button type="button" class="usuario-opcion usuario-opcion--salir" role="menuitem" (click)="salir()">
+            <app-consola-icono nombre="salir" [tamano]="17" /> Cerrar sesión
+          </button>
+        </div>
+      }
+      <button type="button" class="usuario" [attr.aria-expanded]="usuarioAbierto()" aria-haspopup="menu" (click)="alternarUsuario()">
+        <span class="avatar" aria-hidden="true">{{ iniciales() }}</span>
+        <span class="usuario-datos">
+          <span class="usuario-nombre">{{ auth.admin()?.nombre }}</span>
+          <span class="usuario-rol">{{ rolTexto() }}</span>
+        </span>
+        <app-consola-icono nombre="arriba" [tamano]="16" />
+      </button>
+    </div>
+  </nav>
+
+  <div class="principal">
+    <!-- Escritorio: ruta, buscador y tema -->
+    <header class="encabezado">
+      <nav class="migas" aria-label="Estás en">
+        <span>Consola</span>
+        <app-consola-icono nombre="derecha" [tamano]="14" />
+        <span class="migas-actual" aria-current="page">{{ pantalla() }}</span>
+      </nav>
+      <div class="encabezado-acciones">
+        <button type="button" class="buscador-boton" (click)="abrirBuscador()">
+          <app-consola-icono nombre="buscar" [tamano]="16" />
+          <span>Buscar empresa o pantalla</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="icono-boton" (click)="tema.alternar()"
+                [attr.aria-label]="tema.tema() === 'oscuro' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+                [attr.title]="tema.tema() === 'oscuro' ? 'Modo claro' : 'Modo oscuro'">
+          <app-consola-icono [nombre]="tema.tema() === 'oscuro' ? 'sol' : 'luna'" />
+        </button>
+      </div>
+    </header>
+
+    <main id="contenido-consola" class="contenido" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+@if (buscadorAbierto()) {
+  <div class="velo velo--buscador" (click)="cerrarBuscador()">
+    <div class="buscador" role="dialog" aria-modal="true" aria-label="Buscar en la consola" (click)="$event.stopPropagation()">
+      <div class="buscador-campo">
+        <app-consola-icono nombre="buscar" />
+        <input #campoBuscar type="search" placeholder="Empresa, RFC, clave o pantalla…" aria-label="Buscar"
+               role="combobox" aria-controls="buscador-lista" [attr.aria-activedescendant]="'res-' + elegido()"
+               aria-expanded="true" autocomplete="off" [value]="consulta()" (input)="escribir($event)" (keydown)="teclaBuscador($event)">
+        <kbd>Esc</kbd>
+      </div>
+      <ul id="buscador-lista" class="buscador-lista" role="listbox">
+        @for (r of resultados(); track r.tipo + r.titulo; let i = $index) {
+          <li [id]="'res-' + i" role="option" [attr.aria-selected]="i === elegido()" class="buscador-item"
+              [class.buscador-item--elegido]="i === elegido()" (mouseenter)="elegido.set(i)" (click)="r.ir()">
+            <span class="buscador-icono" [class.buscador-icono--empresa]="r.tipo === 'empresa'">
+              <app-consola-icono [nombre]="r.icono" [tamano]="16" />
+            </span>
+            <span class="buscador-texto">
+              <span class="buscador-titulo">{{ r.titulo }}</span>
+              <span class="buscador-sub">{{ r.sub }}</span>
+            </span>
+            @if (i === elegido()) {
+              <app-consola-icono nombre="enter" [tamano]="15" />
+            }
+          </li>
+        } @empty {
+          <li class="buscador-vacio">Nada coincide con “{{ consulta() }}”.</li>
+        }
+      </ul>
+      <div class="buscador-pie">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> moverse</span>
+        <span><kbd>Enter</kbd> abrir</span>
+        <span><kbd>Esc</kbd> cerrar</span>
+      </div>
+    </div>
+  </div>
+}
+
+<div class="avisos" aria-live="polite" aria-atomic="false">
+  @for (a of avisos.avisos(); track a.id) {
+    <div [class]="'aviso aviso--' + a.tipo" role="status">
+      <span>{{ a.texto }}</span>
+      <button type="button" class="aviso-cerrar" aria-label="Cerrar aviso" (click)="avisos.cerrar(a.id)">×</button>
+    </div>
+  }
+</div>

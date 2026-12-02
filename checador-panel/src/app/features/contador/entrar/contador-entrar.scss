@@ -1,0 +1,11 @@
+@use '../../../shared/entrada-marco/entrada-form';
+
+.boton-teal {
+  border-color: #0f766e;
+  background: #0f766e;
+
+  &:hover:not(:disabled) {
+    border-color: #115e59;
+    background: #115e59;
+  }
+}

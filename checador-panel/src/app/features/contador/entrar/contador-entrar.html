@@ -1,0 +1,73 @@
+<app-entrada-marco tono="contador" etiqueta="Contadores" frase="Todos tus clientes, una sola cuenta." [puntos]="puntos"
+                   pie="Portal de contadores de Presente">
+  @if (!pasoCambio()) {
+    <form class="tarjeta-entrada" [formGroup]="form" (ngSubmit)="entrar()" novalidate>
+      <div>
+        <h1 class="titulo">Entra a tus clientes</h1>
+        <p class="subtitulo">Con una sola cuenta ves las checadas de todas las empresas que te asignaron.</p>
+      </div>
+
+      @if (error()) {
+        <div class="error-general" role="alert">{{ error() }}</div>
+      }
+
+      <div class="campo">
+        <label for="k-correo">Correo</label>
+        <input id="k-correo" type="email" formControlName="correo" autocomplete="username"
+               [attr.aria-invalid]="invalido('correo')" aria-describedby="k-correo-error">
+        @if (invalido('correo')) {
+          <span id="k-correo-error" class="campo-error">Escribe un correo válido.</span>
+        }
+      </div>
+
+      <div class="campo">
+        <label for="k-password">Contraseña</label>
+        <app-campo-clave inputId="k-password" formControlName="password" autocomplete="current-password"
+                         [invalido]="invalido('password')" describedby="k-password-error" />
+        @if (invalido('password')) {
+          <span id="k-password-error" class="campo-error">Escribe tu contraseña.</span>
+        }
+      </div>
+
+      <button type="submit" class="btn btn--primario entrar boton-teal" [disabled]="enviando()">{{ enviando() ? 'Entrando…' : 'Entrar' }}</button>
+      <p class="nota">¿Olvidaste tu contraseña? Pide una temporal a quien te dio de alta.</p>
+    </form>
+  } @else {
+    <form class="tarjeta-entrada" [formGroup]="cambio" (ngSubmit)="cambiar()" novalidate>
+      <div>
+        <h1 class="titulo">Crea tu contraseña</h1>
+        <p class="subtitulo">Hola {{ auth.contador()?.nombre }}. Entraste con una contraseña temporal; crea una que solo tú conozcas.</p>
+      </div>
+
+      @if (error()) {
+        <div class="error-general" role="alert">{{ error() }}</div>
+      }
+
+      <div class="campo">
+        <label for="k-nueva">Contraseña nueva</label>
+        <app-campo-clave inputId="k-nueva" formControlName="nueva" autocomplete="new-password"
+                         [invalido]="invalidoCambio('nueva')" describedby="k-reglas" />
+        <app-medidor-clave [valor]="valoresCambio().nueva" />
+      </div>
+      <div class="campo">
+        <label for="k-confirmar">Repítela</label>
+        <app-campo-clave inputId="k-confirmar" formControlName="confirmar" autocomplete="new-password"
+                         [invalido]="invalidoCambio('confirmar')" />
+      </div>
+
+      <ul id="k-reglas" class="reglas" aria-live="polite">
+        @for (r of reglas(); track r.texto) {
+          <li [class.ok]="r.ok">
+            <app-consola-icono [nombre]="r.ok ? 'palomita' : 'circulo'" [tamano]="15" /> {{ r.texto }}
+            <span class="sr-only">{{ r.ok ? ': cumple' : ': falta' }}</span>
+          </li>
+        }
+      </ul>
+
+      <button type="submit" class="btn btn--primario entrar boton-teal" [disabled]="enviando() || !cumple()">{{ enviando() ? 'Guardando…' : 'Guardar y continuar' }}</button>
+      <div class="pie-entrada">
+        <button type="button" class="enlace" (click)="auth.salir()">Salir</button>
+      </div>
+    </form>
+  }
+</app-entrada-marco>

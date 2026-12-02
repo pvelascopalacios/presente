@@ -1,0 +1,213 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">{{ fechaTexto() }}</div>
+      <h1 class="pagina-titulo">Panel en vivo</h1>
+    </div>
+    <div class="acciones">
+      @if (sucursales().length > 1) {
+        <label for="sucursal" class="sr-only">Sucursal</label>
+        <select id="sucursal" class="selector" (change)="cambiarSucursal(leerValor($event))">
+          <option value="">Todas las sucursales</option>
+          @for (s of sucursales(); track s.sucursalId) {
+            <option [value]="s.sucursalId">{{ s.nombre }}</option>
+          }
+        </select>
+      }
+      <button type="button" class="boton-icono" (click)="cargar()" [disabled]="cargando()" aria-label="Actualizar" title="Actualizar">
+        <app-consola-icono nombre="recargar" [tamano]="17" [class.girando]="cargando()" />
+      </button>
+    </div>
+  </header>
+
+  <!-- Cómo va el día -->
+  <section class="tarjeta dia" aria-labelledby="dia-titulo">
+    <h2 id="dia-titulo" class="sr-only">Asistencia de hoy</h2>
+    @if (resumen(); as r) {
+      <div class="dia-cabeza">
+        <p class="dia-cifra">
+          <strong>{{ r.llegaron }}</strong>
+          <span>de {{ r.esperados }} {{ r.esperados === 1 ? 'esperado ya llegó' : 'esperados ya llegaron' }}</span>
+        </p>
+        <span class="dia-retardos">
+          @if (r.retardos > 0) {
+            {{ r.retardos }} {{ r.retardos === 1 ? 'retardo' : 'retardos' }} · {{ r.minRetardo }} en total
+          } @else {
+            Sin retardos hoy
+          }
+        </span>
+      </div>
+      @if (r.hayBarra) {
+        <div class="barra-dia" role="img"
+             [attr.aria-label]="'Dentro ' + r.segmentos[0].n + ', ya salió ' + r.segmentos[1].n + ', sin llegar ' + r.segmentos[2].n + ', por llegar ' + r.segmentos[3].n + ', con incidencia ' + r.segmentos[4].n">
+          @for (s of r.segmentos; track s.clave) {
+            @if (s.n > 0) {
+              <span [class]="'segmento segmento--' + s.color" [style.flex-grow]="s.n"></span>
+            }
+          }
+        </div>
+      }
+      <ul class="leyenda">
+        @for (s of r.segmentos; track s.clave) {
+          <li><span [class]="'punto punto--' + s.color" aria-hidden="true"></span>{{ s.texto }} <strong>{{ s.n }}</strong></li>
+        }
+      </ul>
+    } @else {
+      <div class="esq esq--dia" aria-hidden="true"></div>
+    }
+  </section>
+
+  <div class="columnas">
+    <!-- ¿Quién está? -->
+    <section class="tarjeta quien" aria-labelledby="quien-titulo">
+      <h2 id="quien-titulo" class="sr-only">¿Quién está?</h2>
+      <div class="quien-cabeza">
+        <div class="filtros" role="group" aria-label="Filtrar empleados">
+          @for (f of filtros(); track f.id) {
+            <button type="button" class="filtro" [class]="'filtro filtro--' + f.clase" [attr.aria-pressed]="filtro() === f.id"
+                    (click)="filtro.set(f.id)">
+              {{ f.texto }} <span class="filtro-n">{{ f.n }}</span>
+            </button>
+          }
+        </div>
+        <label class="buscar">
+          <app-consola-icono nombre="buscar" [tamano]="15" />
+          <input type="search" placeholder="Nombre o número" aria-label="Buscar empleado" [value]="busqueda()" (input)="busqueda.set(leerValor($event))">
+        </label>
+      </div>
+
+      @if (cargando() && !datos()) {
+        <div class="filas-esqueleto" aria-hidden="true">
+          @for (i of [1, 2, 3, 4]; track i) {
+            <div class="esq esq--fila"></div>
+          }
+        </div>
+      } @else if (filas().length === 0) {
+        <div class="vacio">
+          {{ (datos()?.empleados?.length ?? 0) === 0 ? 'No hay empleados activos en esta sucursal.' : 'Nadie coincide con ese filtro.' }}
+        </div>
+      } @else {
+        <div class="tabla-contenedor">
+          <table class="tabla-vivo">
+            <thead>
+              <tr>
+                <th scope="col">Empleado</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Turno</th>
+                <th scope="col">Entrada</th>
+                <th scope="col">Hoy</th>
+                <th scope="col">Extra de la semana</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of filas(); track f.id) {
+                <tr [class.clicable]="auth.esRh()" (click)="abrirFicha(f)">
+                  <td data-col="Empleado">
+                    <div class="persona">
+                      <span [class]="'avatar-vivo avatar-vivo--' + f.estadoClase" aria-hidden="true">{{ f.iniciales }}</span>
+                      <div class="persona-texto">
+                        @if (auth.esRh()) {
+                          <a class="nombre" [routerLink]="['/empleados', f.id]" (click)="$event.stopPropagation()">{{ f.nombre }}</a>
+                        } @else {
+                          <span class="nombre">{{ f.nombre }}</span>
+                        }
+                        <span class="secundario">No. {{ f.numero }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td data-col="Estado"><span [class]="'estado estado--' + f.estadoClase">{{ f.estadoTexto }}</span></td>
+                  <td data-col="Turno" class="texto-2">{{ f.turno }}</td>
+                  <td data-col="Entrada">
+                    <span class="entrada">
+                      <strong>{{ f.entrada }}</strong>
+                      @if (f.retardo) {
+                        <span class="retardo">{{ f.retardo }}</span>
+                      }
+                    </span>
+                    @if (f.salida) {
+                      <span class="secundario salida">salió {{ f.salida }}</span>
+                    }
+                  </td>
+                  <td data-col="Hoy" class="texto-2">{{ f.hoy }}</td>
+                  <td data-col="Extra semana">
+                    <div class="tope">
+                      <div class="barra" role="presentation"><div [class]="'barra-relleno barra-relleno--' + f.barraClase" [style.width]="f.barraAncho"></div></div>
+                      <span class="tope-texto">{{ f.extra }}</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="pie">
+          {{ auth.esRh() ? 'Toca un renglón para abrir la ficha. ' : '' }}Primero quien requiere atención.
+        </p>
+      }
+    </section>
+
+    <aside class="lateral">
+      <!-- Requiere atención -->
+      <section class="tarjeta" aria-labelledby="atencion-titulo">
+        <div class="lateral-cabeza">
+          <h2 id="atencion-titulo" class="tarjeta-titulo">Requiere atención</h2>
+          @if (atencion().length > 0) {
+            <span class="contador" [class.contador--error]="atencion()[0].nivel === 'error'">{{ atencion().length }}</span>
+          }
+        </div>
+        @if (atencion().length === 0) {
+          <div class="todo-bien">
+            <app-consola-icono nombre="palomita" [tamano]="18" />
+            <span>Todo al día: sin alertas ni pendientes.</span>
+          </div>
+        } @else {
+          <ul class="atencion">
+            @for (a of atencion(); track a.clave) {
+              <li>
+                <a class="atencion-item" [routerLink]="a.ruta">
+                  <span [class]="'punto punto--' + (a.nivel === 'error' ? 'error' : a.nivel === 'aviso' ? 'aviso' : 'neutro')" aria-hidden="true"></span>
+                  <span class="atencion-texto">
+                    <span class="atencion-titulo">{{ a.titulo }}</span>
+                    <span class="secundario">{{ a.detalle }}</span>
+                  </span>
+                  <app-consola-icono nombre="derecha" [tamano]="15" />
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <!-- Tablets y celulares -->
+      @if (auth.esRh()) {
+        <section class="tarjeta" aria-labelledby="eq-titulo">
+          <div class="lateral-cabeza">
+            <h2 id="eq-titulo" class="tarjeta-titulo">Tablets y celulares</h2>
+            @if (equipos().length > 0) {
+              <span class="secundario">{{ enLinea() }} de {{ equipos().length }} en línea</span>
+            }
+          </div>
+          @if (equipos().length === 0) {
+            <div class="vacio vacio--chico">
+              Sin equipos vinculados. <a routerLink="/tablets">Registrar uno</a>
+            </div>
+          }
+          <ul class="equipos">
+            @for (t of equipos(); track t.dispositivoId) {
+              <li class="equipo">
+                <span class="equipo-icono" [class.equipo-icono--off]="!t.enLinea" aria-hidden="true">
+                  <app-consola-icono [nombre]="t.tipo === 'CUADRILLA' ? 'celular' : 'tableta'" [tamano]="16" />
+                </span>
+                <span class="equipo-texto">
+                  <span class="equipo-nombre">{{ t.codigo }} · {{ t.nombre || t.sucursal }}</span>
+                  <span class="secundario">{{ equipoDetalle(t) }}</span>
+                </span>
+                <span class="estado" [class.estado--ok]="t.enLinea" [class.estado--error]="!t.enLinea">{{ t.enLinea ? 'En línea' : 'Sin conexión' }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </aside>
+  </div>
+</div>

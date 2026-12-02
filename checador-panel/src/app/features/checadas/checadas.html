@@ -1,0 +1,486 @@
+<div class="pagina" (click)="masAbierto.set(false)">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Registro inalterable · cada checada lleva folio y huella</div>
+      <h1 class="pagina-titulo">Checadas</h1>
+    </div>
+    <div class="acciones">
+      @if (auth.esRh()) {
+        <div class="mas" (click)="$event.stopPropagation()">
+          <button type="button" class="btn btn--icono" aria-label="Más acciones" aria-haspopup="menu" [attr.aria-expanded]="masAbierto()"
+                  (click)="masAbierto.set(!masAbierto())">⋯</button>
+          @if (masAbierto()) {
+            <div class="mas-menu" role="menu">
+              <button type="button" role="menuitem" (click)="verificarCadena()">
+                <app-consola-icono nombre="escudo" [tamano]="16" />
+                <span>
+                  <strong>Comprobar que nada se alteró</strong>
+                  <span class="secundario">Revisa la huella encadenada de todas las checadas</span>
+                </span>
+              </button>
+            </div>
+          }
+        </div>
+      }
+      @if (auth.corrigeDirecto()) {
+        <button type="button" class="btn btn--primario" (click)="agregarDirecto()">
+          <app-consola-icono nombre="nueva" [tamano]="17" /> Agregar checada que faltó
+        </button>
+      } @else if (esJefe()) {
+        <button type="button" class="btn btn--primario" (click)="nuevaCorreccion()">
+          <app-consola-icono nombre="nueva" [tamano]="17" /> Pedir checada que faltó
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (bandejas().length > 1) {
+    <nav class="bandejas" role="tablist" aria-label="Bandejas de checadas">
+      @for (b of bandejas(); track b.id) {
+        <button type="button" role="tab" class="bandeja" [attr.aria-selected]="bandeja() === b.id"
+                [class.bandeja--vacia]="b.id !== 'DIA' && b.n === 0" (click)="elegirBandeja(b.id)">
+          {{ b.texto }}
+          <span [class]="'bandeja-n bandeja-n--' + (b.n > 0 ? b.tono : 'neutro')">{{ b.n }}</span>
+        </button>
+      }
+    </nav>
+  }
+
+  @switch (bandeja()) {
+    <!-- ================= Del día ================= -->
+    @case ('DIA') {
+      <div class="columnas">
+        <section class="tarjeta lista" aria-label="Checadas del día">
+          <div class="lista-cabeza">
+            <div class="navegador-dia">
+              <button type="button" class="nav-dia" aria-label="Día anterior" (click)="moverDia(-1)">
+                <app-consola-icono nombre="izquierda" [tamano]="16" />
+              </button>
+              <label class="nav-fecha">
+                <span>{{ fechaTexto() }}</span>
+                <input type="date" aria-label="Elegir fecha" [max]="hoy" [value]="fecha()" (change)="cambiarFecha(leerValor($event))">
+              </label>
+              <button type="button" class="nav-dia" aria-label="Día siguiente" [disabled]="esHoy()" (click)="moverDia(1)">
+                <app-consola-icono nombre="derecha" [tamano]="16" />
+              </button>
+              @if (!esHoy()) {
+                <button type="button" class="enlace-boton" (click)="irHoy()">Hoy</button>
+              }
+            </div>
+            <div class="filtros" role="group" aria-label="Filtrar">
+              <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'TODAS'" (click)="elegirFiltro('TODAS')">Todas <span class="filtro-n">{{ conteos().todas }}</span></button>
+              <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'PIN'" (click)="elegirFiltro('PIN')">Con PIN <span class="filtro-n">{{ conteos().pin }}</span></button>
+              <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'MOVIL'" (click)="elegirFiltro('MOVIL')">Móvil <span class="filtro-n">{{ conteos().movil }}</span></button>
+              <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'ANULADAS'" (click)="elegirFiltro('ANULADAS')">Anuladas <span class="filtro-n">{{ conteos().anuladas }}</span></button>
+            </div>
+            <label class="buscar">
+              <app-consola-icono nombre="buscar" [tamano]="15" />
+              <input type="search" placeholder="Nombre, número o folio" aria-label="Buscar checada" [value]="busqueda()" (input)="busqueda.set(leerValor($event))">
+            </label>
+          </div>
+
+          @if (cargando() && filas().length === 0) {
+            <div class="esqueletos" aria-hidden="true">
+              @for (i of [1, 2, 3, 4, 5]; track i) {
+                <div class="esq"></div>
+              }
+            </div>
+          } @else if (filas().length === 0) {
+            <div class="vacio">{{ delDia().length === 0 ? 'No hay checadas este día.' : 'Ninguna checada coincide con el filtro.' }}</div>
+          } @else {
+            <ul class="filas">
+              @for (f of filas(); track f.c.checadaId) {
+                <li>
+                  <button type="button" class="fila" [class.fila--revisar]="f.porRevisar" [class.fila--anulada]="f.c.anulada"
+                          [class.fila--elegida]="seleccionada()?.checadaId === f.c.checadaId"
+                          [attr.aria-current]="seleccionada()?.checadaId === f.c.checadaId ? 'true' : null" (click)="seleccionar(f.c)">
+                    <span class="fila-hora">{{ f.c.horaLocal }}</span>
+                    <span class="fila-persona">
+                      <span class="fila-nombre">{{ f.c.empleado }}</span>
+                      <span class="secundario">No. {{ f.c.numeroEmpleado }} · <span class="mono">{{ f.c.folio }}</span></span>
+                    </span>
+                    <span class="fila-tipo" [class.fila-tipo--salida]="f.c.tipo === 'SALIDA'">
+                      <app-consola-icono [nombre]="f.c.tipo === 'ENTRADA' ? 'derecha' : 'izquierda'" [tamano]="14" />
+                      {{ f.c.tipo === 'ENTRADA' ? 'Entrada' : 'Salida' }}
+                    </span>
+                    <span class="fila-metodo">
+                      @if (f.c.movil) {
+                        <span class="chip chip--info">Móvil</span>
+                      }
+                      @if (f.similitud; as s) {
+                        <span [class]="'chip chip--' + s.clase">Rostro {{ s.valor }}</span>
+                      } @else {
+                        <span class="chip">{{ f.c.metodo === 'PIN' ? 'PIN + foto' : f.c.metodo === 'CORRECCION' ? 'Corrección' : 'Rostro' }}</span>
+                      }
+                      @if (f.c.sinConexion) {
+                        <span class="chip" title="Se hizo sin señal y se envió después">Sin conexión</span>
+                      }
+                    </span>
+                    <span [class]="'estado estado--' + f.estadoClase">{{ f.estadoTexto }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        <aside class="lateral">
+          @if (detalle(); as d) {
+            <section class="tarjeta detalle" [class.tarjeta--destacada]="d.porRevisar" aria-labelledby="det-titulo">
+              <div class="tarjeta-cabeza">
+                <h2 id="det-titulo" class="tarjeta-titulo">{{ d.porRevisar ? 'Revisar checada' : 'Detalle' }}</h2>
+                <span class="mono">{{ d.c.folio }}</span>
+              </div>
+          @if (d.c.fotoUrl) {
+                <img class="foto" [src]="d.c.fotoUrl" [alt]="'Foto de evidencia de ' + d.c.empleado">
+              } @else {
+                <div class="foto foto--vacia">Sin foto de evidencia</div>
+              }
+
+              <dl class="datos">
+                <dt>Empleado</dt><dd>{{ d.c.empleado }} · {{ d.c.numeroEmpleado }}</dd>
+                <dt>Momento</dt><dd>{{ d.c.fechaLocal }} {{ d.c.horaLocal }} · {{ d.c.tipo === 'ENTRADA' ? 'Entrada' : 'Salida' }}</dd>
+                <dt>Método</dt><dd>{{ d.metodo }}</dd>
+                <dt>{{ d.c.movil ? 'Aparato' : 'Tablet' }}</dt><dd>{{ d.c.dispositivo ?? '—' }}</dd>
+                @if (d.c.sinConexion && d.c.horaServidorLocal) {
+                  <dt>Llegó</dt><dd>{{ d.c.horaServidorLocal }} · se hizo sin señal y se envió después</dd>
+                }
+                <dt>Estado</dt><dd><span [class]="'estado estado--' + d.estadoClase">{{ d.estadoTexto }}</span></dd>
+                @if (enteradoTexto(d.c.enterado); as en) {
+                  <dt>Trabajador</dt><dd><span [class]="'estado estado--' + en.clase">{{ en.texto }}</span></dd>
+                }
+              </dl>
+
+              @if (d.c.ubicacion; as u) {
+                <div class="ubicacion">
+                  <svg class="ubicacion-icono" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle>
+                  </svg>
+                  <div class="ubicacion-texto">
+                    <div class="fuerte">{{ u.direccion ?? 'Ubicación de la checada' }}</div>
+                    <div class="secundario">{{ u.latitud.toFixed(5) }}, {{ u.longitud.toFixed(5) }}{{ u.precisionM != null ? ' · ±' + redondear(u.precisionM) + ' m' : '' }}</div>
+                  </div>
+                  <a class="btn btn--chico" [href]="mapaUrl(u)" target="_blank" rel="noopener">Ver mapa</a>
+                </div>
+              } @else if (d.c.movil) {
+                <div class="motivo">El celular no envió su ubicación (permiso de ubicación apagado o sin GPS).</div>
+              }
+
+              @if (d.similitud; as s) {
+                <div class="similitud" aria-labelledby="sim-titulo">
+                  <div class="similitud-cabeza">
+                    <span id="sim-titulo">Similitud del rostro</span>
+                    <strong [class]="'similitud-valor similitud-valor--' + s.clase">{{ s.valor }}</strong>
+                  </div>
+                  <div class="similitud-barra" role="img"
+                       [attr.aria-label]="'Similitud ' + s.valor + '. Por revisar desde ' + s.dudoso + ', automática desde ' + s.coincidencia">
+                    <span class="zona zona--pin" [style.width.%]="s.inicioDudoso"></span>
+                    <span class="zona zona--revisar" [style.width.%]="s.inicioAutomatica - s.inicioDudoso"></span>
+                    <span class="zona zona--auto" [style.width.%]="100 - s.inicioAutomatica"></span>
+                    <span class="marcador" [style.left.%]="s.posicion"></span>
+                  </div>
+                  <ul class="similitud-leyenda" aria-hidden="true">
+                    <li><span class="punto punto--pin"></span>Menos de {{ s.dudoso }}: pide PIN</li>
+                    <li><span class="punto punto--revisar"></span>{{ s.dudoso }} a {{ s.coincidencia }}: por revisar</li>
+                    <li><span class="punto punto--auto"></span>{{ s.coincidencia }} o más: automática</li>
+                  </ul>
+                  <p class="nota">{{ s.explicacion }}</p>
+                </div>
+              }
+
+              @if (d.c.motivoRevision) {
+                <div class="motivo">Motivo de revisión: {{ d.c.motivoRevision }}</div>
+              }
+
+              @if (d.porRevisar && auth.esRh()) {
+                <div class="campo">
+                  <label for="coment">Comentario (obligatorio para rechazar)</label>
+                  <textarea id="coment" rows="2" [value]="comentario()" (input)="comentario.set(leerValor($event))"></textarea>
+                </div>
+                <div class="botones">
+                  <button type="button" class="btn btn--ok" [disabled]="enviando()" (click)="revisar('CONFIRMADA')">Sí es la persona · confirmar</button>
+                  <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="revisar('RECHAZADA')">Rechazar</button>
+                </div>
+                <p class="nota">Rechazarla hace que deje de contar en la jornada; la checada no se borra.</p>
+              } @else if (auth.corrigeDirecto() && !d.c.anulada) {
+                <div class="botones">
+                  <button type="button" class="btn btn--primario" (click)="corregir(d.c)">Corregir hora</button>
+                  @if (auth.esRh()) {
+                    <button type="button" class="btn" (click)="anular(d.c)">Solicitar anulación</button>
+                  }
+                </div>
+                @if (auth.esRh() && d.c.metodo === 'CORRECCION') {
+                  @if (revirtiendo()) {
+                    <div class="campo">
+                      <label for="motivo-rev">Por qué se revierte</label>
+                      <textarea id="motivo-rev" rows="2" maxlength="500" [value]="motivoReversion()"
+                                (input)="motivoReversion.set(leerValor($event))"></textarea>
+                    </div>
+                    <div class="botones">
+                      <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="revertir(d.c)">Confirmar reversión</button>
+                      <button type="button" class="btn" (click)="revirtiendo.set(false)">Cancelar</button>
+                    </div>
+                  } @else {
+                    <button type="button" class="btn btn--chico" (click)="revirtiendo.set(true); motivoReversion.set('')">Revertir esta corrección</button>
+                  }
+                  <p class="nota">Revertir anula esta checada y, si cambió una hora, vuelve a poner la original. Todo queda en el historial.</p>
+                }
+              } @else if (esJefe() && !d.c.anulada) {
+                <div class="botones">
+                  <button type="button" class="btn btn--primario" (click)="pedirCambio(d.c)">Pedir cambio de hora</button>
+                  <button type="button" class="btn" (click)="anular(d.c)">Pedir anulación</button>
+                </div>
+                <p class="nota">RH recibe tu solicitud y la aprueba o la rechaza. La checada original no se borra.</p>
+              }
+            </section>
+          } @else {
+            <section class="tarjeta">
+              <div class="vacio">Elige una checada para ver su foto y sus datos.</div>
+            </section>
+          }
+        </aside>
+      </div>
+    }
+
+    <!-- ================= Por revisar ================= -->
+    @case ('REVISAR') {
+      @if (cola().length === 0) {
+        <section class="tarjeta todo-bien">
+          <app-consola-icono nombre="palomita" [tamano]="28" />
+          <strong>Nada por revisar</strong>
+          <span>Todas las checadas con rostro dudoso o PIN ya se revisaron.</span>
+        </section>
+      } @else {
+        <div class="revision">
+          <section class="tarjeta cola" aria-label="Checadas por revisar">
+            <p class="cola-nota">{{ cola().length }} por revisar · las más viejas primero</p>
+            <ul class="cola-lista">
+              @for (f of cola(); track f.c.checadaId; let i = $index) {
+                <li>
+                  <button type="button" class="cola-item" [class.cola-item--actual]="i === revIndice()"
+                          [attr.aria-current]="i === revIndice() ? 'true' : null" (click)="elegirEnCola(f)">
+                    @if (f.c.fotoUrl) {
+                      <img class="cola-foto" [src]="f.c.fotoUrl" alt="" loading="lazy">
+                    } @else {
+                      <span class="cola-foto cola-foto--vacia" aria-hidden="true"><app-consola-icono nombre="persona" [tamano]="16" /></span>
+                    }
+                    <span class="cola-texto">
+                      <span class="fila-nombre">{{ f.c.empleado }}</span>
+                      <span class="secundario">{{ f.c.fechaLocal }} · {{ f.c.horaLocal }} · {{ f.similitud ? f.similitud.valor : 'PIN' }}</span>
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+
+          @if (revActual(); as f) {
+            <section class="tarjeta revisar" aria-labelledby="rev-titulo">
+              <div class="revisar-cabeza">
+                <h2 id="rev-titulo" class="revisar-titulo">¿Es {{ f.c.empleado }}?</h2>
+                <span class="secundario">{{ revIndice() + 1 }} de {{ cola().length }}</span>
+              </div>
+              @if (f.c.fotoUrl) {
+                <img class="revisar-foto" [src]="f.c.fotoUrl" [alt]="'Foto de evidencia de ' + f.c.empleado">
+              } @else {
+                <div class="revisar-foto revisar-foto--vacia">Sin foto de evidencia</div>
+              }
+              <dl class="revisar-datos">
+                <div><dt>{{ f.c.tipo === 'ENTRADA' ? 'Entrada' : 'Salida' }}</dt><dd>{{ f.c.fechaLocal }} {{ f.c.horaLocal }}</dd></div>
+                <div><dt>No.</dt><dd>{{ f.c.numeroEmpleado }}</dd></div>
+                <div><dt>{{ f.c.movil ? 'Aparato' : 'Tablet' }}</dt><dd>{{ f.c.dispositivo ?? '—' }}</dd></div>
+                <div><dt>Método</dt><dd>{{ f.metodo }}</dd></div>
+                @if (f.similitud; as s) {
+                  <div><dt>Similitud</dt><dd [class]="'sim-' + s.clase">{{ s.valor }} <span class="secundario">(automática desde {{ s.coincidencia }})</span></dd></div>
+                }
+              </dl>
+              @if (f.c.motivoRevision) {
+                <div class="motivo">Motivo de revisión: {{ f.c.motivoRevision }}</div>
+              }
+              <div class="campo">
+                <label for="coment-rev">Comentario (obligatorio para rechazar)</label>
+                <textarea #comentarioRev id="coment-rev" rows="2" maxlength="500" [value]="comentario()" (input)="comentario.set(leerValor($event))"></textarea>
+              </div>
+              <div class="botones-rev">
+                <button type="button" class="btn btn--ok" [disabled]="enviando()" (click)="revisarEnCola('CONFIRMADA')">
+                  Sí es · confirmar <kbd>C</kbd>
+                </button>
+                <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="revisarEnCola('RECHAZADA')">
+                  No es · rechazar <kbd>R</kbd>
+                </button>
+              </div>
+              <p class="nota">Al decidir pasa sola a la siguiente. <kbd>J</kbd> <kbd>K</kbd> para moverte sin decidir. Rechazarla hace que deje de contar en la jornada; la checada no se borra.</p>
+            </section>
+          }
+        </div>
+      }
+    }
+
+    <!-- ================= Correcciones por aprobar ================= -->
+    @case ('CORRECCIONES') {
+      <section class="tarjeta bandeja-tarjeta" aria-labelledby="corr-titulo">
+        <h2 id="corr-titulo" class="sr-only">Correcciones por aprobar</h2>
+        <p class="nota">Una corrección nunca modifica la checada original: se agrega una nueva (o se marca la anulada) y todo queda en la bitácora.</p>
+        @if (correcciones().length === 0) {
+          <div class="vacio">No hay correcciones pendientes.</div>
+        }
+        <div class="rejilla">
+          @for (c of correcciones(); track c.correccionId) {
+            <article class="correccion">
+              <div class="correccion-cabeza">
+                <span class="nombre">{{ c.empleado }}</span>
+                <span class="correccion-tipo">{{ descripcion(c) }}</span>
+              </div>
+              <div class="nota">
+                @if (c.solicitadoPor) {
+                  Pide {{ c.solicitadoPor }} ·
+                }
+                @if (c.fechaHoraLocal) {
+                  {{ c.fechaHoraLocal }} ·
+                }
+                “{{ c.motivo }}”
+              </div>
+              @if (rechazandoId() === c.correccionId) {
+                <div class="campo">
+                  <label [for]="'rech-' + c.correccionId">Motivo del rechazo</label>
+                  <textarea [id]="'rech-' + c.correccionId" rows="2" [value]="comentarioCorreccion()"
+                            (input)="comentarioCorreccion.set(leerValor($event))"></textarea>
+                </div>
+                <div class="botones">
+                  <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="resolverCorreccion(c, false)">Confirmar rechazo</button>
+                  <button type="button" class="btn" (click)="cancelarRechazo()">Cancelar</button>
+                </div>
+              } @else {
+                <div class="botones">
+                  <button type="button" class="btn btn--ok" [disabled]="enviando()" (click)="resolverCorreccion(c, true)">Aprobar</button>
+                  <button type="button" class="btn" [disabled]="enviando()" (click)="empezarRechazo(c)">Rechazar</button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ================= No se registraron ================= -->
+    @case ('RECHAZADAS') {
+      <section class="tarjeta bandeja-tarjeta" aria-labelledby="rech-titulo">
+        <h2 id="rech-titulo" class="sr-only">No se registraron</h2>
+        <p class="nota">Checadas que la tablet guardó sin conexión y el servidor rechazó al enviarlas. El empleado cree que checó: regístrala como corrección o descártala.</p>
+        @if (rechazadas().length === 0) {
+          <div class="vacio">No hay checadas rechazadas pendientes.</div>
+        }
+        <div class="rejilla">
+          @for (r of rechazadas(); track r.checadaRechazadaId) {
+            <article class="rechazada">
+              <div class="rechazada-cuerpo">
+                @if (r.fotoUrl) {
+                  <a [href]="r.fotoUrl" target="_blank" rel="noopener" class="rechazada-foto-enlace" [attr.aria-label]="'Ver foto de ' + nombreRechazada(r)">
+                    <img class="rechazada-foto" [src]="r.fotoUrl" alt="">
+                  </a>
+                } @else {
+                  <div class="rechazada-foto rechazada-foto--vacia" aria-hidden="true">Sin foto</div>
+                }
+                <div class="rechazada-texto">
+                  <div class="nombre">{{ nombreRechazada(r) }}</div>
+                  <div class="nota">{{ momentoRechazada(r) }} · {{ r.metodo === 'PIN' ? 'PIN' : 'Rostro' }} · {{ r.dispositivo }}</div>
+                  <div class="rechazada-motivo">{{ r.motivo }}</div>
+                </div>
+              </div>
+              @if (descartandoId() === r.checadaRechazadaId) {
+                <div class="campo">
+                  <label [for]="'desc-' + r.checadaRechazadaId">Motivo para descartarla</label>
+                  <textarea [id]="'desc-' + r.checadaRechazadaId" rows="2" maxlength="500" [value]="notaDescarte()"
+                            (input)="notaDescarte.set(leerValor($event))"></textarea>
+                </div>
+                <div class="botones">
+                  <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="descartar(r)">Confirmar descarte</button>
+                  <button type="button" class="btn" (click)="cancelarDescarte()">Cancelar</button>
+                </div>
+              } @else {
+                <div class="botones">
+                  <button type="button" class="btn btn--ok" [disabled]="enviando()" (click)="corregirRechazada(r)">Registrar checada</button>
+                  <button type="button" class="btn" [disabled]="enviando()" (click)="empezarDescarte(r)">Descartar</button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ================= Desacuerdos ================= -->
+    @case ('DESACUERDOS') {
+      <section class="tarjeta bandeja-tarjeta" aria-labelledby="desac-titulo">
+        <h2 id="desac-titulo" class="sr-only">Desacuerdos por aclarar</h2>
+        <p class="nota">El trabajador vio en la tablet una corrección de su hora y dijo que no está de acuerdo. Habla con él y registra cómo se aclaró; la corrección no cambia sola.</p>
+        @if (desacuerdos().length === 0) {
+          <div class="vacio">No hay desacuerdos por aclarar.</div>
+        }
+        <div class="rejilla">
+          @for (x of desacuerdos(); track x.correccionId) {
+            <article class="correccion">
+              <div class="correccion-cabeza">
+                <span class="nombre">{{ x.empleado }} · {{ x.numeroEmpleado }}</span>
+                <span class="estado estado--error">En desacuerdo</span>
+              </div>
+              <div class="nota">{{ x.descripcion }} · corrigió {{ x.corrigio }}</div>
+              <div class="nota">Motivo: {{ x.motivo }}</div>
+              @if (aclarandoId() === x.correccionId) {
+                <div class="campo">
+                  <label [for]="'acl-' + x.correccionId">Cómo se aclaró</label>
+                  <textarea [id]="'acl-' + x.correccionId" rows="2" maxlength="500" [value]="aclaracion()"
+                            placeholder="Se revisó con él y su jefe; acepta la hora corregida."
+                            (input)="aclaracion.set(leerValor($event))"></textarea>
+                </div>
+                <div class="botones">
+                  <button type="button" class="btn btn--primario btn--chico" [disabled]="enviando()" (click)="aclarar(x)">Guardar aclaración</button>
+                  <button type="button" class="btn btn--chico" (click)="aclarandoId.set(null)">Cancelar</button>
+                </div>
+              } @else {
+                <div class="botones">
+                  <button type="button" class="btn btn--chico" (click)="aclarandoId.set(x.correccionId); aclaracion.set('')">Registrar aclaración</button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ================= Mis solicitudes (jefe) ================= -->
+    @case ('MIAS') {
+      <section class="tarjeta bandeja-tarjeta" aria-labelledby="mias-titulo">
+        <h2 id="mias-titulo" class="sr-only">Mis solicitudes</h2>
+        <p class="nota">RH recibe tus solicitudes y las aprueba o las rechaza. La checada original no se borra.</p>
+        @if (misSolicitudes().length === 0) {
+          <div class="vacio">No has pedido correcciones. En "Del día" elige una checada para pedir un cambio de hora.</div>
+        }
+        <div class="rejilla">
+          @for (c of misSolicitudes(); track c.correccionId) {
+            <article class="correccion">
+              <div class="correccion-cabeza">
+                <span class="nombre">{{ c.empleado }}</span>
+                <span [class]="'estado estado--' + (c.estado === 'APROBADA' ? 'ok' : c.estado === 'RECHAZADA' ? 'error' : 'aviso')">
+                  {{ c.estado === 'APROBADA' ? 'Aprobada' : c.estado === 'RECHAZADA' ? 'Rechazada' : 'Pendiente' }}
+                </span>
+              </div>
+              <div class="nota">
+                {{ descripcion(c) }}
+                @if (c.fechaHoraLocal) {
+                  · {{ c.fechaHoraLocal }}
+                }
+              </div>
+              @if (c.estado === 'RECHAZADA' && c.comentarioResolucion) {
+                <div class="nota">RH: “{{ c.comentarioResolucion }}”</div>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>
+
+<app-corregir-hora [empleados]="empleados()" (guardada)="alCorregirHora()" />
+<app-correccion-dialogo [empleados]="empleados()" (guardada)="alGuardarCorreccion()" (cancelada)="alCancelarCorreccion()" />

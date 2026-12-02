@@ -1,0 +1,11 @@
+@use '../../../shared/entrada-marco/entrada-form';
+
+.boton-indigo {
+  border-color: #4f46e5;
+  background: #4f46e5;
+
+  &:hover:not(:disabled) {
+    border-color: #4338ca;
+    background: #4338ca;
+  }
+}

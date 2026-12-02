@@ -1,0 +1,147 @@
+/* Formulario de las pantallas de entrada (panel, consola, contadores, contraseña).
+   Se incluye con: @use '../../shared/entrada-marco/entrada-form'; (ajusta la ruta). */
+
+.tarjeta-entrada {
+  padding: 26px 24px;
+  border: 1px solid var(--c-borde);
+  border-radius: 16px;
+  background: var(--c-superficie);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.direccion {
+  overflow: hidden;
+  color: var(--c-texto-suave);
+  font: 500 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empresa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.empresa-logo {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #dcfce7;
+  color: #166534;
+  display: grid;
+  place-items: center;
+  font: 700 16px var(--f-titulo);
+}
+
+.titulo {
+  margin: 0;
+  font: 700 22px var(--f-titulo);
+  line-height: 1.2;
+}
+
+.subtitulo {
+  margin: 2px 0 0;
+  color: var(--c-texto-suave);
+  font-size: 14px;
+}
+
+.error-general {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--c-error-fondo);
+  color: var(--c-error-texto);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.entrar {
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+}
+
+.nota {
+  margin: 0;
+  color: var(--c-texto-suave);
+  font-size: 13px;
+  text-align: center;
+}
+
+.estado-icono {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+
+  &--aviso { background: var(--c-aviso-fondo); color: var(--c-aviso-texto); }
+  &--error { background: var(--c-error-fondo); color: var(--c-error-texto); }
+  &--neutro { background: var(--c-neutro-fondo); color: var(--c-texto-2); }
+}
+
+.texto {
+  margin: 0;
+  color: var(--c-texto-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.reglas {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--c-superficie-2);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--c-texto-suave);
+    font-size: 13px;
+  }
+
+  .ok {
+    color: var(--c-ok-texto);
+  }
+}
+
+.pie-entrada {
+  display: flex;
+  justify-content: center;
+}
+
+.enlace {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-info);
+  font: 600 14px var(--f-texto);
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.cargando-entrada {
+  height: 220px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, var(--c-superficie-2), var(--c-linea), var(--c-superficie-2));
+  background-size: 200% 100%;
+  animation: brillo 1.2s ease-in-out infinite;
+}
+
+@keyframes brillo {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}

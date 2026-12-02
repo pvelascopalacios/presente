@@ -1,0 +1,77 @@
+<dialog #dialogo class="dialogo" aria-labelledby="corregir-titulo">
+  <form [formGroup]="form" (ngSubmit)="enviar()" novalidate class="cuerpo">
+    <div class="cabeza">
+      <h2 id="corregir-titulo" class="tarjeta-titulo">{{ titulo() }}</h2>
+      <button type="button" class="btn btn--icono" aria-label="Cerrar" (click)="cerrar()">×</button>
+    </div>
+
+    @if (error()) {
+      <div class="error-general" role="alert">{{ error() }}</div>
+    }
+
+    @if (original(); as c) {
+      <div class="resumen">
+        <div class="nombre">{{ c.empleado }} · No. {{ c.numeroEmpleado }}</div>
+        <div class="nota"><span class="mono">{{ c.folio }}</span> · registrada {{ c.fechaLocal }} {{ c.horaLocal }}</div>
+      </div>
+    } @else {
+      <div class="campo">
+        <label for="h-emp">Empleado</label>
+        <select id="h-emp" formControlName="empleadoId" [attr.aria-invalid]="invalido('empleadoId')">
+          <option [ngValue]="0" disabled>Elige al empleado</option>
+          @for (e of empleados(); track e.empleadoId) {
+            <option [ngValue]="e.empleadoId">{{ e.numeroEmpleado }} · {{ e.nombreCompleto }}</option>
+          }
+        </select>
+        @if (invalido('empleadoId')) {
+          <span class="campo-error">Elige al empleado.</span>
+        }
+      </div>
+    }
+
+    <div class="dos">
+      <div class="campo">
+        <label for="h-tipo">Es una</label>
+        <select id="h-tipo" formControlName="tipoChecada" (change)="actualizarCambio()">
+          <option value="ENTRADA">Entrada</option>
+          <option value="SALIDA">Salida</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="h-fecha">{{ original() ? 'Hora correcta' : 'Fecha y hora' }} (de la sucursal)</label>
+        <input id="h-fecha" type="datetime-local" formControlName="fechaHora" [attr.aria-invalid]="invalido('fechaHora')"
+               (input)="actualizarCambio()">
+        @if (invalido('fechaHora')) {
+          <span class="campo-error">Indica la fecha y hora.</span>
+        }
+      </div>
+    </div>
+
+    @if (cambio(); as k) {
+      <div class="cambio" aria-live="polite">
+        <span class="antes">{{ k.antes }}</span>
+        <span aria-hidden="true">→</span>
+        <span class="despues">{{ k.despues }}</span>
+      </div>
+    }
+
+    <div class="campo">
+      <label for="h-motivo">Motivo</label>
+      <textarea id="h-motivo" formControlName="motivo" rows="3" [attr.aria-invalid]="invalido('motivo')"
+                placeholder="La tablet estaba sin luz; el jefe confirma que entró a las 8:00."></textarea>
+      @if (invalido('motivo')) {
+        <span class="campo-error">Explica el motivo (5 a 500 caracteres).</span>
+      }
+    </div>
+
+    <p class="nota rastro">
+      Se aplica al momento y recalcula la jornada. {{ original() ? 'La checada original queda en el historial como anulada' : 'Queda marcada como corrección' }},
+      con tu nombre y el motivo. Hasta 62 días atrás.
+    </p>
+
+    <div class="pie">
+      <button type="button" class="btn" (click)="cerrar()">Cancelar</button>
+      <button type="submit" class="btn btn--primario" [disabled]="enviando()">{{ enviando() ? 'Guardando…' : 'Guardar corrección' }}</button>
+    </div>
+  </form>
+</dialog>

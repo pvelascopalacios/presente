@@ -1,0 +1,242 @@
+<div class="contador">
+  <header class="cabecera">
+    <div class="barra-marca">
+      <span class="marca"><app-marca fondo="#0d9488" /></span>
+      <span class="sello">Contadores</span>
+    </div>
+    <div class="usuario" (click)="$event.stopPropagation()">
+      <button type="button" class="usuario-boton" aria-haspopup="menu" [attr.aria-expanded]="menuAbierto()" (click)="alternarMenu($event)">
+        <span class="usuario-avatar" aria-hidden="true">{{ iniciales(auth.contador()?.nombre ?? '') }}</span>
+        <span class="usuario-nombre">{{ primerNombre() }}</span>
+        <app-consola-icono nombre="abajo" [tamano]="15" />
+      </button>
+      @if (menuAbierto()) {
+        <div class="usuario-menu" role="menu">
+          <div class="usuario-datos">
+            <strong>{{ auth.contador()?.nombre }}</strong>
+            <span>{{ auth.contador()?.correo }}</span>
+          </div>
+          <button type="button" role="menuitem" (click)="alternarTema()">
+            <app-consola-icono [nombre]="tema() === 'oscuro' ? 'sol' : 'luna'" [tamano]="16" />
+            {{ tema() === 'oscuro' ? 'Modo claro' : 'Modo oscuro' }}
+          </button>
+          <button type="button" role="menuitem" (click)="auth.salir()">
+            <app-consola-icono nombre="salir" [tamano]="16" /> Cerrar sesión
+          </button>
+        </div>
+      }
+    </div>
+  </header>
+
+  <main class="contenido" id="contenido" tabindex="-1">
+    <div class="encabezado">
+      <div>
+        <div class="ceja">Hola {{ primerNombre() }} · {{ hoyTexto }}</div>
+        <h1 class="titulo">Mis clientes</h1>
+      </div>
+      <label class="buscar">
+        <app-consola-icono nombre="buscar" [tamano]="16" />
+        <input type="search" placeholder="Buscar empresa" aria-label="Buscar empresa" [value]="busqueda()" (input)="busqueda.set(leerValor($event))">
+      </label>
+    </div>
+
+    <ul class="kpis" aria-label="Resumen de hoy">
+      <li class="tarjeta kpi">
+        <span class="kpi-etiqueta">Empresas</span>
+        <strong class="kpi-cifra">{{ totales().empresas }}</strong>
+        <span class="kpi-nota">{{ totales().empleados }} {{ totales().empleados === 1 ? 'empleado activo' : 'empleados activos' }}</span>
+      </li>
+      <li class="tarjeta kpi">
+        <span class="kpi-etiqueta">Checadas hoy</span>
+        <strong class="kpi-cifra">{{ totales().checadasHoy }}</strong>
+        <span class="kpi-nota">{{ totales().ultimaHoy ? 'última ' + totales().ultimaHoy : 'ninguna todavía' }}</span>
+      </li>
+      <li class="tarjeta kpi" [class.kpi--aviso]="totales().porRevisar > 0">
+        <span class="kpi-etiqueta">Por revisar</span>
+        <strong class="kpi-cifra">{{ totales().porRevisar }}</strong>
+        <span class="kpi-nota">
+          @if (totales().porRevisar > 0) {
+            en {{ totales().empresasPorRevisar }} {{ totales().empresasPorRevisar === 1 ? 'empresa' : 'empresas' }}
+          } @else {
+            todo al día
+          }
+        </span>
+      </li>
+      <li class="tarjeta kpi" [class.kpi--error]="totales().rechazadas > 0">
+        <span class="kpi-etiqueta">No registradas</span>
+        <strong class="kpi-cifra">{{ totales().rechazadas }}</strong>
+        <span class="kpi-nota">rostro o PIN rechazado</span>
+      </li>
+    </ul>
+
+    <div class="columnas-contador">
+      <!-- Empresas -->
+      <section class="tarjeta lista-empresas" aria-labelledby="emp-titulo">
+        <h2 id="emp-titulo" class="sr-only">Empresas</h2>
+        <div class="pestanas" role="group" aria-label="Filtrar empresas">
+          @for (f of filtros; track f.id) {
+            <button type="button" class="pestana" [attr.aria-pressed]="filtro() === f.id" (click)="filtro.set(f.id)">
+              {{ f.texto }} <span class="pestana-conteo">{{ conteos()[f.id] }}</span>
+            </button>
+          }
+        </div>
+
+        @if (cargando() && empresas().length === 0) {
+          <ul class="filas-empresa" aria-hidden="true">
+            @for (i of [1, 2, 3]; track i) {
+              <li class="empresa"><span class="esq esq--avatar"></span><span class="esq esq--texto"></span></li>
+            }
+          </ul>
+        } @else if (empresas().length === 0) {
+          <div class="vacio">
+            <strong>Todavía no tienes empresas</strong>
+            <span>Pídele a tu cliente que te dé acceso desde su panel.</span>
+          </div>
+        } @else if (visibles().length === 0) {
+          <div class="vacio">
+            <strong>Ninguna empresa coincide</strong>
+            <span>Prueba con otro nombre o cambia el filtro.</span>
+          </div>
+        } @else {
+          <ul class="filas-empresa">
+            @for (e of visibles(); track e.empresaId) {
+              <li class="empresa" [class.empresa--pausada]="!e.activo">
+                <span [class]="'avatar avatar--' + tono(e)" aria-hidden="true">{{ iniciales(e.nombre) }}</span>
+                <div class="empresa-datos">
+                  <div class="empresa-nombre">
+                    {{ e.nombre }}
+                    @if (!e.activo) {
+                      <span class="pastilla pastilla--neutro">Pausada</span>
+                    }
+                  </div>
+                  <div class="empresa-sub">
+                    {{ e.sucursales }} {{ e.sucursales === 1 ? 'sucursal' : 'sucursales' }} · {{ e.empleados }} {{ e.empleados === 1 ? 'empleado' : 'empleados' }} · {{ ultima(e) }}
+                  </div>
+                </div>
+                @if (e.activo) {
+                  <dl class="cifras">
+                    <div><dd>{{ e.checadasHoy }}</dd><dt>hoy</dt></div>
+                    <div [class.cifra-aviso]="e.porRevisar > 0"><dd>{{ e.porRevisar }}</dd><dt>revisar</dt></div>
+                    <div [class.cifra-error]="e.rechazadas > 0"><dd>{{ e.rechazadas }}</dd><dt>no reg.</dt></div>
+                  </dl>
+                }
+                <button type="button" class="btn btn--chico" [class.btn--primario]="e.activo"
+                        [disabled]="entrandoId() !== null || !e.activo" (click)="entrar(e)"
+                        [attr.aria-label]="'Entrar a ' + e.nombre">
+                  @if (entrandoId() === e.empresaId) {
+                    Entrando…
+                  } @else {
+                    Entrar <app-consola-icono nombre="derecha" [tamano]="15" />
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <!-- Preparar nómina -->
+      <aside class="tarjeta nomina" aria-labelledby="nom-titulo">
+        <div>
+          <h2 id="nom-titulo" class="nomina-titulo"><app-consola-icono nombre="descargar" [tamano]="18" /> Preparar nómina</h2>
+          <p class="nomina-nota">Un .zip con una carpeta por empresa.</p>
+        </div>
+
+        <div class="bloque">
+          <div class="segmentado" role="radiogroup" aria-label="Tipo de periodo">
+            @for (t of tiposPeriodo; track t.id) {
+              <button type="button" role="radio" [attr.aria-checked]="tipoPeriodo() === t.id" (click)="elegirTipoPeriodo(t.id)">{{ t.texto }}</button>
+            }
+          </div>
+          @if (tipoPeriodo() === 'OTRO') {
+            <div class="fechas">
+              <div class="campo">
+                <label for="k-desde">Desde</label>
+                <input id="k-desde" type="date" [value]="desdeOtro()" (change)="desdeOtro.set(leerValor($event))">
+              </div>
+              <div class="campo">
+                <label for="k-hasta">Hasta</label>
+                <input id="k-hasta" type="date" [value]="hastaOtro()" (change)="hastaOtro.set(leerValor($event))">
+              </div>
+            </div>
+            @if (rangoInvalido()) {
+              <p class="campo-error">La fecha final no puede ser anterior a la inicial.</p>
+            }
+          } @else {
+            <div class="navegador">
+              <button type="button" class="icono-boton" aria-label="Periodo anterior" (click)="moverPeriodo(-1)">
+                <app-consola-icono nombre="izquierda" [tamano]="16" />
+              </button>
+              <span class="navegador-texto" aria-live="polite">{{ periodoTexto() }}</span>
+              <button type="button" class="icono-boton" aria-label="Periodo siguiente" [disabled]="!puedeSiguiente()" (click)="moverPeriodo(1)">
+                <app-consola-icono nombre="derecha" [tamano]="16" />
+              </button>
+            </div>
+          }
+        </div>
+
+        <fieldset class="bloque archivos">
+          <legend class="sr-only">Qué descargar</legend>
+          @for (o of opciones; track o.tipo) {
+            <label class="archivo">
+              <input type="checkbox" [checked]="tipos().has(o.tipo)" (change)="alternarTipo(o.tipo)">
+              <span class="archivo-texto">
+                <strong>{{ o.titulo }}</strong>
+                <span>{{ o.texto }}</span>
+              </span>
+            </label>
+          }
+        </fieldset>
+
+        <div class="bloque">
+          <div class="empresas-resumen">
+            <span>Empresas: <strong>{{ elegidas().size }} de {{ activas().length }}</strong></span>
+            <button type="button" class="enlace" [attr.aria-expanded]="empresasAbiertas()" aria-controls="nom-empresas"
+                    (click)="empresasAbiertas.set(!empresasAbiertas())">
+              {{ empresasAbiertas() ? 'Listo' : 'Cambiar' }}
+            </button>
+          </div>
+          @if (empresasAbiertas()) {
+            <div id="nom-empresas" class="empresas-elegir">
+              <div class="enlaces">
+                <button type="button" class="enlace" (click)="elegirTodas(true)">Todas</button>
+                <button type="button" class="enlace" (click)="elegirTodas(false)">Ninguna</button>
+              </div>
+              @for (e of activas(); track e.empresaId) {
+                <label class="empresa-elegir">
+                  <input type="checkbox" [checked]="elegidas().has(e.empresaId)" (change)="alternarEmpresa(e.empresaId)">
+                  <span>{{ e.nombre }}</span>
+                  @if (e.porRevisar > 0) {
+                    <span class="pastilla pastilla--aviso">{{ e.porRevisar }}</span>
+                  }
+                </label>
+              }
+            </div>
+          }
+        </div>
+
+        @if (avisoPendientes(); as aviso) {
+          <div class="aviso-nomina" role="note">
+            <app-consola-icono nombre="alerta" [tamano]="16" />
+            <span>{{ aviso }}</span>
+          </div>
+        }
+
+        <button type="button" class="btn btn--primario descargar" [disabled]="descargando()" (click)="descargar()">
+          <app-consola-icono nombre="descargar" [tamano]="18" />
+          {{ descargando() ? 'Generando…' : 'Descargar .zip' }}
+        </button>
+        <p class="nomina-nota centro">{{ resumenDescarga() }}</p>
+      </aside>
+    </div>
+  </main>
+</div>
+
+<div class="avisos" aria-live="polite" aria-atomic="false">
+  @for (a of avisos.avisos(); track a.id) {
+    <div [class]="'aviso aviso--' + a.tipo" role="status">
+      <span>{{ a.texto }}</span>
+      <button type="button" class="aviso-cerrar" aria-label="Cerrar aviso" (click)="avisos.cerrar(a.id)">×</button>
+    </div>
+  }
+</div>

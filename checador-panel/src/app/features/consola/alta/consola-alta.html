@@ -1,0 +1,247 @@
+<div class="pagina">
+  <header class="encabezado">
+    <a routerLink="/consola/empresas" class="volver"><app-consola-icono nombre="derecha" [tamano]="14" class="volver-icono" /> Empresas</a>
+    <h1 class="titulo">Nueva empresa</h1>
+  </header>
+
+  @if (creada(); as c) {
+    <!-- Éxito -->
+    <section class="tarjeta listo" aria-labelledby="titulo-listo" role="status">
+      <div class="listo-icono" aria-hidden="true">✓</div>
+      <h2 id="titulo-listo">{{ c.empresa.nombre }} está lista</h2>
+      <p class="secundario">Entrégale estos datos a {{ form.controls.nombreRh.value || 'la persona de RH' }}. La contraseña no se vuelve a mostrar.</p>
+      <dl class="acceso">
+        <div><dt>Panel</dt><dd><a [href]="c.empresa.direccionPanel" target="_blank" rel="noopener">{{ c.empresa.direccionPanel.replace('https://', '') }}</a></dd></div>
+        <div><dt>Correo</dt><dd>{{ c.correoRh }}</dd></div>
+        <div><dt>Contraseña</dt><dd class="contrasena">{{ c.contrasenaTemporal }}</dd></div>
+      </dl>
+      <div class="listo-botones">
+        <button type="button" class="btn" (click)="copiar()">Copiar datos</button>
+        <a class="btn" [href]="whatsapp()" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        <button type="button" class="btn btn--primario" (click)="verEmpresa()">Ver empresa</button>
+      </div>
+      <p class="secundario listo-siguiente">
+        Siguiente: RH entra a su panel, registra sus empleados y vincula su tablet en <strong>Tablets</strong>.
+        <button type="button" class="enlace" (click)="otra()">Crear otra empresa</button>
+      </p>
+    </section>
+  } @else {
+    <!-- Pasos -->
+    <ol class="pasos" aria-label="Pasos">
+      @for (p of pasos; track p.n; let ultimo = $last) {
+        <li class="paso" [class.paso--hecho]="p.n < paso()" [class.paso--actual]="p.n === paso()">
+          <button type="button" class="paso-boton" [disabled]="p.n >= paso()" (click)="irAPaso(p.n)"
+                  [attr.aria-current]="p.n === paso() ? 'step' : null">
+            <span class="paso-numero" aria-hidden="true">{{ p.n < paso() ? '✓' : p.n }}</span>
+            <span>{{ p.texto }}</span>
+          </button>
+          @if (!ultimo) {
+            <span class="paso-linea" aria-hidden="true"></span>
+          }
+        </li>
+      }
+    </ol>
+
+    <div class="columnas">
+      <form class="tarjeta formulario" [formGroup]="form" (ngSubmit)="paso() === 3 ? crear() : siguiente()" novalidate
+            aria-label="Datos de la nueva empresa">
+        @if (error()) {
+          <div class="error-general" role="alert">{{ error() }}</div>
+        }
+
+        @switch (paso()) {
+          @case (1) {
+            <h2 class="seccion-titulo">Datos de la empresa</h2>
+            <div class="rejilla">
+              <div class="campo">
+                <label for="a-rs">Razón social</label>
+                <input id="a-rs" formControlName="razonSocial" (blur)="sugerirClave()" [attr.aria-invalid]="invalido('razonSocial')"
+                       placeholder="Ferretería Jamiltepec, S.A. de C.V.">
+                @if (invalido('razonSocial')) {
+                  <span class="campo-error">La razón social es obligatoria.</span>
+                }
+              </div>
+              <div class="campo">
+                <label for="a-nc">Nombre comercial <span class="opcional">opcional</span></label>
+                <input id="a-nc" formControlName="nombreComercial" (blur)="sugerirClave()" placeholder="Ferretería Jamiltepec">
+              </div>
+              <div class="campo">
+                <label for="a-rfc">RFC <span class="opcional">opcional</span></label>
+                <input id="a-rfc" formControlName="rfc" maxlength="13" (blur)="rfcMayusculas()" [attr.aria-invalid]="invalido('rfc')">
+                @if (invalido('rfc')) {
+                  <span class="campo-error">El RFC no tiene un formato válido.</span>
+                }
+              </div>
+              <div class="campo">
+                <label for="a-zona">Zona horaria</label>
+                <select id="a-zona" formControlName="zonaHoraria">
+                  @for (z of zonas; track z.id) {
+                    <option [value]="z.id">{{ z.nombre }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="campo">
+              <label for="a-clave">Dirección del panel</label>
+              <div class="direccion" [class.direccion--ok]="estadoClave() === 'libre'"
+                   [class.direccion--mal]="estadoClave() === 'ocupada' || estadoClave() === 'invalida'">
+                <span class="direccion-fijo">https://</span>
+                <input id="a-clave" formControlName="clave" maxlength="40" (input)="claveEditada()" autocomplete="off"
+                       aria-describedby="a-clave-estado">
+                <span class="direccion-fijo">.{{ dominio() }}</span>
+              </div>
+              <span id="a-clave-estado" [class]="'estado-clave estado-clave--' + estadoClave()">
+                @switch (estadoClave()) {
+                  @case ('libre') { Disponible. }
+                  @case ('ocupada') { Ya la usa otra empresa: elige otra. }
+                  @case ('invalida') { Solo minúsculas, números y guiones (2 a 40), sin empezar con guion. }
+                  @case ('revisando') { Revisando… }
+                  @default { Se llena sola con el nombre; puedes cambiarla. No conviene cambiarla después. }
+                }
+              </span>
+            </div>
+
+            <h2 class="seccion-titulo seccion-titulo--separada">Primera sucursal</h2>
+            <div class="rejilla">
+              <div class="campo">
+                <label for="a-suc">Nombre</label>
+                <input id="a-suc" formControlName="sucursal" [attr.aria-invalid]="invalido('sucursal')">
+                @if (invalido('sucursal')) {
+                  <span class="campo-error">Ponle nombre a la sucursal.</span>
+                }
+              </div>
+              <div class="campo">
+                <label for="a-dir">Dirección <span class="opcional">opcional</span></label>
+                <input id="a-dir" formControlName="direccion">
+              </div>
+            </div>
+          }
+
+          @case (2) {
+            <h2 class="seccion-titulo">Plan y cobro</h2>
+            <div class="campo campo--corto">
+              <label for="a-emp">Empleados aproximados</label>
+              <input id="a-emp" type="number" min="0" max="5000" formControlName="empleadosEstimados"
+                     [attr.aria-invalid]="invalido('empleadosEstimados')">
+            </div>
+
+            <fieldset class="planes">
+              <legend class="sr-only">Plan</legend>
+              @for (p of planesLista; track p) {
+                <label class="plan" [class.plan--activo]="form.controls.plan.value === p">
+                  <input type="radio" class="sr-only" name="plan" [checked]="form.controls.plan.value === p" (change)="elegirPlan(p)">
+                  @if (planSugerido() === p) {
+                    <span class="plan-sello">Sugerido</span>
+                  }
+                  <span class="plan-nombre">{{ PLAN_TEXTO[p] }}</span>
+                  <span class="plan-rango">{{ rangoPlan(p) }}</span>
+                  <span class="plan-precio">{{ pesos(precioPlan(p)) }}<small>/mes</small></span>
+                </label>
+              }
+            </fieldset>
+
+            <div class="rejilla">
+              <div class="campo">
+                <span class="etiqueta-campo" id="et-per">Forma de pago</span>
+                <div class="segmentos" role="radiogroup" aria-labelledby="et-per">
+                  <button type="button" role="radio" [attr.aria-checked]="form.controls.periodicidad.value === 'MENSUAL'"
+                          (click)="elegirPeriodicidad('MENSUAL')">Mensual</button>
+                  <button type="button" role="radio" [attr.aria-checked]="form.controls.periodicidad.value === 'ANUAL'"
+                          (click)="elegirPeriodicidad('ANUAL')">Anual</button>
+                </div>
+              </div>
+              <div class="campo">
+                <span class="etiqueta-campo" id="et-prueba">Prueba gratis</span>
+                <div class="segmentos" role="radiogroup" aria-labelledby="et-prueba">
+                  @for (d of opcionesPrueba; track d) {
+                    <button type="button" role="radio" [attr.aria-checked]="form.controls.diasPrueba.value === d" (click)="elegirPrueba(d)">
+                      {{ d === 0 ? 'Sin prueba' : d + ' días' }}
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+            <p class="nota">La renta de equipos no se captura aquí: se cobra por cada tablet o celular de cuadrilla que la empresa
+              registre y que marques como rentado.</p>
+          }
+
+          @case (3) {
+            <h2 class="seccion-titulo">Acceso de RH</h2>
+            <p class="nota nota--arriba">Quien administra la empresa en el panel: da de alta empleados, turnos y tablets.</p>
+            <div class="rejilla">
+              <div class="campo">
+                <label for="a-rhn">Nombre <span class="opcional">opcional</span></label>
+                <input id="a-rhn" formControlName="nombreRh" placeholder="María López">
+              </div>
+              <div class="campo">
+                <label for="a-rhc">Correo para entrar</label>
+                <input id="a-rhc" type="email" formControlName="correoRh" autocomplete="off" [attr.aria-invalid]="invalido('correoRh')"
+                       placeholder="rh@empresa.mx">
+                @if (invalido('correoRh')) {
+                  <span class="campo-error">Escribe un correo válido.</span>
+                }
+              </div>
+            </div>
+            <p class="nota">Se crea con una contraseña temporal que debe cambiar al entrar por primera vez.</p>
+          }
+        }
+
+        <div class="acciones">
+          @if (paso() > 1) {
+            <button type="button" class="btn" (click)="atras()">Atrás</button>
+          } @else {
+            <a class="btn" routerLink="/consola/empresas">Cancelar</a>
+          }
+          @if (paso() < 3) {
+            <button type="submit" class="btn btn--primario">
+              Siguiente: {{ pasos[paso()].texto.toLowerCase() }}
+              <app-consola-icono nombre="derecha" [tamano]="16" />
+            </button>
+          } @else {
+            <button type="submit" class="btn btn--primario" [disabled]="enviando()">{{ enviando() ? 'Creando…' : 'Crear empresa' }}</button>
+          }
+        </div>
+      </form>
+
+      <!-- Resumen siempre visible -->
+      <aside class="tarjeta resumen" aria-labelledby="titulo-resumen">
+        <h2 id="titulo-resumen" class="etiqueta">Resumen</h2>
+        @if (resumen(); as r) {
+          <div class="resumen-empresa">
+            <span class="avatar" aria-hidden="true">{{ r.iniciales }}</span>
+            <div class="resumen-empresa-datos">
+              <strong>{{ r.nombre || 'Empresa nueva' }}</strong>
+              @if (form.controls.clave.value) {
+                <span [class]="'estado-clave estado-clave--' + estadoClave()">
+                  {{ form.controls.clave.value }}.{{ dominio() }}
+                  @if (estadoClave() === 'libre') { · disponible }
+                  @if (estadoClave() === 'ocupada') { · ocupada }
+                </span>
+              }
+            </div>
+          </div>
+          <dl class="cobro">
+            <div><dt>Plan {{ PLAN_TEXTO[form.controls.plan.value] }}</dt><dd>{{ pesos(r.mensualidad) }}</dd></div>
+            <div><dt>Instalación (una vez)</dt><dd>{{ pesos(r.instalacion) }}</dd></div>
+            <div class="cobro-total"><dt>Al mes</dt><dd>{{ pesos(r.total) }}</dd></div>
+            @if (form.controls.periodicidad.value === 'ANUAL') {
+              <div><dt>Pago anual</dt><dd>{{ pesos(r.anual) }}</dd></div>
+            }
+          </dl>
+          <p class="nota">
+            Sin IVA.
+            @if (r.pruebaHasta) {
+              Prueba hasta el {{ fecha(r.pruebaHasta) }} · primer cobro el {{ fecha(r.primerCobro) }}.
+            } @else {
+              Primer cobro el {{ fecha(r.primerCobro) }}.
+            }
+            Más la renta de los equipos rentados.
+          </p>
+        } @else {
+          <div class="esq" aria-hidden="true"></div>
+        }
+      </aside>
+    </div>
+  }
+</div>

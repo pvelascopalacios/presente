@@ -1,0 +1,88 @@
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.periodo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fechas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  .campo {
+    flex: 0 1 200px;
+  }
+}
+
+.tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.reporte {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+
+.etiquetas {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.titulo {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.texto {
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-texto-2);
+  line-height: 1.5;
+}
+
+.descargar {
+  margin-top: auto;
+}
+
+.botones {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .btn {
+    flex: 1 1 120px;
+  }
+}
+
+.campo-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--c-error);
+}
+
+.pagina > .nota {
+  margin: 0;
+}
+
+.reporte--destacado {
+  border-top: 4px solid #14b8a6;
+}

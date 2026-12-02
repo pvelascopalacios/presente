@@ -1,0 +1,144 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">
+        {{ conteos().activos }} {{ conteos().activos === 1 ? 'activo' : 'activos' }} · {{ conteos().bajas }} dados de baja
+        @if (conteos().sucursales > 1) {
+          · {{ conteos().sucursales }} sucursales
+        }
+      </div>
+      <h1 class="pagina-titulo">Empleados</h1>
+    </div>
+    <button type="button" class="btn btn--primario" (click)="abrirAlta()">
+      <app-consola-icono nombre="persona" [tamano]="17" /> Nuevo empleado
+    </button>
+  </header>
+
+  @if (conteos().sinAcuerdo > 0 || conteos().soloPin > 0) {
+    <div class="avisos-arriba">
+      @if (conteos().sinAcuerdo > 0) {
+        <button type="button" class="aviso-caja aviso-caja--aviso" [attr.aria-pressed]="aviso() === 'SIN_ACUERDO'" (click)="elegirAviso('SIN_ACUERDO')">
+          <app-consola-icono nombre="reporte" [tamano]="20" />
+          <span class="aviso-texto">
+            <strong>{{ conteos().sinAcuerdo }} sin acuerdo firmado</strong>
+            <span class="secundario">Lo firman en la tablet al checar</span>
+          </span>
+          <span class="aviso-ver">{{ aviso() === 'SIN_ACUERDO' ? 'Quitar' : 'Ver' }}</span>
+        </button>
+      }
+      @if (conteos().soloPin > 0) {
+        <button type="button" class="aviso-caja" [attr.aria-pressed]="aviso() === 'SOLO_PIN'" (click)="elegirAviso('SOLO_PIN')">
+          <app-consola-icono nombre="llave" [tamano]="20" />
+          <span class="aviso-texto">
+            <strong>{{ conteos().soloPin }} {{ conteos().soloPin === 1 ? 'checa' : 'checan' }} solo con PIN</strong>
+            <span class="secundario">Sin reconocimiento de rostro</span>
+          </span>
+          <span class="aviso-ver">{{ aviso() === 'SOLO_PIN' ? 'Quitar' : 'Ver' }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  <section class="tarjeta lista" aria-label="Lista de empleados">
+    <div class="lista-cabeza">
+      <div class="filtros" role="group" aria-label="Estado">
+        <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'ACTIVOS'" (click)="filtro.set('ACTIVOS')">Activos <span class="filtro-n">{{ conteos().activos }}</span></button>
+        <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'BAJAS'" (click)="filtro.set('BAJAS'); aviso.set(null)">Bajas <span class="filtro-n">{{ conteos().bajas }}</span></button>
+        <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'TODOS'" (click)="filtro.set('TODOS'); aviso.set(null)">Todos <span class="filtro-n">{{ conteos().todos }}</span></button>
+      </div>
+      @if (sucursales().length > 1) {
+        <label class="sr-only" for="f-suc">Sucursal</label>
+        <select id="f-suc" class="selector" [value]="sucursal()" (change)="sucursal.set(leerValor($event))">
+          <option value="">Todas las sucursales</option>
+          @for (s of sucursales(); track s) {
+            <option [value]="s" [selected]="sucursal() === s">{{ s }}</option>
+          }
+        </select>
+      }
+      @if (areas().length > 1) {
+        <label class="sr-only" for="f-area">Área</label>
+        <select id="f-area" class="selector" [value]="area()" (change)="area.set(leerValor($event))">
+          <option value="">Todas las áreas</option>
+          @for (a of areas(); track a) {
+            <option [value]="a" [selected]="area() === a">{{ a }}</option>
+          }
+        </select>
+      }
+      <label class="buscar">
+        <app-consola-icono nombre="buscar" [tamano]="15" />
+        <input type="search" placeholder="Nombre, número o correo" aria-label="Buscar empleado" [value]="busqueda()" (input)="busqueda.set(leerValor($event))">
+      </label>
+    </div>
+
+    @if (cargando() && filas().length === 0) {
+      <div class="esqueletos" aria-hidden="true">
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <div class="esq"></div>
+        }
+      </div>
+    } @else if (filas().length === 0) {
+      <div class="vacio">
+        @if (conteos().todos === 0) {
+          Aún no hay empleados. Da de alta el primero con “Nuevo empleado”.
+        } @else {
+          Nadie coincide con estos filtros. <button type="button" class="enlace-boton" (click)="limpiar()">Quitar filtros</button>
+        }
+      </div>
+    } @else {
+      <div class="encabezados" aria-hidden="true">
+        <span>Empleado</span><span>Área · puesto</span><span>Sucursal</span><span>Cómo checa</span><span>Acuerdo</span><span>Antigüedad</span><span></span>
+      </div>
+      <ul class="filas">
+        @for (f of filas(); track f.e.empleadoId) {
+          <li>
+            <a class="fila" [class.fila--baja]="!f.e.activo" [routerLink]="['/empleados', f.e.empleadoId]">
+              <span class="persona">
+                <span [class]="'avatar-emp avatar-emp--' + f.tono" aria-hidden="true">{{ f.iniciales }}</span>
+                <span class="persona-texto">
+                  <span class="nombre">{{ f.e.nombreCompleto }}</span>
+                  <span class="secundario">{{ f.sub }}</span>
+                </span>
+              </span>
+              <span class="texto-2 celda" data-col="Área">{{ f.areaPuesto }}</span>
+              <span class="texto-2 celda" data-col="Sucursal">{{ f.e.sucursal }}</span>
+              <span class="texto-2 celda metodo" data-col="Checa">
+                @if (f.e.activo) {
+                  <app-consola-icono [nombre]="f.e.metodoChecada === 'FACIAL' ? 'persona' : 'llave'" [tamano]="15" /> {{ f.metodo }}
+                } @else {
+                  —
+                }
+              </span>
+              <span class="celda" data-col="Acuerdo">
+                @if (!f.e.activo) {
+                  <span class="estado estado--neutro">Baja</span>
+                } @else {
+                  <span [class]="f.acuerdo ? 'estado estado--ok' : 'estado estado--aviso'">{{ f.acuerdo ? 'Firmado' : 'Sin firmar' }}</span>
+                }
+              </span>
+              <span class="celda antiguedad" data-col="Antigüedad">
+                @if (f.e.activo) {
+                  {{ f.antiguedad }}
+                } @else {
+                  <span class="secundario">{{ f.conserva }}</span>
+                }
+              </span>
+              <app-consola-icono class="flecha" nombre="derecha" [tamano]="16" />
+            </a>
+          </li>
+        }
+      </ul>
+      <p class="pie">
+        {{ filas().length }} {{ filas().length === 1 ? 'empleado' : 'empleados' }}
+        @if (hayFiltro()) {
+          · <button type="button" class="enlace-boton" (click)="limpiar()">Quitar filtros</button>
+        }
+      </p>
+    }
+  </section>
+</div>
+
+<app-panel-lateral titulo="Nuevo empleado" [abierto]="formAbierto()" (cerrado)="cerrarAlta()">
+  @if (formAbierto()) {
+    <app-empleado-form (guardado)="alGuardar($event)" (cancelado)="cerrarAlta()" />
+  }
+</app-panel-lateral>

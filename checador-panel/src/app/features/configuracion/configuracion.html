@@ -1,0 +1,401 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Datos, catálogos, acuerdo de registro y aviso de privacidad</div>
+      <h1 class="pagina-titulo">Configuración</h1>
+    </div>
+  </header>
+
+  <div class="ajustes">
+    <!-- Menú de secciones -->
+    <nav class="tarjeta secciones" aria-label="Secciones de configuración">
+      @for (x of menuSecciones(); track x.id) {
+        <button type="button" class="seccion" [attr.aria-current]="seccion() === x.id ? 'page' : null" (click)="elegirSeccion(x.id)">
+          <app-consola-icono [nombre]="x.icono" [tamano]="17" />
+          <span class="seccion-texto">{{ x.texto }}</span>
+          @if (x.marca; as m) {
+            <span [class]="'marca marca--' + m.tono">{{ m.texto }}</span>
+          }
+        </button>
+      }
+    </nav>
+    <label class="sr-only" for="sel-seccion">Sección</label>
+    <select id="sel-seccion" class="secciones-movil" [value]="seccion()" (change)="elegirSeccion(leerSeccion($event))">
+      @for (x of SECCIONES; track x.id) {
+        <option [value]="x.id" [selected]="seccion() === x.id">{{ x.texto }}</option>
+      }
+    </select>
+
+    <div class="contenido-seccion">
+      @if (cargando() && sucursales().length === 0) {
+        <div class="tarjeta esq" aria-hidden="true"></div>
+      } @else {
+        @switch (seccion()) {
+          <!-- ================= Datos de la empresa ================= -->
+          @case ('EMPRESA') {
+            <section class="tarjeta seccion-tarjeta empresa" aria-labelledby="tit-emp">
+              <div class="seccion-cabeza">
+                <div>
+                  <h2 id="tit-emp" class="seccion-titulo">Datos de la empresa</h2>
+                  <p class="nota">Salen en los reportes y en el acuerdo de registro.</p>
+                </div>
+                @if (empresa(); as e) {
+                  <span class="clave">Clave: <span class="mono">{{ e.clave }}</span></span>
+                }
+              </div>
+      <form class="empresa-form" [formGroup]="formEmpresa" (ngSubmit)="guardarEmpresa()" novalidate>
+                <div class="campo campo--ancho">
+                  <label for="em-razon">Razón social</label>
+                  <input id="em-razon" formControlName="razonSocial" maxlength="200" [attr.aria-invalid]="empresaInvalida('razonSocial')">
+                  @if (empresaInvalida('razonSocial')) {
+                    <span class="campo-error">{{ erroresEmpresa()['razonSocial'] || 'La razón social es obligatoria.' }}</span>
+                  }
+                </div>
+                <div class="campo">
+                  <label for="em-nombre">Nombre comercial <span class="opcional">(opcional)</span></label>
+                  <input id="em-nombre" formControlName="nombreComercial" maxlength="200">
+                </div>
+                <div class="campo">
+                  <label for="em-rfc">RFC <span class="opcional">(opcional)</span></label>
+                  <input id="em-rfc" class="mono" formControlName="rfc" maxlength="13" autocomplete="off" (input)="rfcMayusculas()"
+                         [attr.aria-invalid]="empresaInvalida('rfc')">
+                  @if (empresaInvalida('rfc')) {
+                    <span class="campo-error">{{ erroresEmpresa()['rfc'] || 'El RFC debe tener 12 (moral) o 13 (física) caracteres.' }}</span>
+                  }
+                </div>
+                <div class="campo">
+                  <label for="em-zona">Zona horaria</label>
+                  <select id="em-zona" formControlName="zonaHoraria">
+                    @if (zonaFueraDeLista(); as z) {
+                      <option [value]="z">{{ z }}</option>
+                    }
+                    @for (z of ZONAS; track z.id) {
+                      <option [value]="z.id">{{ z.nombre }}</option>
+                    }
+                  </select>
+                  <span class="nota">La usan las sucursales que no tienen zona propia.</span>
+                </div>
+                <div class="campo campo--ancho">
+                  <label for="em-aviso">Liga del aviso de privacidad <span class="opcional">(opcional)</span></label>
+                  <input id="em-aviso" type="url" formControlName="avisoPrivacidadUrl" maxlength="500" placeholder="https://"
+                         [attr.aria-invalid]="empresaInvalida('avisoPrivacidadUrl')">
+                  @if (empresaInvalida('avisoPrivacidadUrl')) {
+                    <span class="campo-error">{{ erroresEmpresa()['avisoPrivacidadUrl'] || 'La liga debe empezar con http:// o https://.' }}</span>
+                  }
+                </div>
+                @if (errorEmpresa()) {
+                  <div class="banda banda--error campo--ancho" role="alert">{{ errorEmpresa() }}</div>
+                }
+                <div class="empresa-botones campo--ancho">
+                  <span class="estado-cambios">{{ formEmpresa.pristine ? 'Sin cambios' : 'Cambios sin guardar' }}</span>
+                  <button type="button" class="btn" [disabled]="guardandoEmpresa() || formEmpresa.pristine" (click)="descartarEmpresa()">Descartar cambios</button>
+                  <button type="submit" class="btn btn--primario" [disabled]="guardandoEmpresa() || formEmpresa.pristine">
+                    {{ guardandoEmpresa() ? 'Guardando…' : 'Guardar' }}
+                  </button>
+                </div>
+              </form>
+            </section>
+          }
+
+          <!-- ================= Catálogos ================= -->
+          @case ('CATALOGOS') {
+    <div class="catalogos">
+              @for (c of catalogos(); track c.tipo) {
+                <section class="tarjeta catalogo" [attr.aria-labelledby]="'tit-' + c.tipo">
+                  <div class="cat-cabeza">
+                    <h2 [id]="'tit-' + c.tipo" class="tarjeta-titulo">{{ c.titulo }}</h2>
+                    <span class="cuenta">{{ c.activos }}</span>
+                  </div>
+                  @if (c.items.length === 0) {
+                    <div class="vacio">Sin registros.</div>
+                  } @else {
+                    <ul class="items">
+                      @for (i of c.items; track i.id) {
+                        <li class="item" [class.inactivo]="!i.activo">
+                          <div class="item-texto">
+                            <div class="item-nombre">{{ i.nombre }}</div>
+                            <div class="item-detalle">{{ i.detalle }}</div>
+                          </div>
+                          <button type="button" class="enlace" [attr.aria-label]="'Editar ' + i.nombre" (click)="editarCatalogo(c.tipo, i.id)">Editar</button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  <form class="alta" (submit)="$event.preventDefault(); agregar(c.tipo)">
+                    <label class="sr-only" [for]="'nuevo-' + c.tipo">{{ c.placeholder }}</label>
+                    <input [id]="'nuevo-' + c.tipo" maxlength="120" [placeholder]="c.placeholder" [value]="nuevoNombre()[c.tipo]" (input)="escribirNuevo(c.tipo, leerValor($event))">
+                    <button type="submit" class="btn btn--primario" [disabled]="agregando() === c.tipo">Agregar</button>
+                  </form>
+                </section>
+              }
+            </div>
+
+          }
+
+          <!-- ================= Tipos de incidencia ================= -->
+          @case ('INCIDENCIAS') {
+            <section class="tarjeta seccion-tarjeta" aria-labelledby="tit-inc">
+              <div class="seccion-cabeza">
+                <div>
+                  <h2 id="tit-inc" class="seccion-titulo">Tipos de incidencia</h2>
+                  <p class="nota">Los que se eligen al registrar vacaciones, permisos, incapacidades y faltas.</p>
+                </div>
+                <button type="button" class="btn btn--primario" (click)="abrirTipo(null)"><app-consola-icono nombre="nueva" [tamano]="16" /> Nuevo tipo</button>
+              </div>
+              <div class="tipos">
+                @for (t of tiposOrdenados(); track t.tipoIncidenciaId) {
+                  <button type="button" [class]="'tipo tipo--' + tonoTipo(t)" [class.tipo--inactivo]="!t.activo" (click)="abrirTipo(t)"
+                          [attr.aria-label]="'Editar ' + t.nombre">
+                    <span class="tipo-cabeza">
+                      <span class="tipo-nombre">{{ t.nombre }}</span>
+                      @if (!t.activo) {
+                        <span class="estado estado--neutro">Inactivo</span>
+                      }
+                    </span>
+                    <span class="mono tipo-clave">{{ t.clave }}</span>
+                    <span class="tipo-rasgos">
+                      <span class="rasgo">{{ t.conGoce ? 'Con goce' : 'Sin goce' }}</span>
+                      @if (t.descuentaVacaciones) {
+                        <span class="rasgo">Descuenta vacaciones</span>
+                      }
+                      @if (t.requiereFolio) {
+                        <span class="rasgo">Pide folio</span>
+                      }
+                    </span>
+                  </button>
+                } @empty {
+                  <div class="vacio">Sin tipos de incidencia.</div>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- ================= Acuerdo de registro ================= -->
+          @case ('ACUERDO') {
+            <section class="tarjeta seccion-tarjeta acuerdo" aria-labelledby="tit-acu">
+              <div class="seccion-cabeza">
+                <div>
+                  <h2 id="tit-acu" class="seccion-titulo">Acuerdo de registro</h2>
+                  <p class="nota">Con él firmado, el registro electrónico hace prueba plena (art. 132 fr. XXXIV LFT).</p>
+                </div>
+                <button type="button" class="btn btn--primario" (click)="abrirAcuerdo()"><app-consola-icono nombre="nueva" [tamano]="16" /> Publicar versión</button>
+              </div>
+        @if (vigente(); as v) {
+                <div class="vigente">
+                  <div class="vigente-cabeza">
+                    <strong>Versión {{ v.version }} · vigente</strong>
+                    @if (firmas().length > 0) {
+                      <span class="firmas" [class.completo]="faltan().length === 0">{{ firmaron() }} de {{ firmas().length }} firmaron</span>
+                    }
+                  </div>
+                  @if (firmas().length > 0) {
+                    <div class="barra-firmas" role="presentation"><div class="barra-firmas-relleno" [style.width.%]="pctFirmas()"></div></div>
+                  }
+                  <div class="vigente-detalle">
+                    {{ v.titulo }} · vigente desde {{ fecha(v.vigenteDesde) }} · huella del texto
+                    <span class="mono" [attr.title]="v.textoHash">{{ huella(v.textoHash) }}</span>
+                  </div>
+                  <button type="button" class="enlace" [attr.aria-expanded]="verTexto()" (click)="verTexto.set(!verTexto())">
+                    {{ verTexto() ? 'Ocultar texto' : 'Ver texto' }}
+                  </button>
+                  @if (verTexto()) {
+                    <div class="texto-acuerdo">{{ v.texto }}</div>
+                  }
+                </div>
+
+                @if (faltan().length > 0) {
+                  <h3 class="subtitulo">Faltan de firmar</h3>
+                  <ul class="faltan">
+                    @for (f of faltan(); track f.empleadoId) {
+                      <li>
+                        <span>{{ f.empleado }} · {{ f.numeroEmpleado }}</span>
+                        <span class="estado estado--aviso">Sin firmar</span>
+                      </li>
+                    }
+                  </ul>
+                  <div class="nota">Firman en la tablet la próxima vez que chequen.</div>
+                } @else if (firmas().length > 0) {
+                  <div class="nota">Todos los empleados activos firmaron esta versión.</div>
+                }
+              } @else {
+                <div class="banda banda--aviso">
+                  No hay un acuerdo vigente. Publica el texto que aprobó el abogado para que los empleados lo firmen en la tablet.
+                </div>
+              }
+
+              @if (anteriores().length > 0) {
+                <h3 class="subtitulo">Versiones anteriores</h3>
+                <ul class="anteriores">
+                  @for (a of anteriores(); track a.acuerdoVersionId) {
+                    <li>
+                      <span>Versión {{ a.version }} · desde {{ fecha(a.vigenteDesde) }}</span>
+                      <span class="mono" [attr.title]="a.textoHash">{{ huella(a.textoHash) }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+              <div class="nota">Una versión publicada no se edita: si cambia el texto, se publica una versión nueva y todos vuelven a firmar en la tablet.</div>
+            </section>
+          }
+
+          <!-- ================= Aviso de privacidad ================= -->
+          @case ('AVISO') {
+            <app-aviso-privacidad />
+          }
+
+          <!-- ================= Recalcular ================= -->
+          @case ('RECALCULO') {
+            <section class="tarjeta seccion-tarjeta recalculo" aria-labelledby="tit-rec">
+              <div class="seccion-cabeza">
+                <div>
+                  <h2 id="tit-rec" class="seccion-titulo">Recalcular jornadas</h2>
+                  <p class="nota">Úsalo después de cambiar un turno, agregar o quitar un día festivo pasado o corregir checadas viejas. Las jornadas de días ya cerrados se vuelven a calcular con los datos actuales.</p>
+                </div>
+              </div>
+      <form class="recalculo-form" [formGroup]="formRecalculo" (ngSubmit)="recalcular()">
+                <div class="campo">
+                  <label for="rc-desde">Desde</label>
+                  <input id="rc-desde" type="date" formControlName="desde">
+                </div>
+                <div class="campo">
+                  <label for="rc-hasta">Hasta</label>
+                  <input id="rc-hasta" type="date" formControlName="hasta">
+                </div>
+                <button type="submit" class="btn" [disabled]="recalculando()">{{ recalculando() ? 'Recalculando…' : 'Recalcular' }}</button>
+              </form>
+            </section>
+          }
+        }
+      }
+    </div>
+  </div>
+</div>
+
+<!-- ================= Panel: sucursal / área / puesto ================= -->
+<app-panel-lateral [titulo]="tituloModalCat()" ancho="460px" [abierto]="panelCat()" (cerrado)="cerrarCatalogo()">
+  @if (edicion(); as e) {
+    <form class="modal-form" [formGroup]="formCat" (ngSubmit)="guardarCatalogo()" novalidate>
+      <div class="campo">
+        <label for="mc-nom">Nombre</label>
+        <input id="mc-nom" formControlName="nombre" maxlength="120" [attr.aria-invalid]="catInvalido()">
+        @if (catInvalido()) {
+          <span class="campo-error">Escribe el nombre.</span>
+        }
+      </div>
+
+      @if (e.tipo === 'SUCURSAL') {
+        <div class="campo">
+          <label for="mc-dir">Dirección <span class="opcional">(opcional)</span></label>
+          <input id="mc-dir" formControlName="direccion" maxlength="300">
+        </div>
+        <div class="campo">
+          <label for="mc-zona">Zona horaria</label>
+          <select id="mc-zona" formControlName="zonaHoraria">
+            <option value="">La de la empresa</option>
+            @for (z of ZONAS; track z.id) {
+              <option [value]="z.id">{{ z.nombre }}</option>
+            }
+          </select>
+          <span class="nota">Define a qué hora local se registran las checadas de esta sucursal.</span>
+        </div>
+      }
+
+      @if (e.tipo === 'AREA') {
+        <div class="campo">
+          <label for="mc-jefe">Jefe del área</label>
+          <select id="mc-jefe" formControlName="jefeEmpleadoId">
+            <option [ngValue]="0">Sin jefe asignado</option>
+            @for (j of jefesPosibles(); track j.empleadoId) {
+              <option [ngValue]="j.empleadoId">{{ j.nombreCompleto }} · {{ j.numeroEmpleado }}</option>
+            }
+          </select>
+          <span class="nota">El jefe aprueba las incidencias de su área.</span>
+        </div>
+      }
+
+      @if (errorCat()) {
+        <div class="banda banda--error" role="alert">{{ errorCat() }}</div>
+      }
+      <div class="botones">
+        <button type="button" class="btn" [class.btn--peligro]="e.activo" [disabled]="guardandoCat()" (click)="estadoCatalogo()">
+          {{ e.activo ? 'Desactivar' : 'Reactivar' }}
+        </button>
+        <button type="submit" class="btn btn--primario" [disabled]="guardandoCat()">{{ guardandoCat() ? 'Guardando…' : 'Guardar' }}</button>
+      </div>
+    </form>
+  }
+</app-panel-lateral>
+
+<!-- ================= Panel: tipo de incidencia ================= -->
+<app-panel-lateral [titulo]="tipoEditando() ? 'Editar tipo de incidencia' : 'Nuevo tipo de incidencia'" ancho="460px" [abierto]="panelTipo()" (cerrado)="cerrarTipo()">
+  <form class="modal-form" [formGroup]="formTipo" (ngSubmit)="guardarTipo()" novalidate>
+    <div class="campo">
+      <label for="ti-nom">Nombre</label>
+      <input id="ti-nom" formControlName="nombre" maxlength="60" placeholder="Permiso por paternidad" (input)="sugerirClave()" [attr.aria-invalid]="tipoInvalido('nombre')">
+      @if (tipoInvalido('nombre')) {
+        <span class="campo-error">{{ erroresTipo()['nombre'] || 'Entre 3 y 60 caracteres.' }}</span>
+      }
+    </div>
+    <div class="campo">
+      <label for="ti-clave">Clave</label>
+      <input id="ti-clave" class="mono" formControlName="clave" maxlength="30" (input)="claveMayusculas()" [attr.aria-invalid]="tipoInvalido('clave')" aria-describedby="ti-clave-ayuda">
+      <span id="ti-clave-ayuda" class="nota">{{ tipoEditando() ? 'La clave no se cambia una vez creada.' : 'Mayúsculas y guion bajo; aparece en reportes.' }}</span>
+      @if (tipoInvalido('clave')) {
+        <span class="campo-error">{{ erroresTipo()['clave'] || 'Mayúsculas, números y guion bajo; empieza con letra.' }}</span>
+      }
+    </div>
+    <fieldset class="opciones">
+      <legend class="sr-only">Opciones</legend>
+      <label class="check"><input type="checkbox" formControlName="conGoce"> <span><strong>Con goce de sueldo</strong> · el día se paga</span></label>
+      <label class="check"><input type="checkbox" formControlName="descuentaVacaciones"> <span><strong>Descuenta vacaciones</strong> · resta del saldo del empleado</span></label>
+      <label class="check"><input type="checkbox" formControlName="requiereFolio"> <span><strong>Pide folio</strong> · p. ej. el número de la incapacidad del IMSS</span></label>
+      <label class="check"><input type="checkbox" formControlName="activo"> <span><strong>Activo</strong> · se puede elegir al registrar incidencias</span></label>
+    </fieldset>
+    @if (errorTipo()) {
+      <div class="banda banda--error" role="alert">{{ errorTipo() }}</div>
+    }
+    <div class="botones">
+      <button type="button" class="btn" (click)="cerrarTipo()">Cancelar</button>
+      <button type="submit" class="btn btn--primario" [disabled]="guardandoTipo()">{{ guardandoTipo() ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+  </form>
+</app-panel-lateral>
+
+<!-- ================= Panel: publicar versión del acuerdo ================= -->
+<app-panel-lateral titulo="Publicar versión del acuerdo" ancho="720px" [abierto]="panelAcuerdo()" (cerrado)="cerrarAcuerdo()">
+  <form class="modal-form" [formGroup]="formAcuerdo" (ngSubmit)="publicarAcuerdo()" novalidate>
+    <div class="rejilla-acuerdo">
+      <div class="campo">
+        <label for="ac-ver">Versión</label>
+        <input id="ac-ver" formControlName="version" maxlength="20" [attr.aria-invalid]="acuerdoInvalido('version')">
+        @if (acuerdoInvalido('version')) {
+          <span class="campo-error">{{ erroresAcuerdo()['version'] || 'Indica la versión.' }}</span>
+        }
+      </div>
+      <div class="campo">
+        <label for="ac-desde">Vigente desde</label>
+        <input id="ac-desde" type="date" formControlName="vigenteDesde" [attr.aria-invalid]="acuerdoInvalido('vigenteDesde')">
+      </div>
+    </div>
+    <div class="campo">
+      <label for="ac-tit">Título</label>
+      <input id="ac-tit" formControlName="titulo" maxlength="160" [attr.aria-invalid]="acuerdoInvalido('titulo')">
+    </div>
+    <div class="campo">
+      <label for="ac-txt">Texto del acuerdo</label>
+      <textarea id="ac-txt" class="texto-largo" formControlName="texto" rows="14" [attr.aria-invalid]="acuerdoInvalido('texto')"></textarea>
+      <span class="nota">{{ largoTexto() }} caracteres · pega el texto que aprobó el abogado</span>
+      @if (acuerdoInvalido('texto')) {
+        <span class="campo-error">{{ erroresAcuerdo()['texto'] || 'El texto debe tener al menos 50 caracteres.' }}</span>
+      }
+    </div>
+    <div class="banda banda--aviso">Al publicarla ya no se puede editar y todos los empleados activos tendrán que firmarla en la tablet.</div>
+    @if (errorAcuerdo()) {
+      <div class="banda banda--error" role="alert">{{ errorAcuerdo() }}</div>
+    }
+    <div class="botones">
+      <button type="button" class="btn" (click)="cerrarAcuerdo()">Cancelar</button>
+      <button type="submit" class="btn btn--primario" [disabled]="publicando()">{{ publicando() ? 'Publicando…' : 'Publicar' }}</button>
+    </div>
+  </form>
+</app-panel-lateral>

@@ -1,0 +1,101 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Descargas en Excel o PDF, calculadas con las jornadas guardadas</div>
+      <h1 class="pagina-titulo">Reportes</h1>
+    </div>
+  </header>
+
+  <section class="tarjeta periodo" aria-labelledby="per-titulo">
+    <h2 id="per-titulo" class="tarjeta-titulo">Periodo</h2>
+    <div class="chips" role="group" aria-label="Periodos rápidos">
+      @for (p of periodos; track p.etiqueta) {
+        <button type="button" class="chip-filtro" [attr.aria-pressed]="periodoActivo() === p.etiqueta" (click)="elegirPeriodo(p)">{{ p.etiqueta }}</button>
+      }
+    </div>
+    <div class="fechas">
+      <div class="campo">
+        <label for="r-desde">Desde</label>
+        <input id="r-desde" type="date" [value]="desde()" (change)="desde.set(leerValor($event))">
+      </div>
+      <div class="campo">
+        <label for="r-hasta">Hasta</label>
+        <input id="r-hasta" type="date" [value]="hasta()" (change)="hasta.set(leerValor($event))">
+      </div>
+    </div>
+    @if (rangoInvalido()) {
+      <p class="campo-error">La fecha final no puede ser anterior a la inicial.</p>
+    }
+  </section>
+
+  <div class="tarjetas">
+    <article class="tarjeta reporte">
+      <div class="etiquetas"><span class="estado estado--ok">Excel</span><span class="nota">hasta 93 días</span></div>
+      <h2 class="titulo">Asistencia</h2>
+      <p class="texto">Por empleado: días trabajados, faltas, incidencias, retardos y horas. Con el detalle de cada día y las incidencias aprobadas del periodo.</p>
+      <button type="button" class="btn btn--primario descargar" [disabled]="descargando() !== null" (click)="asistencia()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>
+        {{ descargando() === 'asistencia' ? 'Generando…' : 'Descargar Excel' }}
+      </button>
+    </article>
+
+    @if (nomina()) {
+      <article class="tarjeta reporte reporte--destacado">
+        <div class="etiquetas"><span class="estado estado--ok">Excel</span><span class="nota">hasta 93 días</span></div>
+        <h2 class="titulo">Concentrado para nómina</h2>
+        <p class="texto">Un renglón por empleado con lo que se captura en la nómina: días trabajados, faltas, retardos, horas, extra al doble y al triple, descansos y festivos trabajados e incidencias.</p>
+        <button type="button" class="btn btn--primario descargar" [disabled]="descargando() !== null" (click)="concentrado()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>
+          {{ descargando() === 'concentrado' ? 'Generando…' : 'Descargar Excel' }}
+        </button>
+      </article>
+
+      <article class="tarjeta reporte">
+        <div class="etiquetas"><span class="estado estado--ok">Excel</span><span class="nota">hasta 93 días</span></div>
+        <h2 class="titulo">Checadas del periodo</h2>
+        <p class="texto">Todas las checadas con fecha, hora, método, tablet y estado. Las horas corregidas aparecen con quién las corrigió y el motivo.</p>
+        <button type="button" class="btn btn--primario descargar" [disabled]="descargando() !== null" (click)="checadas()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>
+          {{ descargando() === 'checadas' ? 'Generando…' : 'Descargar Excel' }}
+        </button>
+      </article>
+
+      <article class="tarjeta reporte">
+        <div class="etiquetas"><span class="estado estado--ok">Excel</span><span class="nota">hasta 16 semanas</span></div>
+        <h2 class="titulo">Horas extra para nómina</h2>
+        <p class="texto">Por semana y empleado: extra al doble, al triple y fuera de ley, días con extra y % del tope. Es la base de la prenómina.</p>
+        <button type="button" class="btn btn--primario descargar" [disabled]="descargando() !== null" (click)="horasExtra()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>
+          {{ descargando() === 'extra' ? 'Generando…' : 'Descargar Excel' }}
+        </button>
+      </article>
+
+      <article class="tarjeta reporte">
+        <div class="etiquetas"><span class="estado estado--error">PDF</span><span class="nota">por empleado · hasta 93 días</span></div>
+        <h2 class="titulo">Registro electrónico de jornada</h2>
+        <p class="texto">Art. 132 fr. XXXIV LFT: todas las checadas con folio, huella y estado, la jornada de cada día, el acuerdo firmado y la verificación de la cadena. Con espacio de firmas.</p>
+        <div class="campo">
+          <label for="r-emp">Empleado</label>
+          <select id="r-emp" (change)="elegirEmpleado($event)">
+            <option value="0" [selected]="empleadoId() === 0" disabled>Elige al empleado</option>
+            @for (e of empleados(); track e.empleadoId) {
+              <option [value]="e.empleadoId">{{ e.numeroEmpleado }} · {{ e.nombreCompleto }}{{ e.activo ? '' : ' (baja)' }}</option>
+            }
+          </select>
+        </div>
+        <div class="botones">
+          <button type="button" class="btn btn--primario" [disabled]="descargando() !== null" (click)="registro('pdf')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>
+            {{ descargando() === 'registro-pdf' ? 'Generando…' : 'Descargar PDF' }}
+          </button>
+          <button type="button" class="btn" [disabled]="descargando() !== null" (click)="registro('xlsx')">
+            {{ descargando() === 'registro-xlsx' ? 'Generando…' : 'Excel' }}
+          </button>
+        </div>
+      </article>
+    }
+  </div>
+
+  <p class="nota">Antes de un reporte de un periodo viejo, o después de cambiar turnos o festivos, usa “Recalcular semana” en Jornadas
+    para que todo salga con las reglas vigentes.</p>
+</div>

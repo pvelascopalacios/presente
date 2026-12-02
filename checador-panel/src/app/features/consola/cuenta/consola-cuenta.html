@@ -1,0 +1,123 @@
+<div class="pagina">
+  <header class="encabezado">
+    <div>
+      <div class="ceja">Tu perfil y seguridad</div>
+      <h1 class="titulo">Mi cuenta</h1>
+    </div>
+  </header>
+
+  @if (auth.debeCambiarPassword()) {
+    <div class="aviso-temporal" role="status">
+      <app-consola-icono nombre="candado" [tamano]="18" />
+      <span>Entraste con una contraseña temporal. Crea la tuya para seguir; en "Contraseña actual" escribe la temporal.</span>
+    </div>
+  }
+
+  <div class="rejilla">
+    <div class="lado">
+      <!-- Perfil -->
+      <section class="tarjeta perfil" aria-labelledby="titulo-perfil">
+        <div class="perfil-cabeza">
+          <span [class]="'perfil-avatar perfil-avatar--' + tono()" aria-hidden="true">{{ iniciales() }}</span>
+          <div class="perfil-datos">
+            <h2 id="titulo-perfil" class="perfil-nombre">{{ admin()?.nombre }}</h2>
+            <div class="secundario">{{ admin()?.correo }}</div>
+            <span [class]="'pastilla pastilla--' + tono()">{{ rolTexto() }}</span>
+          </div>
+        </div>
+        <div class="etiqueta">Lo que puedes hacer</div>
+        <div class="permisos">
+          @for (p of permisos(); track p) {
+            <span class="permiso">{{ p }}</span>
+          }
+        </div>
+        <p class="nota">Tu nombre, correo y rol los cambia otro Dueño desde Equipo.</p>
+      </section>
+
+      <!-- Preferencias -->
+      <section class="tarjeta preferencias" aria-labelledby="titulo-pref">
+        <h2 id="titulo-pref" class="seccion-titulo">Preferencias</h2>
+        <div class="pref-fila">
+          <span class="pref-texto"><app-consola-icono nombre="luna" [tamano]="17" /> Modo oscuro</span>
+          <button type="button" class="interruptor" role="switch" [attr.aria-checked]="tema.tema() === 'oscuro'" aria-label="Modo oscuro"
+                  (click)="tema.alternar()">
+            <span class="interruptor-bola"></span>
+          </button>
+        </div>
+        <div class="pref-fila">
+          <span class="pref-texto"><app-consola-icono nombre="salir" [tamano]="17" /> Sesión en este navegador</span>
+          <button type="button" class="btn btn--chico btn--peligro" (click)="salir()">Cerrar sesión</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Contraseña -->
+    <form class="tarjeta formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate aria-labelledby="titulo-pass">
+      <h2 id="titulo-pass" class="seccion-titulo">Cambiar contraseña</h2>
+      @if (error()) {
+        <div class="error-general" role="alert">{{ error() }}</div>
+      }
+
+      <div class="campo">
+        <label for="cc-actual">Contraseña actual</label>
+        <div class="con-ojo">
+          <input id="cc-actual" [type]="ver().actual ? 'text' : 'password'" formControlName="actual" autocomplete="current-password">
+          <button type="button" class="ojo" [attr.aria-label]="ver().actual ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  [attr.aria-pressed]="ver().actual" (click)="alternarVer('actual')">
+            <app-consola-icono [nombre]="ver().actual ? 'ojoNo' : 'ojo'" [tamano]="17" />
+          </button>
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="cc-nueva">Contraseña nueva</label>
+        <div class="con-ojo">
+          <input id="cc-nueva" [type]="ver().nueva ? 'text' : 'password'" formControlName="nueva" autocomplete="new-password"
+                 aria-describedby="cc-fuerza cc-reglas">
+          <button type="button" class="ojo" [attr.aria-label]="ver().nueva ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  [attr.aria-pressed]="ver().nueva" (click)="alternarVer('nueva')">
+            <app-consola-icono [nombre]="ver().nueva ? 'ojoNo' : 'ojo'" [tamano]="17" />
+          </button>
+        </div>
+        <div class="medidor" aria-hidden="true">
+          @for (i of [1, 2, 3, 4]; track i) {
+            <span [class]="fuerza() >= i ? 'medidor-barra medidor-barra--' + fuerzaTono() : 'medidor-barra'"></span>
+          }
+        </div>
+        <span id="cc-fuerza" class="medidor-texto" aria-live="polite">{{ fuerzaTexto() }}</span>
+      </div>
+
+      <div class="campo">
+        <label for="cc-repetir">Repite la contraseña nueva</label>
+        <div class="con-ojo">
+          <input id="cc-repetir" [type]="ver().repetir ? 'text' : 'password'" formControlName="repetir" autocomplete="new-password">
+          <button type="button" class="ojo" [attr.aria-label]="ver().repetir ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  [attr.aria-pressed]="ver().repetir" (click)="alternarVer('repetir')">
+            <app-consola-icono [nombre]="ver().repetir ? 'ojoNo' : 'ojo'" [tamano]="17" />
+          </button>
+        </div>
+      </div>
+
+      <ul id="cc-reglas" class="reglas">
+        <li [class.cumple]="reglas().largo">
+          <app-consola-icono [nombre]="reglas().largo ? 'palomita' : 'circulo'" [tamano]="15" /> Al menos 12 caracteres
+        </li>
+        <li [class.cumple]="reglas().distinta">
+          <app-consola-icono [nombre]="reglas().distinta ? 'palomita' : 'circulo'" [tamano]="15" /> Distinta de la actual
+        </li>
+        <li [class.cumple]="reglas().coinciden">
+          <app-consola-icono [nombre]="reglas().coinciden ? 'palomita' : 'circulo'" [tamano]="15" /> Las dos coinciden
+        </li>
+        <li [class.cumple]="reglas().mezcla">
+          <app-consola-icono [nombre]="reglas().mezcla ? 'palomita' : 'circulo'" [tamano]="15" /> Mezcla minúsculas, mayúsculas, números o símbolos (recomendado)
+        </li>
+      </ul>
+
+      <p class="nota">Esta cuenta ve la información de todas las empresas: usa una contraseña que no uses en otro lado.</p>
+
+      <button type="submit" class="btn btn--primario" [disabled]="enviando() || !listo()">
+        {{ enviando() ? 'Guardando…' : 'Cambiar contraseña' }}
+      </button>
+    </form>
+  </div>
+</div>

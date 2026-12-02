@@ -1,0 +1,235 @@
+<div class="pagina" (click)="masAbierto.set(false)">
+  <header class="encabezado">
+    <div>
+      <div class="ceja">{{ plural(resumen().activos, 'activo', 'activos') }} · {{ plural(resumen().empresas, 'empresa atendida', 'empresas atendidas') }}</div>
+      <h1 class="titulo">Contadores</h1>
+    </div>
+    <button type="button" class="btn btn--primario btn--con-icono" (click)="nuevo()">
+      <app-consola-icono nombre="nueva" [tamano]="17" /> Nuevo contador
+    </button>
+  </header>
+
+  <div class="columnas">
+    <!-- Lista -->
+    <section class="tarjeta lista" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista" class="sr-only">Lista de contadores</h2>
+      <div class="pestanas" role="group" aria-label="Filtrar contadores">
+        @for (f of filtros; track f.id) {
+          <button type="button" class="pestana" [attr.aria-pressed]="filtro() === f.id" (click)="filtro.set(f.id)">
+            {{ f.texto }}
+            @if (conteos()[f.id] > 0) {
+              <span class="pestana-conteo">{{ conteos()[f.id] }}</span>
+            }
+          </button>
+        }
+      </div>
+
+      @if (cargando() && contadores().length === 0) {
+        <ul class="filas" aria-hidden="true">
+          @for (i of [1, 2]; track i) {
+            <li class="fila fila--esqueleto"><span class="esq esq--avatar"></span><span class="esq esq--texto"></span></li>
+          }
+        </ul>
+      } @else if (visibles().length === 0) {
+        <div class="vacio">
+          @if (contadores().length === 0) {
+            <strong>Aún no hay contadores</strong>
+            <span>Da de alta al despacho que lleva la contabilidad de tus clientes: entra con su correo a todas sus empresas.</span>
+            <button type="button" class="btn btn--primario" (click)="nuevo()">Nuevo contador</button>
+          } @else {
+            <strong>Nada con este filtro</strong>
+          }
+        </div>
+      } @else {
+        <ul class="filas">
+          @for (c of visibles(); track c.contadorId) {
+            <li>
+              <button type="button" class="fila" [class.fila--elegida]="seleccionadoId() === c.contadorId && modo() !== 'nuevo'"
+                      [class.fila--apagada]="!c.activo" (click)="seleccionar(c)"
+                      [attr.aria-current]="seleccionadoId() === c.contadorId ? 'true' : null">
+                <span [class]="'avatar avatar--' + tono(c.contadorId)" aria-hidden="true">{{ iniciales(c.nombre) }}</span>
+                <span class="fila-datos">
+                  <span class="fila-nombre">{{ c.nombre }}</span>
+                  <span class="fila-resumen">{{ plural(c.empresas.length, 'empresa', 'empresas') }} · {{ ultimoTexto(c) }}</span>
+                </span>
+                <span [class]="'pastilla pastilla--' + estado(c).clase">{{ estado(c).texto }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- Panel -->
+    <aside class="tarjeta detalle" aria-live="polite">
+      @if (modo() === 'nuevo' || modo() === 'datos') {
+        <!-- Alta o edición de datos -->
+        <form class="formulario" [formGroup]="form" (ngSubmit)="guardarDatos()" novalidate aria-labelledby="titulo-form">
+          <div class="detalle-cabeza">
+            <h2 id="titulo-form" class="detalle-titulo">{{ modo() === 'nuevo' ? 'Nuevo contador' : 'Editar datos' }}</h2>
+            <button type="button" class="icono-boton" aria-label="Cerrar" (click)="cancelar()">
+              <app-consola-icono nombre="cerrar" [tamano]="16" />
+            </button>
+          </div>
+          @if (error()) {
+            <div class="error-general" role="alert">{{ error() }}</div>
+          }
+          <div class="campo">
+            <label for="k-nombre">Nombre o despacho</label>
+            <input id="k-nombre" formControlName="nombre" placeholder="C.P. Laura Martínez" [attr.aria-invalid]="invalido('nombre')">
+            @if (invalido('nombre')) {
+              <span class="campo-error">Escribe el nombre (2 a 120 caracteres).</span>
+            }
+          </div>
+          <div class="campo">
+            <label for="k-correo">Correo con el que entra</label>
+            <input id="k-correo" type="email" formControlName="correo" placeholder="laura@despacho.mx" [attr.aria-invalid]="invalido('correo')">
+            @if (invalido('correo')) {
+              <span class="campo-error">Escribe un correo válido.</span>
+            }
+          </div>
+
+          @if (modo() === 'nuevo') {
+            <ng-container *ngTemplateOutlet="selectorEmpresas" />
+          }
+
+          <div class="acciones">
+            <button type="button" class="btn" (click)="cancelar()">Cancelar</button>
+            <button type="submit" class="btn btn--primario" [disabled]="trabajando()">
+              {{ trabajando() ? 'Guardando…' : (modo() === 'nuevo' ? 'Dar de alta' : 'Guardar') }}
+            </button>
+          </div>
+        </form>
+      } @else if (sel(); as c) {
+        <div class="detalle-cabeza">
+          <span [class]="'avatar avatar--grande avatar--redondo avatar--' + tono(c.contadorId)" aria-hidden="true">{{ iniciales(c.nombre) }}</span>
+          <div class="detalle-nombre">
+            <h2 class="detalle-titulo">{{ c.nombre }}</h2>
+            <div class="secundario">{{ c.correo }}</div>
+          </div>
+          <div class="mas" (click)="$event.stopPropagation()">
+            <button type="button" class="icono-boton" aria-label="Más acciones" aria-haspopup="menu" [attr.aria-expanded]="masAbierto()"
+                    (click)="masAbierto.set(!masAbierto())">
+              <span aria-hidden="true">⋯</span>
+            </button>
+            @if (masAbierto()) {
+              <div class="mas-menu" role="menu">
+                <button type="button" role="menuitem" (click)="editarDatos()">Editar nombre y correo</button>
+              </div>
+            }
+          </div>
+        </div>
+
+        @if (error()) {
+          <div class="error-general" role="alert">{{ error() }}</div>
+        }
+
+        <div class="pestanas-detalle" role="tablist" aria-label="Detalle del contador">
+          <button type="button" role="tab" [attr.aria-selected]="pestana() === 'EMPRESAS'" (click)="pestana.set('EMPRESAS')">
+            Empresas <span class="pestana-conteo">{{ elegidas().size }}</span>
+            @if (hayCambios()) {<span class="punto-aviso" aria-label="Cambios sin guardar"></span>}
+          </button>
+          <button type="button" role="tab" [attr.aria-selected]="pestana() === 'ACCESO'" (click)="pestana.set('ACCESO')">Acceso</button>
+        </div>
+
+        @if (pestana() === 'EMPRESAS') {
+          <ng-container *ngTemplateOutlet="selectorEmpresas" />
+          @if (hayCambios()) {
+            <div class="acciones">
+              <button type="button" class="btn" (click)="descartar()">Descartar</button>
+              <button type="button" class="btn btn--primario" [disabled]="trabajando()" (click)="guardarEmpresas()">
+                {{ trabajando() ? 'Guardando…' : 'Guardar cambios' }}
+              </button>
+            </div>
+          }
+        } @else {
+          <div class="mosaico">
+            <div class="mosaico-dato">
+              <span class="etiqueta">Estado</span>
+              <strong><span [class]="'pastilla pastilla--' + estado(c).clase">{{ estado(c).texto }}</span></strong>
+            </div>
+            <div class="mosaico-dato">
+              <span class="etiqueta">Último acceso</span>
+              <strong>{{ c.ultimoAcceso ? fechaHora(c.ultimoAcceso) : 'Nunca' }}</strong>
+            </div>
+            <div class="mosaico-dato mosaico-dato--ancho">
+              <span class="etiqueta">Entra en</span>
+              <strong>contadores.&lt;tu dominio&gt;/contador · con su correo</strong>
+            </div>
+          </div>
+
+          <div class="permisos">
+            <div class="etiqueta">Qué puede hacer en cada empresa</div>
+            <ul>
+              <li class="si">Ver checadas, jornadas e incidencias, y descargar reportes.</li>
+              <li class="si">Corregir horas de entrada y salida: la original queda en el historial con su nombre.</li>
+              <li class="no">No da de alta empleados, tablets ni usuarios.</li>
+            </ul>
+          </div>
+
+          <div class="acciones acciones--parejas">
+            <button type="button" class="btn" [disabled]="trabajando() || !c.activo" (click)="restablecer()">Nueva contraseña</button>
+            <button type="button" class="btn" [class.btn--peligro]="c.activo" [disabled]="trabajando()" (click)="cambiarActivo()">
+              {{ c.activo ? 'Desactivar' : 'Activar' }}
+            </button>
+          </div>
+        }
+      } @else {
+        <div class="vacio">
+          <strong>Elige un contador</strong>
+          <span>Sus empresas y su acceso aparecen aquí.</span>
+        </div>
+      }
+    </aside>
+  </div>
+</div>
+
+<!-- Selector de empresas (alta y pestaña Empresas) -->
+<ng-template #selectorEmpresas>
+  <div class="selector">
+    <div class="buscar">
+      <app-consola-icono nombre="buscar" [tamano]="16" />
+      <label for="k-buscar" class="sr-only">Buscar empresa</label>
+      <input id="k-buscar" type="search" placeholder="Buscar empresa" [value]="filtroEmpresa()" (input)="filtroEmpresa.set(leerValor($event))">
+    </div>
+    <div class="selector-barra">
+      <span>{{ elegidas().size }} de {{ empresas().length }} elegidas</span>
+      <button type="button" class="enlace" [attr.aria-pressed]="soloElegidas()" (click)="soloElegidas.set(!soloElegidas())">
+        {{ soloElegidas() ? 'Ver todas' : 'Solo elegidas' }}
+      </button>
+    </div>
+    <ul class="empresas">
+      @for (e of empresasVisibles(); track e.empresaId) {
+        <li>
+          <label class="empresa">
+            <input type="checkbox" [checked]="elegidas().has(e.empresaId)" (change)="alternar(e.empresaId)">
+            <span class="empresa-nombre">{{ e.nombre }}</span>
+            @if (!e.activo) {
+              <span class="pastilla pastilla--neutro">Suspendida</span>
+            }
+          </label>
+        </li>
+      } @empty {
+        <li class="empresas-vacio">{{ soloElegidas() ? 'Aún no elige ninguna.' : 'Ninguna coincide.' }}</li>
+      }
+    </ul>
+  </div>
+</ng-template>
+
+<app-modal #modalAcceso titulo="Acceso del contador" (cerrado)="acceso.set(null)">
+  @if (acceso(); as a) {
+    <div class="modal-acceso">
+      <p>Entrégale esto a <strong>{{ a.contador.nombre }}</strong>. La contraseña no se vuelve a mostrar.</p>
+      <dl class="acceso">
+        <div><dt>Entra en</dt><dd>{{ a.direccion }}</dd></div>
+        <div><dt>Correo</dt><dd>{{ a.correo }}</dd></div>
+        <div><dt>Contraseña</dt><dd class="contrasena">{{ a.contrasenaTemporal }}</dd></div>
+      </dl>
+      <div class="acceso-botones">
+        <button type="button" class="btn" (click)="copiarAcceso()">Copiar datos</button>
+        <a class="btn" [href]="whatsapp()" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        <button type="button" class="btn btn--primario" (click)="cerrarAcceso()">Listo</button>
+      </div>
+    </div>
+  }
+</app-modal>

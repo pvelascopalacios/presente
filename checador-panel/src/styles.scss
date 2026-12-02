@@ -1,0 +1,378 @@
+/* =====================================================================
+   Presente · Panel de RH — estilos globales y variables de diseño.
+   Los componentes usan estas variables; no repiten colores sueltos.
+   ===================================================================== */
+
+:root {
+  /* Superficies */
+  --c-fondo: #f4f6f9;
+  --c-superficie: #ffffff;
+  --c-superficie-2: #f8fafc;
+  --c-nav: #0b1626;
+  --c-nav-activo: #1e3350;
+  --c-nav-texto: #c4d0df;
+  --c-nav-tenue: #9fb0c6;
+
+  /* Texto */
+  --c-texto: #0f172a;
+  --c-texto-2: #334155;
+  --c-texto-suave: #475569;
+
+  /* Bordes */
+  --c-borde: #e2e8f0;
+  --c-borde-2: #cbd5e1;
+  --c-linea: #eef2f6;
+
+  /* Estados (fondo / texto) */
+  --c-ok: #047857;
+  --c-ok-fondo: #d1fae5;
+  --c-ok-texto: #065f46;
+  --c-aviso: #b45309;
+  --c-aviso-fondo: #fef3c7;
+  --c-aviso-texto: #92400e;
+  --c-error: #b91c1c;
+  --c-error-fondo: #fee2e2;
+  --c-error-texto: #991b1b;
+  --c-info: #1d4ed8;
+  --c-info-fondo: #dbeafe;
+  --c-info-texto: #1e40af;
+  --c-lila-fondo: #ede9fe;
+  --c-lila-texto: #5b21b6;
+  --c-neutro-fondo: #f1f5f9;
+
+  /* Barras de tope */
+  --c-barra-ok: #059669;
+  --c-barra-aviso: #d97706;
+  --c-barra-alto: #dc2626;
+
+  /* Tipografía y forma */
+  --f-texto: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-titulo: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --f-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --r-control: 10px;
+  --r-tarjeta: 16px;
+  --alto-control: 44px;
+  --foco: 0 0 0 3px rgba(4, 120, 87, 0.35);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--c-fondo);
+  color: var(--c-texto);
+  font-family: var(--f-texto);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+
+a {
+  color: var(--c-ok);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--c-ok-texto);
+    text-decoration: underline;
+  }
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: var(--r-control);
+  background: var(--c-texto);
+  color: #fff;
+
+  &:focus {
+    top: 12px;
+  }
+}
+
+/* ---------------- Títulos de página ---------------- */
+
+.pagina-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.pagina-ceja {
+  font-size: 14px;
+  color: var(--c-texto-suave);
+}
+
+.pagina-titulo {
+  margin-top: 4px;
+  font-family: var(--f-titulo);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* ---------------- Tarjetas ---------------- */
+
+.tarjeta {
+  background: var(--c-superficie);
+  border: 1px solid var(--c-borde);
+  border-radius: var(--r-tarjeta);
+  padding: 18px 20px;
+
+  &--destacada {
+    border: 2px solid var(--c-barra-aviso);
+  }
+}
+
+.tarjeta-titulo {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tarjeta-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* ---------------- Botones ---------------- */
+
+.btn {
+  min-height: var(--alto-control);
+  padding: 0 16px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--c-borde-2);
+  background: var(--c-superficie);
+  color: var(--c-texto);
+  font: 600 14px var(--f-texto);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.15s, border-color 0.15s;
+
+  &:hover:not(:disabled) {
+    background: var(--c-superficie-2);
+    border-color: var(--c-texto-suave);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  &--primario {
+    background: var(--c-nav);
+    border-color: var(--c-nav);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      background: var(--c-nav-activo);
+      border-color: var(--c-nav-activo);
+    }
+  }
+
+  &--ok {
+    background: var(--c-ok);
+    border-color: var(--c-ok);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      background: var(--c-ok-texto);
+      border-color: var(--c-ok-texto);
+    }
+  }
+
+  &--peligro {
+    color: var(--c-error-texto);
+    border-color: #fca5a5;
+  }
+
+  &--icono {
+    width: var(--alto-control);
+    padding: 0;
+  }
+}
+
+.chip-filtro {
+  min-height: var(--alto-control);
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--c-borde-2);
+  background: var(--c-superficie);
+  color: var(--c-texto);
+  font: 600 14px var(--f-texto);
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    background: var(--c-nav);
+    border-color: var(--c-nav);
+    color: #fff;
+  }
+}
+
+/* ---------------- Formularios ---------------- */
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c-texto-suave);
+  }
+
+  input,
+  select,
+  textarea {
+    min-height: var(--alto-control);
+    padding: 0 12px;
+    border-radius: var(--r-control);
+    border: 1px solid var(--c-borde-2);
+    background: var(--c-superficie);
+    color: var(--c-texto);
+    font: 500 14px var(--f-texto);
+
+    &:focus-visible {
+      border-color: var(--c-ok);
+    }
+  }
+
+  textarea {
+    padding: 10px 12px;
+    min-height: 64px;
+    resize: vertical;
+    font-weight: 400;
+  }
+
+  .campo-error {
+    font-size: 13px;
+    color: var(--c-error);
+  }
+}
+
+/* ---------------- Etiquetas de estado ---------------- */
+
+.estado {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &--ok { background: var(--c-ok-fondo); color: var(--c-ok-texto); }
+  &--aviso { background: var(--c-aviso-fondo); color: var(--c-aviso-texto); }
+  &--error { background: var(--c-error-fondo); color: var(--c-error-texto); }
+  &--info { background: var(--c-info-fondo); color: var(--c-info-texto); }
+  &--lila { background: var(--c-lila-fondo); color: var(--c-lila-texto); }
+  &--neutro { background: var(--c-neutro-fondo); color: var(--c-texto-2); }
+}
+
+/* ---------------- Tablas ---------------- */
+
+.tabla-contenedor {
+  overflow-x: auto;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+
+  th {
+    text-align: left;
+    padding: 10px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c-texto-suave);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 10px 8px;
+    border-top: 1px solid var(--c-linea);
+    vertical-align: middle;
+  }
+
+  .secundario {
+    font-size: 12px;
+    color: var(--c-texto-suave);
+  }
+}
+
+.mono {
+  font-family: var(--f-mono);
+  font-size: 13px;
+  color: var(--c-texto-2);
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--c-borde);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+
+.vacio {
+  padding: 24px 8px;
+  text-align: center;
+  color: var(--c-texto-suave);
+  font-size: 14px;
+}
+
+.cargando {
+  padding: 24px 8px;
+  text-align: center;
+  color: var(--c-texto-suave);
+}
+
+.nota {
+  font-size: 12px;
+  color: var(--c-texto-suave);
+}

@@ -1,0 +1,236 @@
+<div class="pagina" (click)="masAbierto.set(false)">
+  <header class="encabezado">
+    <div>
+      <div class="ceja">{{ resumen() }}</div>
+      <h1 class="titulo">Equipo</h1>
+    </div>
+    <button type="button" class="btn btn--primario btn--con-icono" (click)="nuevo()">
+      <app-consola-icono nombre="nueva" [tamano]="17" /> Nuevo usuario
+    </button>
+  </header>
+
+  <div class="columnas">
+    <!-- Lista -->
+    <section class="tarjeta lista" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista" class="sr-only">Usuarios de la consola</h2>
+      @if (cargando() && miembros().length === 0) {
+        <ul class="filas" aria-hidden="true">
+          @for (i of [1, 2, 3]; track i) {
+            <li class="fila fila--esqueleto"><span class="esq esq--avatar"></span><span class="esq esq--texto"></span></li>
+          }
+        </ul>
+      } @else {
+        <ul class="filas">
+          @for (m of miembros(); track m.adminId) {
+            <li>
+              <button type="button" class="fila" [class.fila--elegida]="seleccionadoId() === m.adminId && modo() !== 'nuevo'"
+                      [class.fila--apagada]="!m.activo" (click)="seleccionar(m)"
+                      [attr.aria-current]="seleccionadoId() === m.adminId ? 'true' : null">
+                <span [class]="'avatar avatar--redondo avatar--rol-' + TONO_ROL[m.rol]" aria-hidden="true">{{ iniciales(m.nombre) }}</span>
+                <span class="fila-datos">
+                  <span class="fila-nombre">{{ m.nombre }}@if (m.adminId === yoId()) {<span class="tu"> (tú)</span>}</span>
+                  <span class="fila-resumen">{{ ROL_TEXTO[m.rol] }} · {{ ultimoTexto(m) }}</span>
+                </span>
+                <span [class]="'pastilla pastilla--' + estado(m).clase">{{ estado(m).texto }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      <!-- Qué puede hacer cada rol (plegable) -->
+      <div class="matriz-caja">
+        <button type="button" class="matriz-boton" [attr.aria-expanded]="matrizAbierta()" aria-controls="matriz"
+                (click)="matrizAbierta.set(!matrizAbierta())">
+          <span>Qué puede hacer cada rol</span>
+          <span class="flecha" [class.flecha--abierta]="matrizAbierta()" aria-hidden="true">
+            <app-consola-icono nombre="derecha" [tamano]="16" />
+          </span>
+        </button>
+        @if (matrizAbierta()) {
+          <div id="matriz" class="matriz-contenedor">
+            <table class="matriz">
+              <thead>
+                <tr>
+                  <th scope="col"><span class="sr-only">Acción</span></th>
+                  @for (r of roles; track r) {
+                    <th scope="col">{{ ROL_TEXTO[r] }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of matriz; track f.accion) {
+                  <tr>
+                    <th scope="row">{{ f.accion }}</th>
+                    @for (r of roles; track r) {
+                      <td [class.si]="f.roles.includes(r)">
+                        @if (f.roles.includes(r)) {<span aria-label="Sí">✓</span>} @else {<span aria-label="No">—</span>}
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Panel -->
+    <aside class="tarjeta detalle" aria-live="polite">
+      @if (modo() === 'nuevo' || modo() === 'datos') {
+        <form class="formulario" [formGroup]="form" (ngSubmit)="guardarDatos()" novalidate aria-labelledby="titulo-form">
+          <div class="detalle-cabeza">
+            <h2 id="titulo-form" class="detalle-titulo">{{ modo() === 'nuevo' ? 'Nuevo usuario' : 'Editar datos' }}</h2>
+            <button type="button" class="icono-boton" aria-label="Cerrar" (click)="cancelar()">
+              <app-consola-icono nombre="cerrar" [tamano]="16" />
+            </button>
+          </div>
+          @if (error()) {
+            <div class="error-general" role="alert">{{ error() }}</div>
+          }
+          <div class="campo">
+            <label for="q-nombre">Nombre</label>
+            <input id="q-nombre" formControlName="nombre" placeholder="Laura Méndez" [attr.aria-invalid]="invalido('nombre')">
+            @if (invalido('nombre')) {
+              <span class="campo-error">Escribe el nombre (2 a 120 caracteres).</span>
+            }
+          </div>
+          <div class="campo">
+            <label for="q-correo">Correo con el que entra</label>
+            <input id="q-correo" type="email" formControlName="correo" placeholder="laura@tuempresa.mx" [attr.aria-invalid]="invalido('correo')">
+            @if (invalido('correo')) {
+              <span class="campo-error">Escribe un correo válido.</span>
+            }
+          </div>
+          @if (modo() === 'nuevo') {
+            <div class="etiqueta">Rol</div>
+            <ng-container *ngTemplateOutlet="tarjetasRol" />
+          }
+          <div class="acciones">
+            <button type="button" class="btn" (click)="cancelar()">Cancelar</button>
+            <button type="submit" class="btn btn--primario" [disabled]="trabajando()">
+              {{ trabajando() ? 'Guardando…' : (modo() === 'nuevo' ? 'Crear usuario' : 'Guardar') }}
+            </button>
+          </div>
+        </form>
+      } @else if (sel(); as m) {
+        <div class="detalle-cabeza">
+          <span [class]="'avatar avatar--grande avatar--redondo avatar--rol-' + TONO_ROL[m.rol]" aria-hidden="true">{{ iniciales(m.nombre) }}</span>
+          <div class="detalle-nombre">
+            <h2 class="detalle-titulo">{{ m.nombre }}@if (esYo()) {<span class="tu"> (tú)</span>}</h2>
+            <div class="secundario">{{ m.correo }}</div>
+          </div>
+          <div class="mas" (click)="$event.stopPropagation()">
+            <button type="button" class="icono-boton" aria-label="Más acciones" aria-haspopup="menu" [attr.aria-expanded]="masAbierto()"
+                    (click)="masAbierto.set(!masAbierto())">
+              <span aria-hidden="true">⋯</span>
+            </button>
+            @if (masAbierto()) {
+              <div class="mas-menu" role="menu">
+                <button type="button" role="menuitem" (click)="editarDatos()">Editar nombre y correo</button>
+              </div>
+            }
+          </div>
+        </div>
+
+        @if (error()) {
+          <div class="error-general" role="alert">{{ error() }}</div>
+        }
+
+        <div class="pestanas-detalle" role="tablist" aria-label="Detalle del usuario">
+          <button type="button" role="tab" [attr.aria-selected]="pestana() === 'ROL'" (click)="pestana.set('ROL')">
+            Rol @if (cambioRol()) {<span class="punto-aviso" aria-label="Cambio sin guardar"></span>}
+          </button>
+          <button type="button" role="tab" [attr.aria-selected]="pestana() === 'ACCESO'" (click)="pestana.set('ACCESO')">Acceso</button>
+        </div>
+
+        @if (pestana() === 'ROL') {
+          @if (esYo()) {
+            <p class="nota">Tu propio rol y tu acceso los cambia otro Dueño.</p>
+          }
+          <ng-container *ngTemplateOutlet="tarjetasRol" />
+          @if (cambioRol()) {
+            <div class="acciones">
+              <button type="button" class="btn" (click)="descartarRol()">Descartar</button>
+              <button type="button" class="btn btn--primario" [disabled]="trabajando()" (click)="aplicarRol()">
+                {{ trabajando() ? 'Guardando…' : 'Cambiar a ' + ROL_TEXTO[rolElegido()] }}
+              </button>
+            </div>
+          }
+        } @else {
+          <div class="mosaico">
+            <div class="mosaico-dato">
+              <span class="etiqueta">Estado</span>
+              <strong><span [class]="'pastilla pastilla--' + estado(m).clase">{{ estado(m).texto }}</span></strong>
+            </div>
+            <div class="mosaico-dato">
+              <span class="etiqueta">Último acceso</span>
+              <strong>{{ m.ultimoAcceso ? fechaHora(m.ultimoAcceso) : 'Nunca' }}</strong>
+            </div>
+            <div class="mosaico-dato mosaico-dato--ancho">
+              <span class="etiqueta">En el equipo desde</span>
+              <strong>{{ fechaHora(m.creadoEn) }}</strong>
+            </div>
+          </div>
+          @if (esYo()) {
+            <p class="nota">Tu contraseña se cambia en Mi cuenta.</p>
+          } @else {
+            <div class="acciones acciones--parejas">
+              <button type="button" class="btn" [disabled]="trabajando() || !m.activo" (click)="restablecer()">Nueva contraseña</button>
+              <button type="button" class="btn" [class.btn--peligro]="m.activo" [disabled]="trabajando()" (click)="cambiarActivo()">
+                {{ m.activo ? 'Desactivar' : 'Activar' }}
+              </button>
+            </div>
+          }
+        }
+      } @else {
+        <div class="vacio">
+          <strong>Elige un usuario</strong>
+          <span>Su rol y su acceso aparecen aquí.</span>
+        </div>
+      }
+    </aside>
+  </div>
+</div>
+
+<!-- Tarjetas de rol (alta y pestaña Rol) -->
+<ng-template #tarjetasRol>
+  <div class="roles" role="radiogroup" aria-label="Rol">
+    @for (r of roles; track r) {
+      <button type="button" role="radio" class="rol" [class.rol--elegido]="rolElegido() === r" [attr.aria-checked]="rolElegido() === r"
+              [disabled]="modo() === 'ver' && esYo()" (click)="elegirRol(r)">
+        <span class="rol-radio" aria-hidden="true"></span>
+        <span class="rol-texto">
+          <span class="rol-nombre">{{ ROL_TEXTO[r] }}</span>
+          <span class="rol-desc">{{ ROL_DESCRIPCION[r] }}</span>
+          @if (rolElegido() === r) {
+            <span class="rol-permisos">
+              @for (p of PERMISOS_ROL[r]; track p) {
+                <span class="permiso">{{ p }}</span>
+              }
+            </span>
+          }
+        </span>
+      </button>
+    }
+  </div>
+</ng-template>
+
+<app-modal #modalAcceso titulo="Acceso a la consola" (cerrado)="acceso.set(null)">
+  @if (acceso(); as a) {
+    <div class="modal-acceso">
+      <p>Entrégale esto a <strong>{{ a.miembro.nombre }}</strong> ({{ ROL_TEXTO[a.miembro.rol] }}). La contraseña no se vuelve a mostrar.</p>
+      <dl class="acceso">
+        <div><dt>Entra en</dt><dd>{{ a.direccion }}</dd></div>
+        <div><dt>Correo</dt><dd>{{ a.correo }}</dd></div>
+        <div><dt>Contraseña</dt><dd class="contrasena">{{ a.contrasenaTemporal }}</dd></div>
+      </dl>
+      <div class="acceso-botones">
+        <button type="button" class="btn" (click)="copiarAcceso()">Copiar datos</button>
+        <a class="btn" [href]="whatsapp()" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        <button type="button" class="btn btn--primario" (click)="cerrarAcceso()">Listo</button>
+      </div>
+    </div>
+  }
+</app-modal>

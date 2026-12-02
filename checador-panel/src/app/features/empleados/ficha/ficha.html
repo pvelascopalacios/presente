@@ -1,0 +1,450 @@
+<div class="pagina" (click)="masAbierto.set(false)">
+  <a routerLink="/empleados" class="volver"><app-consola-icono nombre="izquierda" [tamano]="15" /> Empleados</a>
+
+  @if (cargando() && !empleado()) {
+    <div class="esq esq--cabeza" aria-hidden="true"></div>
+  }
+
+  @if (empleado(); as e) {
+    <header class="tarjeta cabeza">
+      <span class="avatar-grande" [class.avatar-grande--baja]="!e.activo" aria-hidden="true">{{ iniciales() }}</span>
+      <div class="identidad">
+        <h1 class="nombre-grande">{{ e.nombreCompleto }}</h1>
+        <div class="secundario">{{ lineaPuesto() }}</div>
+        <div class="etiquetas">
+          <span [class]="e.activo ? 'estado estado--ok' : 'estado estado--neutro'">{{ e.activo ? 'Activo' : 'Baja' }}</span>
+          <span class="etiqueta">No. {{ e.numeroEmpleado }}</span>
+          @if (antiguedad()) {
+            <span class="etiqueta">{{ antiguedad() }}</span>
+          }
+        </div>
+      </div>
+      <div class="acciones">
+        <button type="button" class="btn" (click)="abrirEditar()"><app-consola-icono nombre="ajustes" [tamano]="16" /> Editar datos</button>
+        <div class="mas" (click)="$event.stopPropagation()">
+          <button type="button" class="btn btn--icono" aria-label="Más acciones" aria-haspopup="menu" [attr.aria-expanded]="masAbierto()"
+                  (click)="masAbierto.set(!masAbierto())">⋯</button>
+          @if (masAbierto()) {
+            <div class="mas-menu" role="menu">
+              <button type="button" role="menuitem" [disabled]="descargandoExpediente()" (click)="descargarExpediente()">
+                <app-consola-icono nombre="reporte" [tamano]="16" /> Expediente de jornada (PDF)
+              </button>
+              <button type="button" role="menuitem" [disabled]="enviando()" (click)="descargarRegistro()">
+                <app-consola-icono nombre="reporte" [tamano]="16" /> Registro del mes (PDF)
+              </button>
+              @if (e.activo) {
+                <button type="button" role="menuitem" class="peligro" (click)="abrirBaja()">
+                  <app-consola-icono nombre="salir" [tamano]="16" /> Dar de baja
+                </button>
+              } @else {
+                <button type="button" role="menuitem" [disabled]="enviando()" (click)="reactivar()">
+                  <app-consola-icono nombre="reanudar" [tamano]="16" /> Reactivar
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </header>
+
+    @if (!e.activo && e.fechaBaja) {
+      <section class="tarjeta conservacion" aria-labelledby="t-conserva">
+        <h2 id="t-conserva" class="tarjeta-titulo">Después de la baja</h2>
+        <div class="conservacion-pasos">
+          <div class="paso paso--hecho">
+            <strong>Rostro borrado</strong>
+            <span>Al dar la baja ({{ fechaNumerica(e.fechaBaja) }}). Ya no puede checar.</span>
+          </div>
+          <div class="paso" [class.paso--hecho]="!!e.fotosDepuradasEn">
+            <strong>{{ e.fotosDepuradasEn ? 'Fotos depuradas' : 'Checadas y fotos' }}</strong>
+            <span>
+              @if (e.fotosDepuradasEn) {
+                Borradas el {{ fechaNumerica(e.fotosDepuradasEn.slice(0, 10)) }}.
+              } @else {
+                Se conservan hasta el {{ fechaNumerica(e.conservarHasta) }}.
+              }
+            </span>
+          </div>
+          <div class="paso">
+            <strong>Checadas</strong>
+            <span>Nunca se borran: siguen con su folio y su huella.</span>
+          </div>
+        </div>
+        <p class="nota">Art. 804 LFT: los controles de asistencia se guardan durante el último año y un año después de la baja. Descarga el expediente antes de depurar.</p>
+        @if (e.puedeDepurarFotos) {
+          <button type="button" class="btn btn--peligro" (click)="abrirDepurar()">Depurar fotos</button>
+        }
+      </section>
+    }
+
+    @if (requisitos().length > 0) {
+      <section class="tarjeta lista-checar" aria-labelledby="t-listo">
+        <div class="lista-cabeza">
+          <h2 id="t-listo" class="subtitulo">{{ listos() === requisitos().length ? 'Lista para checar' : 'Para que pueda checar' }}</h2>
+          <span class="secundario">{{ listos() }} de {{ requisitos().length }}</span>
+        </div>
+        <ul class="requisitos">
+          @for (r of requisitos(); track r.clave) {
+            <li [class]="'requisito requisito--' + (r.listo ? 'ok' : 'falta')">
+              <app-consola-icono [nombre]="r.listo ? 'palomita' : 'alerta'" [tamano]="16" />
+              <span class="requisito-texto">{{ r.texto }}</span>
+              @if (!r.listo && r.accion) {
+                <button type="button" class="requisito-accion" [disabled]="enviando()" (click)="resolver(r)">{{ r.accion }}</button>
+              } @else if (!r.listo && r.clave === 'acuerdo') {
+                <span class="requisito-nota">En la tablet</span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <nav class="pestanas" role="tablist" aria-label="Ficha del empleado">
+      <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'RESUMEN'" (click)="pestana.set('RESUMEN')">Resumen</button>
+      <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'CHECA'" (click)="pestana.set('CHECA')">Cómo checa</button>
+      <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'TURNO'" (click)="pestana.set('TURNO')">Turno</button>
+      <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'DOCUMENTOS'" (click)="pestana.set('DOCUMENTOS')">Documentos</button>
+    </nav>
+
+    @switch (pestana()) {
+      @case ('RESUMEN') {
+        <div class="resumen">
+          <section class="tarjeta" aria-labelledby="t-sem">
+            <div class="tarjeta-cabeza">
+              <h2 id="t-sem" class="subtitulo">Esta semana</h2>
+              <a routerLink="/jornadas">Ver en Jornadas</a>
+            </div>
+            <div class="semana" aria-label="Horas por día de esta semana">
+              @for (d of diasSemana(); track d.fecha) {
+                <div [class]="'dia dia--' + d.clase" [class.dia--hoy]="d.esHoy">
+                  <span class="dia-valor">{{ d.valor }}</span>
+                  <span class="dia-nombre">{{ d.dia }}</span>
+                </div>
+              }
+            </div>
+            @if (semanaVista().length > 0) {
+              <dl class="cifras">
+                @for (s of semanaVista(); track s.k) {
+                  <div [class]="'cifra cifra--' + s.clase"><dt>{{ s.k }}</dt><dd>{{ s.v }}</dd></div>
+                }
+              </dl>
+            } @else {
+              <p class="nota">Sin jornadas calculadas esta semana.</p>
+            }
+          </section>
+
+          <div class="columna">
+            <section class="tarjeta" aria-labelledby="t-datos">
+              <h2 id="t-datos" class="subtitulo">Datos</h2>
+              <dl class="datos">
+                @for (d of datos(); track d.k) {
+                  <dt>{{ d.k }}</dt><dd>{{ d.v }}</dd>
+                }
+              </dl>
+            </section>
+
+            @if (vacaciones(); as v) {
+              <section class="tarjeta" aria-labelledby="t-vac">
+                <div class="tarjeta-cabeza">
+                  <h2 id="t-vac" class="subtitulo">Vacaciones</h2>
+                  <a routerLink="/incidencias">Registrar</a>
+                </div>
+                <div class="vac-cifra"><strong>{{ v.disponibles }}</strong> <span class="secundario">disponibles de {{ vacacionesBarra()?.total }}</span></div>
+                <div class="barra" role="presentation"><div class="barra-relleno" [style.width.%]="vacacionesBarra()?.usadoPct"></div></div>
+                <p class="nota">{{ v.tomados }} tomados{{ v.enTramite ? ' · ' + v.enTramite + ' en trámite' : '' }} · aniversario {{ fechaNumerica(v.proximoAniversario) }} → {{ v.diasProximoPeriodo }} días más</p>
+              </section>
+            }
+          </div>
+        </div>
+      }
+
+      @case ('CHECA') {
+        <div class="rejilla">
+          <section class="tarjeta" aria-labelledby="t-checa">
+            <h2 id="t-checa" class="subtitulo">Rostro</h2>
+        @if (rostroTexto()) {
+              <div class="recuadro recuadro--ok">
+                <div class="fuerte">Rostro registrado</div>
+                <div class="nota">{{ rostroTexto() }}</div>
+              </div>
+            } @else {
+              <div class="recuadro">
+                <div class="fuerte">{{ e.metodoChecada === 'FACIAL' ? 'Rostro sin registrar' : 'Solo PIN' }}</div>
+                <div class="nota">
+                  {{ e.metodoChecada === 'FACIAL'
+                    ? 'Genera un código y el empleado lo teclea en la tablet en "Registrar mi rostro".'
+                    : 'Checa con su número y PIN; la tablet toma su foto.' }}
+                </div>
+              </div>
+            }
+            <div class="botones">
+              <button type="button" class="btn" [disabled]="enviando() || !e.activo" (click)="generarCodigo()">
+                {{ rostroTexto() ? 'Código para volver a registrar' : 'Código para registrar rostro' }}
+              </button>
+              @if (rostroTexto()) {
+                <button type="button" class="btn btn--peligro" (click)="abrirBorrar()">Borrar rostro</button>
+              }
+              @if (e.metodoChecada === 'FACIAL' || rostroTexto()) {
+                <button type="button" class="btn btn--chico" (click)="abrirRevocar()">Retiró su consentimiento</button>
+              }
+            </div>
+            @if (revocaciones().length > 0) {
+              <ul class="revocaciones">
+                @for (r of revocaciones(); track r.revocacionId) {
+                  <li>
+                    <span class="fuerte">Retiró su consentimiento el {{ fechaNumerica(r.fechaSolicitud) }}</span>
+                    <span class="nota">{{ medioTexto(r.medio) }}{{ r.nota ? ' · ' + r.nota : '' }} · registró {{ r.registradoPor ?? '—' }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+
+          <section class="tarjeta" aria-labelledby="t-pin">
+            <h2 id="t-pin" class="subtitulo">PIN de respaldo</h2>
+        <div class="pin">
+              <div>
+                <div class="fuerte">PIN de respaldo</div>
+                <div class="nota">{{ e.tienePin ? 'Asignado' : 'Sin PIN: no podrá checar si falla el rostro' }}</div>
+              </div>
+              <button type="button" class="btn btn--chico" (click)="abrirPin()">{{ e.tienePin ? 'Cambiar PIN' : 'Asignar PIN' }}</button>
+            </div>
+          </section>
+
+      <section class="tarjeta" aria-labelledby="t-movil">
+            <div class="tarjeta-cabeza">
+              <h2 id="t-movil" class="subtitulo">Checada móvil</h2>
+              <label class="interruptor">
+                <span class="sr-only">Puede checar desde su celular</span>
+                <input type="checkbox" role="switch" [checked]="movil()?.permitido ?? false"
+                       [disabled]="enviando() || !e.activo || !movil()" (change)="cambiarPermisoMovil($event)">
+                <span class="interruptor-pista" aria-hidden="true"></span>
+              </label>
+            </div>
+            @if (movil(); as m) {
+              @if (!m.permitido) {
+                <p class="nota">Actívalo si trabaja fuera de la oficina (en ruta, con clientes, en obra). Checará desde su celular y se guardará dónde, solo al momento de checar.</p>
+              } @else if (m.vinculado) {
+                <div class="recuadro recuadro--ok">
+                  <div class="fuerte">{{ m.equipo ?? 'Celular' }} · vinculado</div>
+                  <div class="nota">Desde {{ fechaHora(m.vinculadoEn) }}{{ m.ultimaChecada ? ' · última checada ' + fechaHora(m.ultimaChecada) : '' }}</div>
+                  @if (m.pendientesCola) {
+                    <div class="nota">Tiene {{ m.pendientesCola }} checada{{ m.pendientesCola === 1 ? '' : 's' }} sin enviar (sin señal).</div>
+                  }
+                </div>
+                <div class="botones">
+                  <button type="button" class="btn" [disabled]="enviando()" (click)="codigoMovil()">Código para otro celular</button>
+                  <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="desvincularMovil()">Desvincular</button>
+                </div>
+              } @else {
+                <div class="recuadro">
+                  <div class="fuerte">Sin celular vinculado</div>
+                  <div class="nota">
+                    {{ m.codigoExpira ? 'Hay un código sin usar que vence a las ' + hora(m.codigoExpira) + '.' : 'Genera un código y que lo escriba en la app Presente en su celular.' }}
+                  </div>
+                </div>
+                <div class="botones">
+                  <button type="button" class="btn btn--primario" [disabled]="enviando()" (click)="codigoMovil()">Código para vincular su celular</button>
+                </div>
+              }
+            }
+          </section>
+
+      <section class="tarjeta" aria-labelledby="t-acuerdo">
+            <h2 id="t-acuerdo" class="subtitulo">Acuerdo de registro</h2>
+            @if (firmaTexto(); as f) {
+              <div class="fila-estado"><span class="estado estado--ok">Firmado</span><span class="fuerte">{{ f.fecha }}</span></div>
+              <p class="nota">{{ f.detalle }}</p>
+              <p class="nota">Con el acuerdo firmado, su registro electrónico hace prueba plena (art. 132 fr. XXXIV LFT).</p>
+            } @else {
+              <div class="fila-estado"><span class="estado estado--aviso">Sin firmar</span></div>
+              <p class="nota">Debe firmarlo en la tablet (Firmar acuerdo) con su número y PIN. Sin él, su registro no hace prueba plena.</p>
+            }
+          </section>
+
+        </div>
+      }
+
+      @case ('TURNO') {
+        <section class="tarjeta" aria-labelledby="t-turno">
+          <div class="tarjeta-cabeza">
+            <h2 id="t-turno" class="subtitulo">Turno actual</h2>
+            <button type="button" class="btn btn--chico" (click)="abrirTurno()">Cambiar turno</button>
+          </div>
+          @if (turnoActual(); as t) {
+            <div class="recuadro">
+              <div class="fuerte">{{ t.a.turno }}{{ t.t ? ' · ' + t.t.horaEntrada.slice(0, 5) + ' – ' + t.t.horaSalida.slice(0, 5) : '' }}</div>
+              <div class="nota">{{ t.detalle }}</div>
+              <div class="nota">Vigente desde {{ fechaNumerica(t.a.vigenteDesde) }}{{ t.a.vigenteHasta ? ' hasta ' + fechaNumerica(t.a.vigenteHasta) : '' }}</div>
+            </div>
+          } @else {
+            <div class="recuadro recuadro--aviso">Sin turno asignado hoy: sus checadas no generan jornada ni retardos.</div>
+          }
+          @if (turnosAnteriores().length > 0) {
+            <h3 class="historial-titulo">Antes</h3>
+            <ol class="historial">
+              @for (a of turnosAnteriores(); track $index) {
+                <li><strong>{{ a.turno }}</strong> <span class="secundario">· {{ a.periodo }}</span></li>
+              }
+            </ol>
+          }
+        </section>
+      }
+
+      @case ('DOCUMENTOS') {
+        <div class="rejilla">
+          <section class="tarjeta documento">
+            <app-consola-icono nombre="reporte" [tamano]="26" />
+            <div class="documento-texto">
+              <h2 class="subtitulo">Expediente de jornada</h2>
+              <p class="nota">Todo desde su ingreso: checadas con folio, huella y fotos, correcciones y jornadas. Para una baja, una inspección o un juicio.</p>
+            </div>
+            <button type="button" class="btn" [disabled]="descargandoExpediente()" (click)="descargarExpediente()">{{ descargandoExpediente() ? 'Generando…' : 'Descargar' }}</button>
+          </section>
+          <section class="tarjeta documento">
+            <app-consola-icono nombre="reporte" [tamano]="26" />
+            <div class="documento-texto">
+              <h2 class="subtitulo">Registro del mes</h2>
+              <p class="nota">Sus jornadas del mes en curso, listas para que las firme.</p>
+            </div>
+            <button type="button" class="btn" [disabled]="enviando()" (click)="descargarRegistro()">Descargar</button>
+          </section>
+        </div>
+      }
+    }
+
+    <app-panel-lateral titulo="Editar datos" [abierto]="editando()" (cerrado)="cerrarEditar()">
+      @if (editando()) {
+        <app-empleado-form [empleado]="e" (guardado)="alGuardarEdicion($event)" (cancelado)="cerrarEditar()" />
+      }
+    </app-panel-lateral>
+  }
+</div>
+
+<app-modal #mBaja titulo="Dar de baja">
+  <div class="campo">
+    <label for="b-fecha">Fecha de baja</label>
+    <input id="b-fecha" type="date" [value]="bajaFecha()" (change)="bajaFecha.set(leerValor($event))">
+  </div>
+  <div class="campo">
+    <label for="b-mot">Motivo (opcional)</label>
+    <input id="b-mot" type="text" maxlength="300" [value]="bajaMotivo()" (input)="bajaMotivo.set(leerValor($event))">
+  </div>
+  <p class="nota">Deja de aparecer en la tablet y en el tablero. Su rostro se borra al momento (ya no se necesita);
+    sus checadas, jornadas y fotos se conservan al menos un año después de la baja (art. 804 LFT).</p>
+  <div class="pie">
+    <button type="button" class="btn" (click)="mBaja.cerrar()">Cancelar</button>
+    <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="darDeBaja()">Dar de baja</button>
+  </div>
+</app-modal>
+
+<app-modal #mRevocar titulo="Retiró su consentimiento">
+  <p>Registra que el empleado ya no quiere checar con su rostro. Se borra su rostro al momento y pasa a checar con su número y PIN, sin ninguna consecuencia para él.</p>
+  <div class="campo">
+    <label for="r-fecha">Fecha en que lo pidió</label>
+    <input id="r-fecha" type="date" [max]="hoy" [value]="revFecha()" (change)="revFecha.set(leerValor($event))">
+  </div>
+  <div class="campo">
+    <label for="r-medio">Cómo lo pidió</label>
+    <select id="r-medio" (change)="revMedio.set(leerMedio($event))">
+      @for (m of MEDIOS; track m.v) {
+        <option [value]="m.v" [selected]="revMedio() === m.v">{{ m.t }}</option>
+      }
+    </select>
+  </div>
+  <div class="campo">
+    <label for="r-nota">Nota (opcional)</label>
+    <input id="r-nota" type="text" maxlength="500" placeholder="Escrito firmado entregado a RH" [value]="revNota()" (input)="revNota.set(leerValor($event))">
+  </div>
+  @if (!e_tienePin()) {
+    <p class="nota aviso-pin">No tiene PIN: asígnale uno para que pueda seguir checando.</p>
+  }
+  <div class="pie">
+    <button type="button" class="btn" (click)="mRevocar.cerrar()">Cancelar</button>
+    <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="revocar()">Registrar y borrar rostro</button>
+  </div>
+</app-modal>
+
+<app-modal #mDepurar titulo="Depurar fotos">
+  <p>Se borran las fotos de evidencia de todas sus checadas. Las checadas, jornadas y correcciones se quedan en el registro.</p>
+  <p class="nota">No se puede deshacer. Si puede haber un juicio pendiente, descarga antes el expediente de jornada.</p>
+  <div class="pie">
+    <button type="button" class="btn" (click)="mDepurar.cerrar()">Cancelar</button>
+    <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="depurarFotos()">Depurar fotos</button>
+  </div>
+</app-modal>
+
+<app-modal #mPin titulo="PIN de respaldo">
+  <div class="campo">
+    <label for="p-pin">Nuevo PIN (4 a 6 dígitos)</label>
+    <input id="p-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" [value]="pin()" (input)="pin.set(leerValor($event))">
+  </div>
+  <p class="nota">Dáselo al empleado en persona. El sistema solo guarda una huella del PIN, no el PIN.</p>
+  <div class="pie">
+    <button type="button" class="btn" (click)="mPin.cerrar()">Cancelar</button>
+    <button type="button" class="btn btn--primario" [disabled]="enviando()" (click)="guardarPin()">Guardar PIN</button>
+  </div>
+</app-modal>
+
+<app-modal #mTurno titulo="Cambiar turno">
+  <div class="campo">
+    <label for="t-turno">Turno</label>
+    <select id="t-turno" (change)="elegirTurno($event)">
+      <option value="0" [selected]="turnoId() === 0" disabled>Elige el turno</option>
+      @for (t of turnos(); track t.turnoId) {
+        <option [value]="t.turnoId" [selected]="turnoId() === t.turnoId">{{ t.nombre }} · {{ t.horaEntrada.slice(0, 5) }}–{{ t.horaSalida.slice(0, 5) }}</option>
+      }
+    </select>
+  </div>
+  <div class="dos">
+    <div class="campo">
+      <label for="t-desde">A partir del</label>
+      <input id="t-desde" type="date" [value]="turnoDesde()" (change)="turnoDesde.set(leerValor($event))">
+    </div>
+    <div class="campo">
+      <label for="t-hasta">Hasta (opcional)</label>
+      <input id="t-hasta" type="date" [value]="turnoHasta()" (change)="turnoHasta.set(leerValor($event))">
+    </div>
+  </div>
+  <p class="nota">El turno anterior se cierra solo un día antes. Si cambia un turno pasado, recalcula esas semanas en Jornadas.</p>
+  <div class="pie">
+    <button type="button" class="btn" (click)="mTurno.cerrar()">Cancelar</button>
+    <button type="button" class="btn btn--primario" [disabled]="enviando()" (click)="asignarTurno()">Asignar turno</button>
+  </div>
+</app-modal>
+
+<app-modal #mCodigo titulo="Código para registrar rostro">
+  @if (codigo(); as c) {
+    <p class="codigo-instr">Que {{ c.empleado }} lo teclee en la tablet, en <strong>Registrar mi rostro</strong>:</p>
+    <div class="codigo" aria-live="polite">{{ c.codigo }}</div>
+    <p class="nota">Vence a las {{ horaExpira(c) }} y sirve una sola vez. No se vuelve a mostrar.</p>
+  }
+  <div class="pie">
+    <button type="button" class="btn btn--primario" (click)="mCodigo.cerrar()">Listo</button>
+  </div>
+</app-modal>
+
+<app-modal #mMovil titulo="Código para vincular su celular">
+  @if (codigoMovilVista(); as c) {
+    <p class="codigo-instr">Que {{ empleado()?.nombreCompleto }} abra la app Presente en su celular y escriba:</p>
+    <div class="codigo" aria-live="polite">{{ c.codigoVinculacion }}</div>
+    <p class="nota">Vence a las {{ hora(c.expira) }} y sirve una sola vez. No se vuelve a mostrar.</p>
+    <p class="nota">Si ya tenía otro celular vinculado, ese deja de poder checar.</p>
+  }
+  <div class="pie">
+    <button type="button" class="btn btn--primario" (click)="mMovil.cerrar()">Listo</button>
+  </div>
+</app-modal>
+
+<app-modal #mBorrar titulo="Borrar rostro">
+  <p class="nota">Se borran sus plantillas y pasa a checar con PIN. Queda en la bitácora.</p>
+  <div class="campo">
+    <label for="r-mot">Motivo</label>
+    <input id="r-mot" type="text" maxlength="300" [value]="borrarMotivo()" (input)="borrarMotivo.set(leerValor($event))"
+           placeholder="El empleado retiró su consentimiento biométrico">
+  </div>
+  <div class="pie">
+    <button type="button" class="btn" (click)="mBorrar.cerrar()">Cancelar</button>
+    <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="borrarRostro()">Borrar rostro</button>
+  </div>
+</app-modal>

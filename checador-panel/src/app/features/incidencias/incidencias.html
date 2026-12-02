@@ -1,0 +1,349 @@
+<div class="pagina" (click)="menuId.set(null)">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Vacaciones, permisos, incapacidades y faltas justificadas</div>
+      <h1 class="pagina-titulo">Incidencias</h1>
+    </div>
+    @if (!auth.esContador()) {
+      <button type="button" class="btn btn--primario" (click)="abrirPanel()">
+        <app-consola-icono nombre="nueva" [tamano]="17" /> {{ auth.esRh() ? 'Registrar incidencia' : 'Solicitar incidencia' }}
+      </button>
+    }
+  </header>
+
+  <nav class="pestanas" role="tablist" aria-label="Incidencias">
+    <button type="button" role="tab" class="pestana" [attr.aria-selected]="vista() === 'APROBAR'" (click)="vista.set('APROBAR')">
+      Por aprobar <span class="pestana-n" [class.pestana-n--aviso]="porAprobar().length > 0">{{ porAprobar().length }}</span>
+    </button>
+    <button type="button" role="tab" class="pestana" [attr.aria-selected]="vista() === 'CALENDARIO'" (click)="vista.set('CALENDARIO')">Calendario</button>
+    <button type="button" role="tab" class="pestana" [attr.aria-selected]="vista() === 'TODAS'" (click)="vista.set('TODAS')">Todas</button>
+  </nav>
+
+  @switch (vista()) {
+    <!-- ================= Por aprobar ================= -->
+    @case ('APROBAR') {
+      @if (pendientesVista().length === 0) {
+        <section class="tarjeta todo-bien">
+          <app-consola-icono nombre="palomita" [tamano]="26" />
+          <strong>Nada por aprobar</strong>
+          <span>Las solicitudes de los jefes de área aparecen aquí.</span>
+        </section>
+      } @else {
+        <div class="rejilla">
+          @for (p of pendientesVista(); track p.i.incidenciaId) {
+            <article class="tarjeta solicitud">
+              <div class="solicitud-cabeza">
+                <span class="nombre">{{ p.i.nombre }}</span>
+                <span [class]="'tipo-chip tipo-chip--' + p.tono">{{ p.i.tipo }}</span>
+              </div>
+              <div class="solicitud-fechas"><strong>{{ p.fechas }}</strong> <span class="secundario">· {{ p.i.diasLaborables }} {{ p.i.diasLaborables === 1 ? 'día laborable' : 'días laborables' }}</span></div>
+              @if (p.saldo; as s) {
+                <div class="saldo-mini">
+                  <div class="saldo-mini-fila">
+                    <span class="secundario">Saldo de vacaciones</span>
+                    <span>{{ s.antes }} → <strong [class.negativo]="s.despues < 0">{{ s.despues }}</strong> días</span>
+                  </div>
+                  <div class="saldo-mini-barra" role="presentation">
+                    <span class="saldo-mini-tomados" [style.width.%]="s.tomadosPct"></span>
+                    <span class="saldo-mini-esta" [style.width.%]="s.estaPct"></span>
+                  </div>
+                  <div class="secundario chico">{{ s.detalle }}</div>
+                </div>
+              }
+              @if (p.i.folio) {
+                <div class="secundario">Folio {{ p.i.folio }}</div>
+              }
+              <p class="motivo">“{{ p.i.motivo }}”</p>
+              @if (auth.esRh()) {
+                @if (rechazandoId() === p.i.incidenciaId) {
+                  <div class="campo">
+                    <label [for]="'rech-' + p.i.incidenciaId">Motivo del rechazo</label>
+                    <textarea [id]="'rech-' + p.i.incidenciaId" rows="2" maxlength="500" [value]="textoAccion()" (input)="textoAccion.set(leerValor($event))"></textarea>
+                  </div>
+                  <div class="botones">
+                    <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="rechazar(p.i)">Confirmar rechazo</button>
+                    <button type="button" class="btn" (click)="cerrarAccion()">Cancelar</button>
+                  </div>
+                } @else {
+                  <div class="botones">
+                    <button type="button" class="btn btn--ok" [disabled]="enviando()" (click)="aprobar(p.i)">Aprobar</button>
+                    <button type="button" class="btn" [disabled]="enviando()" (click)="empezarRechazo(p.i)">Rechazar</button>
+                  </div>
+                }
+              } @else {
+                <span class="estado estado--aviso esperando">Esperando a RH</span>
+              }
+            </article>
+          }
+        </div>
+      }
+    }
+
+    <!-- ================= Calendario ================= -->
+    @case ('CALENDARIO') {
+      <section class="tarjeta calendario" aria-label="Calendario de incidencias">
+        <div class="cal-cabeza">
+          <div class="cal-nav">
+            <button type="button" class="nav-boton" aria-label="Semana anterior" (click)="moverCal(-1)"><app-consola-icono nombre="izquierda" [tamano]="16" /></button>
+            <span class="cal-rango" aria-live="polite">{{ rangoCal() }}</span>
+            <button type="button" class="nav-boton" aria-label="Semana siguiente" (click)="moverCal(1)"><app-consola-icono nombre="derecha" [tamano]="16" /></button>
+            <button type="button" class="enlace-boton" (click)="calHoy()">Hoy</button>
+          </div>
+          <ul class="cal-leyenda" aria-label="Colores">
+            <li><span class="tipo-chip tipo-chip--vac">Vacaciones</span></li>
+            <li><span class="tipo-chip tipo-chip--inc">Incapacidad</span></li>
+            <li><span class="tipo-chip tipo-chip--per">Permiso</span></li>
+            <li><span class="tipo-chip tipo-chip--fj">Otras</span></li>
+          </ul>
+        </div>
+        <div class="cal-scroll">
+          <div class="cal-rejilla cal-dias" aria-hidden="true">
+            <span></span>
+            @for (d of diasCal(); track d.fecha) {
+              <span class="cal-dia" [class.cal-dia--hoy]="d.esHoy" [class.cal-dia--finde]="d.finde">{{ d.letra }} {{ d.dia }}</span>
+            }
+          </div>
+          @if (filasCal().length === 0) {
+            <div class="vacio">Nadie tiene incidencias en estas dos semanas.</div>
+          }
+          @for (f of filasCal(); track f.id) {
+            <div class="cal-rejilla cal-fila">
+              <span class="cal-nombre">{{ f.nombre }}</span>
+              @for (d of diasCal(); track d.fecha; let k = $index) {
+                <span class="cal-fondo" [class.cal-fondo--hoy]="d.esHoy" [class.cal-fondo--finde]="d.finde" [style.grid-column]="k + 2"></span>
+              }
+              @for (b of f.barras; track b.i.incidenciaId) {
+                <button type="button" [class]="'cal-barra tipo-chip--' + b.tono" [class.cal-barra--pendiente]="b.pendiente"
+                        [class.cal-barra--elegida]="elegidaCalId() === b.i.incidenciaId" [style.grid-column]="b.col"
+                        [attr.title]="b.texto + (b.pendiente ? ' · por aprobar' : '')" (click)="elegidaCalId.set(b.i.incidenciaId)">
+                  {{ b.texto }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+        <p class="nota">Las barras punteadas aún esperan aprobación. Toca una barra para ver el detalle.</p>
+
+        @if (elegidaCal(); as e) {
+          <div class="cal-detalle">
+            <div class="cal-detalle-texto">
+              <div class="solicitud-cabeza">
+                <span class="nombre">{{ e.i.nombre }}</span>
+                <span [class]="'tipo-chip tipo-chip--' + e.tono">{{ e.i.tipo }}</span>
+                <span [class]="'estado estado--' + e.estadoClase">{{ e.estadoTexto }}</span>
+              </div>
+              <div class="secundario">{{ e.fechas }} · {{ e.i.diasLaborables }} días laborables{{ e.i.folio ? ' · folio ' + e.i.folio : '' }} · “{{ e.i.motivo }}”</div>
+            </div>
+            <div class="botones">
+              @if (e.i.estado === 'SOLICITADA' && auth.esRh()) {
+                <button type="button" class="btn btn--ok" [disabled]="enviando()" (click)="aprobar(e.i)">Aprobar</button>
+                <button type="button" class="btn" (click)="vista.set('APROBAR'); empezarRechazo(e.i)">Rechazar</button>
+              } @else if (e.cancelable && !auth.esContador()) {
+                <button type="button" class="btn" (click)="vista.set('TODAS'); elegirFiltro('TODAS'); empezarCancelacion(e.i)">Cancelar</button>
+              }
+              <button type="button" class="btn btn--icono" aria-label="Cerrar detalle" (click)="elegidaCalId.set(null)">×</button>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ================= Todas ================= -->
+    @case ('TODAS') {
+      <section class="tarjeta lista" aria-label="Todas las incidencias">
+        <div class="lista-cabeza">
+          <div class="filtros" role="group" aria-label="Filtrar por estado">
+            <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'TODAS'" (click)="elegirFiltro('TODAS')">Todas</button>
+            <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'APROBADA'" (click)="elegirFiltro('APROBADA')">Aprobadas</button>
+            <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'SOLICITADA'" (click)="elegirFiltro('SOLICITADA')">Por aprobar</button>
+            <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'RECHAZADA'" (click)="elegirFiltro('RECHAZADA')">Rechazadas</button>
+            <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'CANCELADA'" (click)="elegirFiltro('CANCELADA')">Canceladas</button>
+          </div>
+          <label class="buscar">
+            <app-consola-icono nombre="buscar" [tamano]="15" />
+            <input type="search" placeholder="Empleado" aria-label="Buscar empleado" [value]="busqueda()" (input)="busqueda.set(leerValor($event))">
+          </label>
+        </div>
+        <p class="secundario rango-nota">Del último mes y los próximos 3 meses.</p>
+
+        @if (cargando() && filas().length === 0) {
+          <div class="esqueletos" aria-hidden="true">
+            @for (i of [1, 2, 3, 4]; track i) {
+              <div class="esq"></div>
+            }
+          </div>
+        } @else if (filas().length === 0) {
+          <div class="vacio">No hay incidencias con este filtro.</div>
+        } @else {
+          <ul class="filas">
+            @for (f of filas(); track f.i.incidenciaId) {
+              <li class="fila">
+                <span class="fila-persona">
+                  <span class="nombre">{{ f.i.nombre }}</span>
+                  <span class="secundario">No. {{ f.i.numeroEmpleado }}</span>
+                </span>
+                <span class="fila-tipo">
+                  <span [class]="'tipo-chip tipo-chip--' + f.tono">{{ f.i.tipo }}</span>
+                  <span class="secundario">{{ f.detalleTipo }}</span>
+                </span>
+                <span class="fila-fechas">{{ f.fechas }}</span>
+                <span class="fila-dias">{{ f.i.diasLaborables }} d</span>
+                <span [class]="'estado estado--' + f.estadoClase">{{ f.estadoTexto }}</span>
+                <span class="fila-acciones" (click)="$event.stopPropagation()">
+                  @if (f.cancelable && !auth.esContador()) {
+                    <button type="button" class="btn btn--icono btn--chico" aria-label="Acciones" aria-haspopup="menu"
+                            [attr.aria-expanded]="menuId() === f.i.incidenciaId" (click)="alternarMenu(f.i.incidenciaId, $event)">⋯</button>
+                    @if (menuId() === f.i.incidenciaId) {
+                      <div class="menu" role="menu">
+                        <button type="button" role="menuitem" (click)="empezarCancelacion(f.i)">Cancelar incidencia</button>
+                      </div>
+                    }
+                  }
+                </span>
+                @if (cancelandoId() === f.i.incidenciaId) {
+                  <div class="fila-extra">
+                    <div class="campo">
+                      <label [for]="'canc-' + f.i.incidenciaId">¿Por qué se cancela?</label>
+                      <textarea [id]="'canc-' + f.i.incidenciaId" rows="2" maxlength="500" [value]="textoAccion()" (input)="textoAccion.set(leerValor($event))"
+                                placeholder="El empleado cambió la fecha de sus vacaciones."></textarea>
+                    </div>
+                    <div class="botones">
+                      <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="cancelar(f.i)">Cancelar incidencia</button>
+                      <button type="button" class="btn" (click)="cerrarAccion()">No cancelar</button>
+                    </div>
+                  </div>
+                }
+                @if (f.i.motivoCancelacion || f.i.comentarioResolucion) {
+                  <div class="fila-extra nota">{{ f.i.motivoCancelacion ?? f.i.comentarioResolucion }}</div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+</div>
+
+<!-- ================= Panel para registrar ================= -->
+@if (panelAbierto()) {
+  <div class="velo" (click)="cerrarPanel()"></div>
+  <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="nueva" (keydown.escape)="cerrarPanel()">
+    <form class="formulario" [formGroup]="form" (ngSubmit)="registrar()" novalidate>
+      <div class="panel-cabeza">
+        <h2 id="nueva" class="panel-titulo">{{ auth.esRh() ? 'Registrar incidencia' : 'Solicitar incidencia' }}</h2>
+        <button type="button" class="btn btn--icono" aria-label="Cerrar" (click)="cerrarPanel()">×</button>
+      </div>
+
+      @if (errorForm()) {
+        <div class="error-general" role="alert">{{ errorForm() }}</div>
+      }
+
+      <div class="campo">
+        <label for="i-emp">Empleado</label>
+        <select id="i-emp" formControlName="empleadoId">
+          <option [ngValue]="0" disabled>Elige al empleado</option>
+          @for (e of empleados(); track e.empleadoId) {
+            <option [ngValue]="e.empleadoId">{{ e.numeroEmpleado }} · {{ e.nombreCompleto }}</option>
+          }
+        </select>
+      </div>
+
+      <fieldset class="campo tipos-campo">
+        <legend>Tipo</legend>
+        <div class="tipos" role="radiogroup" aria-label="Tipo de incidencia">
+          @for (t of tipos(); track t.tipoIncidenciaId) {
+            <button type="button" role="radio" [class]="'tipo tipo--' + tonoTipo(t)"
+                    [class.tipo--elegido]="form.controls.tipoIncidenciaId.value === t.tipoIncidenciaId"
+                    [attr.aria-checked]="form.controls.tipoIncidenciaId.value === t.tipoIncidenciaId" (click)="elegirTipo(t)">
+              {{ t.nombre }}
+            </button>
+          }
+        </div>
+        @if (tipoElegido(); as t) {
+          <span class="nota">{{ t.conGoce ? 'Con goce de sueldo' : 'Sin goce de sueldo' }}{{ t.descuentaVacaciones ? ' · descuenta vacaciones' : '' }}{{ t.requiereFolio ? ' · pide folio' : '' }}</span>
+        }
+      </fieldset>
+
+      <div class="dos">
+        <div class="campo">
+          <label for="i-de">Desde</label>
+          <input id="i-de" type="date" formControlName="fechaInicio">
+        </div>
+        <div class="campo">
+          <label for="i-a">Hasta</label>
+          <input id="i-a" type="date" formControlName="fechaFin">
+        </div>
+      </div>
+
+      @if (tipoElegido()?.requiereFolio) {
+        <div class="campo">
+          <label for="i-folio">Folio</label>
+          <input id="i-folio" type="text" formControlName="folio" placeholder="IMSS-AB123456" maxlength="40">
+        </div>
+      }
+
+      <div class="campo">
+        <label for="i-mot">Motivo</label>
+        <textarea id="i-mot" formControlName="motivo" rows="2"></textarea>
+        @if (form.controls.motivo.invalid && form.controls.motivo.touched) {
+          <span class="campo-error">Escribe el motivo (5 a 500 caracteres).</span>
+        }
+      </div>
+
+      <div class="calculo">
+        <div class="calculo-fila"><span>Días laborables en el periodo</span><strong>{{ dias() ?? '—' }}</strong></div>
+        @if (tipoElegido()?.descuentaVacaciones && saldo(); as s) {
+          <div class="calculo-fila"><span>Vacaciones disponibles</span><strong>{{ s.disponibles }}</strong></div>
+          <div class="calculo-fila">
+            <span>Le quedarían</span>
+            <strong [class.negativo]="(quedarian() ?? 0) < 0">{{ quedarian() ?? '—' }}</strong>
+          </div>
+        }
+      </div>
+
+      <button type="submit" class="btn btn--primario enviar" [disabled]="enviando()">{{ enviando() ? 'Guardando…' : textoBoton() }}</button>
+      @if (auth.esRh()) {
+        <p class="nota">Si la registra un jefe de área, queda como solicitud para que RH la apruebe.</p>
+      }
+    </form>
+
+      @if (saldo(); as s) {
+      <section class="saldo-caja" aria-labelledby="vac">
+        <h3 id="vac" class="saldo-titulo">Vacaciones · {{ s.nombre }}</h3>
+        <p class="nota">Ingresó el {{ fechaNumerica(s.fechaIngreso) }} · {{ s.aniosCumplidos }} {{ s.aniosCumplidos === 1 ? 'año cumplido' : 'años cumplidos' }} · art. 76 LFT</p>
+        <div class="saldo">
+          <div class="saldo-item"><div class="saldo-k">Ganados</div><div class="saldo-v">{{ s.ganados }}</div></div>
+          <div class="saldo-item"><div class="saldo-k">Ajustes</div><div class="saldo-v">{{ s.ajustes > 0 ? '+' + s.ajustes : s.ajustes }}</div></div>
+          <div class="saldo-item"><div class="saldo-k">Tomados</div><div class="saldo-v">{{ s.tomados }}</div></div>
+          <div class="saldo-item"><div class="saldo-k">En trámite</div><div class="saldo-v">{{ s.enTramite }}</div></div>
+        </div>
+        <div class="disponibles">Disponibles: <strong>{{ s.disponibles }}</strong></div>
+        <p class="nota">Próximo aniversario: {{ fechaNumerica(s.proximoAniversario) }} → {{ s.diasProximoPeriodo }} días más</p>
+
+        @if (auth.esRh()) {
+          @if (ajustando()) {
+            <div class="ajuste">
+              <div class="dos">
+                <div class="campo">
+                  <label for="aj-dias">Días (+ o −)</label>
+                  <input id="aj-dias" type="number" min="-60" max="60" step="1" [value]="ajusteDias()" (input)="ajusteDias.set(leerValor($event))">
+                </div>
+                <div class="campo">
+                  <label for="aj-mot">Motivo</label>
+                  <input id="aj-mot" type="text" [value]="ajusteMotivo()" (input)="ajusteMotivo.set(leerValor($event))" placeholder="Saldo inicial">
+                </div>
+              </div>
+              <div class="botones">
+                <button type="button" class="btn btn--ok" [disabled]="enviando()" (click)="guardarAjuste()">Guardar ajuste</button>
+                <button type="button" class="btn" (click)="alternarAjuste()">Cancelar</button>
+              </div>
+            </div>
+          } @else {
+            <button type="button" class="btn ajustar" (click)="alternarAjuste()">Ajustar saldo</button>
+          }
+        }
+      </section>
+    }
+  </aside>
+}

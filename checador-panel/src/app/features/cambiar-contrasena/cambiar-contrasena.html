@@ -1,0 +1,59 @@
+<div class="pantalla">
+  <form class="tarjeta-entrada formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate aria-labelledby="titulo">
+    <div class="marca"><app-marca /></div>
+    <div>
+      <h1 id="titulo" class="titulo">{{ obligatorio() ? 'Crea tu contraseña' : 'Cambiar mi contraseña' }}</h1>
+      <p class="subtitulo">
+        @if (obligatorio()) {
+          Entraste con una contraseña temporal. Para usar el panel, crea una que solo tú conozcas.
+        } @else {
+          {{ auth.usuario()?.correo }} · al guardarla se cerrarán tus sesiones en otros navegadores.
+        }
+      </p>
+    </div>
+
+    @if (error()) {
+      <div class="error-general" role="alert">{{ error() }}</div>
+    }
+
+    <div class="campo">
+      <label for="cp-actual">{{ obligatorio() ? 'Contraseña temporal' : 'Contraseña actual' }}</label>
+      <app-campo-clave inputId="cp-actual" formControlName="actual" autocomplete="current-password" [invalido]="invalido('actual')" />
+      @if (invalido('actual')) {
+        <span class="campo-error">Escribe tu contraseña {{ obligatorio() ? 'temporal' : 'actual' }}.</span>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="cp-nueva">Contraseña nueva</label>
+      <app-campo-clave inputId="cp-nueva" formControlName="nueva" autocomplete="new-password" [invalido]="invalido('nueva')" describedby="cp-reglas" />
+      <app-medidor-clave [valor]="valores().nueva" />
+    </div>
+
+    <div class="campo">
+      <label for="cp-confirmar">Repite la contraseña nueva</label>
+      <app-campo-clave inputId="cp-confirmar" formControlName="confirmar" autocomplete="new-password" [invalido]="invalido('confirmar')" />
+    </div>
+
+    <ul id="cp-reglas" class="reglas" aria-live="polite">
+      @for (r of reglas(); track r.texto) {
+        <li [class.ok]="r.ok">
+          <app-consola-icono [nombre]="r.ok ? 'palomita' : 'circulo'" [tamano]="15" /> {{ r.texto }}
+          <span class="sr-only">{{ r.ok ? ': cumple' : ': falta' }}</span>
+        </li>
+      }
+    </ul>
+
+    <button type="submit" class="btn btn--primario entrar" [disabled]="enviando() || !cumple()">
+      {{ enviando() ? 'Guardando…' : (obligatorio() ? 'Guardar y continuar' : 'Guardar contraseña') }}
+    </button>
+
+    <div class="pie-entrada">
+      @if (obligatorio()) {
+        <button type="button" class="enlace" (click)="salir()">Cerrar sesión</button>
+      } @else {
+        <a class="enlace" routerLink="/en-vivo">Volver al panel</a>
+      }
+    </div>
+  </form>
+</div>
