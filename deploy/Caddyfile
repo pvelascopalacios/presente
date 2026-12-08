@@ -17,8 +17,9 @@
 }
 
 # Dominio sin subdominio y www: por ahora llevan a la consola.
+# Su certificado se comprueba por la página web (puerto 80), no por Route 53:
+# así no compite con el de *.{$DOMINIO} por el mismo registro _acme-challenge.
 {$DOMINIO}, www.{$DOMINIO} {
-	import dns_route53
 	redir https://consola.{$DOMINIO}{uri} 302
 }
 
