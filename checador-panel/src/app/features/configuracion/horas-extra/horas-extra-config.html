@@ -1,0 +1,34 @@
+<section class="tarjeta" aria-labelledby="he-titulo">
+  <h2 id="he-titulo" class="tarjeta-titulo">Horas extra</h2>
+  <p class="intro">
+    El sistema siempre calcula el tiempo extra real con las checadas. Aquí decides si ese tiempo pasa directo a nómina
+    o si primero lo revisa el jefe, como en las suites de nómina.
+  </p>
+
+  @if (datos(); as d) {
+    <div class="opciones" role="radiogroup" aria-label="Cómo pasan las horas extra a nómina">
+      @for (o of opciones; track o.id) {
+        <button type="button" role="radio" class="opcion" [class.opcion--elegida]="d.requiereAprobacion === o.id"
+                [attr.aria-checked]="d.requiereAprobacion === o.id" [disabled]="guardando()" (click)="elegir(o.id)">
+          <span class="radio" aria-hidden="true"></span>
+          <span class="opcion-texto">
+            <strong>{{ o.titulo }}</strong>
+            <span>{{ o.texto }}</span>
+          </span>
+        </button>
+      }
+    </div>
+
+    <p class="nota">
+      Con aprobación: la revisan quienes pueden <strong>aprobar checadas</strong>, cada quien para su gente, en
+      Jornadas y alertas → <strong>Extra por aprobar</strong>. Lo que siga sin revisar al descargar el concentrado
+      <strong>no se incluye</strong> y el archivo lo advierte arriba. El registro de jornada (entradas y salidas) no cambia.
+    </p>
+    <p class="nota">
+      Aplica desde el lunes de esta semana; lo anterior queda como se pagó. Ojo: si alguien trabajó tiempo extra a la vista
+      de su jefe, no autorizarlo puede ser motivo de reclamo; revisa tu política con tu contador o abogado.
+    </p>
+  } @else {
+    <p class="nota">Cargando…</p>
+  }
+</section>

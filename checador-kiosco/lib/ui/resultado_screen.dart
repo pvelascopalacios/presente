@@ -60,15 +60,21 @@ class _ResultadoScreenState extends State<ResultadoScreen> {
     final saludo = hora < 12 ? '¡Buenos días,' : hora < 19 ? '¡Buenas tardes,' : '¡Buenas noches,';
     final primerNombre = r.nombre.split(' ').first;
     final puntualidad = d?['puntualidad'] as String?;
-    final esRetardo = puntualidad == 'RETARDO' || puntualidad == 'SALIDA_ANTICIPADA';
+    final esRetardo = puntualidad == 'RETARDO' || puntualidad == 'SALIDA_ANTICIPADA' || puntualidad == 'COMIDA_TARDE';
+    final minutos = (d?['minutos'] as num?)?.toInt();
     final estadoTexto = switch (puntualidad) {
       'A_TIEMPO' => 'A tiempo',
       'RETARDO' => 'Retardo',
       'SALIDA_ANTICIPADA' => 'Salida anticipada',
       'DESCANSO' => 'Día de descanso',
       'SIN_TURNO' => 'Sin turno asignado',
+      // Comida checada: el servidor reconoce la salida a comer y el regreso.
+      'COMIDA_SALIDA' => 'Regresa a las ${_mas(d?['horaLocal'] as String?, minutos ?? 0)}',
+      'COMIDA_REGRESO' => 'Comida de',
+      'COMIDA_TARDE' => 'Comida, de más:',
       _ => r.guardadaSinConexion ? 'Por enviar' : 'Registrada',
     };
+    final conMinutos = minutos != null && puntualidad != 'COMIDA_SALIDA';
     final chico = MediaQuery.sizeOf(context).shortestSide < 600; // celular
     // Entrada: verde azulado; salida: lila; guardada sin conexión: ámbar.
     final (colorTipo, fondoTipo, iconoTipo) = r.guardadaSinConexion
@@ -80,7 +86,7 @@ class _ResultadoScreenState extends State<ResultadoScreen> {
     final datos = [
       _dato('Hora', d?['horaLocal'] as String? ?? '—', grande: true, chico: chico),
       _dato('Tu turno', d?['turno'] as String? ?? '—', chico: chico),
-      _dato('Estado', d?['minutos'] != null ? '$estadoTexto ${duracion((d!['minutos'] as num).toInt())}' : estadoTexto,
+      _dato('Estado', conMinutos ? '$estadoTexto ${duracion(minutos!)}' : estadoTexto,
           color: esRetardo ? Tema.aviso : Tema.acentoTexto, borde: esRetardo ? Tema.avisoFondo : null, chico: chico),
     ];
     final firmar = r.acuerdoPendiente
@@ -217,4 +223,15 @@ class _ResultadoScreenState extends State<ResultadoScreen> {
                 style: TextStyle(fontSize: grande ? (chico ? 32 : 40) : (chico ? 20 : 26), fontWeight: FontWeight.w700, color: color ?? Tema.texto)),
           ]),
       );
+
+  /// "14:02" + 60 min → "15:02". Si no se entiende la hora, regresa "—".
+  static String _mas(String? hhmm, int minutos) {
+    final p = hhmm?.split(':');
+    if (p == null || p.length < 2) return '—';
+    final h = int.tryParse(p[0]);
+    final m = int.tryParse(p[1]);
+    if (h == null || m == null) return '—';
+    final total = (h * 60 + m + minutos) % (24 * 60);
+    return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
+  }
 }

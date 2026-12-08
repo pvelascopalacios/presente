@@ -85,6 +85,37 @@
 
   </div>
 
+  <h3 class="seccion">Seguridad social <span class="opcional">(opcional)</span></h3>
+  <div class="rejilla">
+    <div class="campo">
+      <label for="e-nss">NSS</label>
+      <input id="e-nss" formControlName="nss" inputmode="numeric" maxlength="13" placeholder="11 números" class="mono"
+             [attr.aria-invalid]="!!errorDe('nss')">
+      @if (errorDe('nss'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+    <div class="campo">
+      <label for="e-curp">CURP</label>
+      <input id="e-curp" formControlName="curp" maxlength="18" class="mono mayus" [attr.aria-invalid]="!!errorDe('curp')">
+      @if (errorDe('curp'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+    <div class="campo">
+      <label for="e-rfc">RFC</label>
+      <input id="e-rfc" formControlName="rfc" maxlength="13" class="mono mayus" [attr.aria-invalid]="!!errorDe('rfc')">
+      @if (errorDe('rfc'); as m) { <span class="campo-error">{{ m }}</span> }
+    </div>
+    @if (registros().length > 0) {
+      <div class="campo">
+        <label for="e-rp">Registro patronal</label>
+        <select id="e-rp" formControlName="registroPatronalId">
+          <option [ngValue]="0">{{ registroDeSucursal() ? 'Como su sucursal · ' + registroDeSucursal() : 'Como su sucursal (sin capturar)' }}</option>
+          @for (r of registros(); track r.id) {
+            <option [ngValue]="r.id">{{ r.clave }} · {{ r.razon }}</option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+
   <h3 class="seccion">Cómo checa</h3>
   <div class="rejilla">
     <fieldset class="campo ancho metodo">

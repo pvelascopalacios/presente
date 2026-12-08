@@ -17,7 +17,7 @@ import {
 } from '../models/config.models';
 import { Area, Puesto, Turno } from '../models/empleado.models';
 import { TipoIncidencia } from '../models/jornada.models';
-import { Dispositivo, FirmaEstado, Sucursal } from '../models/panel.models';
+import { Dispositivo, FirmaEstado, Sucursal, UltimaUbicacion } from '../models/panel.models';
 
 /** Turnos, festivos, tablets y catálogos de la empresa (pantallas solo de RH). */
 @Injectable({ providedIn: 'root' })
@@ -93,6 +93,11 @@ export class ConfigApi {
 
   guardarSucursal(id: number | null, body: SucursalRequest): Promise<ApiResponse<Sucursal>> {
     return id ? this.api.putRaw(`/api/sucursales/${id}`, body) : this.api.postRaw('/api/sucursales', body);
+  }
+
+  /** Última checada desde celular en la sucursal (null si no hay), para tomar de ahí el punto de la zona. */
+  ultimaUbicacion(id: number): Promise<UltimaUbicacion | null> {
+    return this.api.get(`/api/sucursales/${id}/ultima-ubicacion`);
   }
 
   estadoSucursal(id: number, activo: boolean): Promise<ApiResponse<Sucursal>> {

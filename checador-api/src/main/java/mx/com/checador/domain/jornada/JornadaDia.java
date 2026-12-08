@@ -74,4 +74,46 @@ public class JornadaDia {
 
     @Column(name = "calculado_en", nullable = false)
     private Instant calculadoEn;
+
+    /** Comida checada del día: salida a comer y regreso. */
+    @Column(name = "comida_inicio")
+    private Instant comidaInicio;
+
+    @Column(name = "comida_fin")
+    private Instant comidaFin;
+
+    @Column(name = "minutos_comida_exceso", nullable = false)
+    private Integer minutosComidaExceso = 0;
+
+    @Column(name = "comida_no_checada", nullable = false)
+    private Boolean comidaNoChecada = Boolean.FALSE;
+
+    /** Con aprobación de extra: POR_APROBAR, APROBADA, PARCIAL o NO_AUTORIZADA; null si no se pide. */
+    @Column(name = "extra_estado")
+    private String extraEstado;
+
+    /** Con aprobación de extra: lo que pasa a nómina (null mientras está por aprobar). */
+    @Column(name = "minutos_extra_aprobados")
+    private Integer minutosExtraAprobados;
+
+    /** Extra que va a nómina: toda si no se pide aprobación; si se pide, solo la aprobada. */
+    public int extraPagable() {
+        if (extraEstado == null) {
+            return minutosExtra == null ? 0 : minutosExtra;
+        }
+        return minutosExtraAprobados == null ? 0 : minutosExtraAprobados;
+    }
+
+    /** Extra que espera revisión del jefe. */
+    public int extraPorAprobar() {
+        return "POR_APROBAR".equals(extraEstado) && minutosExtra != null ? minutosExtra : 0;
+    }
+
+    /** Extra que el jefe no autorizó (toda o la parte recortada). */
+    public int extraNoAutorizada() {
+        if (extraEstado == null || "POR_APROBAR".equals(extraEstado) || minutosExtra == null) {
+            return 0;
+        }
+        return Math.max(0, minutosExtra - (minutosExtraAprobados == null ? 0 : minutosExtraAprobados));
+    }
 }

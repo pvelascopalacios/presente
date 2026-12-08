@@ -6,6 +6,18 @@
   gap: 16px;
 }
 
+.acciones-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  a.btn,
+  a.btn:hover {
+    color: var(--c-texto);
+    text-decoration: none;
+  }
+}
+
 .secundario {
   color: var(--c-texto-suave);
   font-size: 12px;

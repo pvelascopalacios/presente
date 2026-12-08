@@ -48,6 +48,9 @@ public class KioscoRostroService {
     private final AppKioscoProperties app;
     private final BiometriaCrypto crypto;
     private final BitacoraService bitacora;
+    private final PruebaVidaConfig pruebaVida;
+    private final ZonaChecado zonaChecado;
+    private final mx.com.checador.gafete.GafeteService gafetes;
 
     @Value("${checador.kiosco.rebote-segundos:120}")
     private long reboteSegundos;
@@ -157,7 +160,12 @@ public class KioscoRostroService {
                 dueno == null ? null : dueno.getEmpleadoId(),
                 dueno == null ? null : dueno.getNumeroEmpleado(),
                 dueno == null ? null : dueno.getNombreCompleto(),
-                dueno == null ? null : dueno.getMetodoChecada().name());
+                dueno == null ? null : dueno.getMetodoChecada().name(),
+                pruebaVida.modo(d.sucursalId()),
+                zonaChecado.de(d.sucursalId())
+                        .map(z -> new mx.com.checador.kiosco.dto.ZonaKioscoDto(z.latitud(), z.longitud(), z.radioM(), z.modo()))
+                        .orElse(null),
+                !d.personal() && gafetes.activo());
     }
 
     public AppVersionDto version() {

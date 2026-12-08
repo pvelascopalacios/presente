@@ -1,0 +1,63 @@
+<fieldset class="zona">
+  <legend>Zona de checado</legend>
+  <p class="intro">
+    Para celulares personales y de cuadrilla: se revisa que chequen cerca de la sucursal.
+    La tablet fija no se ve afectada.
+  </p>
+
+  @if (conPunto()) {
+    <app-mapa-zona [latitud]="zona().latitud!" [longitud]="zona().longitud!" [radioM]="zona().radioM" />
+  } @else {
+    <div class="sin-mapa">Indica dónde está la sucursal para ver la zona en el mapa.</div>
+  }
+
+  <div class="campo">
+    <label for="zc-ubic">Ubicación de la sucursal</label>
+    <input id="zc-ubic" inputmode="text" autocomplete="off" placeholder="16.279712, -97.819604"
+           [value]="texto()" (input)="escribir(leer($event))" [attr.aria-invalid]="error() ? true : null"
+           aria-describedby="zc-ubic-nota">
+    <div class="acciones">
+      <button type="button" class="btn btn--chico" [disabled]="buscando() !== null" (click)="usarDondeEstoy()">
+        {{ buscando() === 'GPS' ? 'Buscando…' : 'Usar donde estoy' }}
+      </button>
+      @if (sucursalId()) {
+        <button type="button" class="btn btn--chico" [disabled]="buscando() !== null" (click)="tomarDeChecada()">
+          {{ buscando() === 'CHECADA' ? 'Buscando…' : 'Tomar de la última checada' }}
+        </button>
+      }
+    </div>
+    @if (error()) {
+      <span class="campo-error" role="alert">{{ error() }}</span>
+    } @else if (aviso()) {
+      <span class="nota" role="status">{{ aviso() }}</span>
+    } @else {
+      <span id="zc-ubic-nota" class="nota">También acepta un enlace de Google Maps pegado.</span>
+    }
+  </div>
+
+  <div class="campo">
+    <label for="zc-radio">Radio · {{ radioTexto() }}</label>
+    <input id="zc-radio" type="range" min="50" max="1000" step="10" [value]="zona().radioM > 1000 ? 1000 : zona().radioM"
+           (input)="radio(leer($event))" aria-describedby="zc-radio-nota">
+    <span id="zc-radio-nota" class="nota">Recomendado 100–200 m. El GPS del celular puede fallar 20–50 m bajo techo.</span>
+  </div>
+
+  <div class="campo">
+    <span class="etiqueta" id="zc-modo">Si alguien checa fuera de la zona</span>
+    <div class="modos" role="radiogroup" aria-labelledby="zc-modo">
+      @for (m of MODOS; track m.id) {
+        <button type="button" role="radio" class="modo" [class.modo--elegido]="zona().modo === m.id"
+                [attr.aria-checked]="zona().modo === m.id" (click)="elegirModo(m.id)">
+          <strong>{{ m.titulo }}</strong>
+          <span>{{ m.texto }}</span>
+        </button>
+      }
+    </div>
+    @if (zona().modo === 'BLOQUEAR') {
+      <span class="nota">
+        Si el celular no tiene señal de GPS o la ubicación es imprecisa, deja checar y la checada queda por revisar.
+        Los intentos fuera de la zona quedan en Checadas → No se registraron.
+      </span>
+    }
+  </div>
+</fieldset>

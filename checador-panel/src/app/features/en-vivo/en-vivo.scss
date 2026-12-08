@@ -629,3 +629,90 @@ a.nombre:hover {
     transition: none;
   }
 }
+
+/* ---------------- Guía de primeros pasos ---------------- */
+
+.guia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--c-borde);
+  border-left: 4px solid #14b8a6;
+  border-radius: var(--r-tarjeta);
+  background: var(--c-superficie);
+}
+
+.guia-anillo {
+  --pct: 0;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: conic-gradient(#14b8a6 calc(var(--pct) * 1%), var(--c-neutro-fondo) 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  span {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: var(--c-superficie);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+}
+
+.guia-texto {
+  flex: 1 1 240px;
+
+  h2 {
+    font: 600 16px var(--f-titulo);
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--c-texto-suave);
+  }
+}
+
+.guia-botones {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  a.btn,
+  a.btn:hover {
+    color: #fff;
+    text-decoration: none;
+  }
+}
+
+.guia-ocultar {
+  border: 0;
+  background: none;
+  padding: 8px;
+  color: var(--c-texto-suave);
+  font: 600 13px var(--f-texto);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--c-texto);
+  }
+}
+
+.guia-chip {
+  border: 1px solid #14b8a6;
+  border-radius: 999px;
+  background: rgba(20, 184, 166, 0.08);
+  color: #0f766e;
+  padding: 6px 12px;
+  font: 600 13px var(--f-texto);
+  cursor: pointer;
+}

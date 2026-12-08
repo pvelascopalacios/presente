@@ -8,7 +8,9 @@ import '../../face/face_embedder.dart';
 import '../../services/camara.dart';
 import '../../services/estado_kiosco.dart';
 import '../../services/sync_service.dart';
+import '../../services/checada_service.dart';
 import '../../services/ubicacion_service.dart';
+import '../../services/zona_checado.dart';
 import '../acuerdo_screen.dart';
 import '../enrolamiento_screen.dart';
 import '../pin_screen.dart';
@@ -18,6 +20,7 @@ import '../widgets/fila_reciente.dart';
 import '../widgets/marca_presente.dart';
 import '../widgets/reloj.dart';
 import 'captura_rostro_screen.dart';
+import 'fuera_de_zona_screen.dart';
 
 /// Pantalla de los celulares: hora, dónde estás y un botón para checar.
 /// · Personal (checada móvil): saluda a su dueño y solo él checa.
@@ -71,6 +74,7 @@ class _PersonalHomeScreenState extends State<PersonalHomeScreen> with WidgetsBin
     setState(() => _ocupado = true);
     try {
       // La ubicación se toma (o se refresca) antes de abrir la cámara.
+      if (!await _dentroDeZona()) return;
       unawaited(UbicacionService.instance.paraChecada());
       if (_conRostro && !forzarPin) {
         await _abrir(const CapturaRostroScreen(), necesitaCamara: false);
@@ -81,6 +85,27 @@ class _PersonalHomeScreenState extends State<PersonalHomeScreen> with WidgetsBin
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
+  }
+
+  /// Zona "No dejar checar": fuera de la zona no se abre la cámara. Sin GPS o con GPS impreciso se
+  /// deja checar (el servidor la marca para revisión): nadie se queda sin checar por la señal.
+  Future<bool> _dentroDeZona() async {
+    final z = EstadoKiosco.instance.zona;
+    if (z == null || !z.bloquea) return true;
+    var u = UbicacionService.instance.estado.value;
+    final vieja = u.tomadaEn == null || DateTime.now().difference(u.tomadaEn!) > const Duration(seconds: 30);
+    if (!u.tiene || vieja) {
+      u = await UbicacionService.instance
+          .actualizar()
+          .timeout(const Duration(seconds: 15), onTimeout: () => UbicacionService.instance.estado.value);
+    }
+    final m = medirZona(z, u);
+    if (m.resultado != ResultadoZona.fuera) return true;
+    unawaited(ChecadaService.instance.intentoZona(u));
+    if (!mounted) return false;
+    final seguir = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => FueraDeZonaScreen(distanciaM: m.distanciaM ?? 0)));
+    return seguir == true && mounted;
   }
 
   /// Abre una pantalla que usa la cámara y la apaga al volver.
@@ -340,10 +365,20 @@ class _TarjetaUbicacion extends StatelessWidget {
     }
     final precision = u.precisionM == null ? '' : 'Precisión ±${u.precisionM!.round()} m';
     final coords = '${u.latitud!.toStringAsFixed(5)}, ${u.longitud!.toStringAsFixed(5)}';
+    // Con zona de checado: dice si estás dentro, para que nadie se lleve la sorpresa al checar.
+    final z = EstadoKiosco.instance.zona;
+    final zona = z == null
+        ? ''
+        : switch (medirZona(z, u)) {
+            MedicionZona(resultado: ResultadoZona.dentro) => 'Dentro de la zona',
+            MedicionZona(resultado: ResultadoZona.fuera, :final distanciaM) =>
+              'A ${distanciaTexto(distanciaM ?? 0)} de la sucursal',
+            _ => '',
+          };
     return (
       Icons.location_on,
       u.direccion ?? coords,
-      [if (u.direccion != null) coords, precision].where((x) => x.isNotEmpty).join(' · '),
+      [zona, if (u.direccion != null) coords, precision].where((x) => x.isNotEmpty).join(' · '),
       null,
     );
   }

@@ -9,6 +9,8 @@ import {
   EmpleadoRequest,
   Firma,
   Puesto,
+  ResultadoImportacion,
+  RevisionImportacion,
   RostroEstado,
   Turno,
 } from '../models/empleado.models';
@@ -51,6 +53,27 @@ export class EmpleadoApi {
     return this.api.putRaw(`/api/empleados/${id}/pin`, { pin });
   }
 
+  // --- Importación masiva ---
+  descargarPlantilla(): Promise<void> {
+    return this.api.descargar('/api/empleados/importacion/plantilla', undefined, 'plantilla-empleados.xlsx');
+  }
+
+  /** Revisa el archivo sin guardar nada. */
+  revisarImportacion(archivo: File): Promise<RevisionImportacion> {
+    return this.api.post('/api/empleados/importacion/revisar', this.conArchivo(archivo));
+  }
+
+  /** Guarda las filas sin error del mismo archivo. */
+  importar(archivo: File): Promise<ApiResponse<ResultadoImportacion>> {
+    return this.api.postRaw('/api/empleados/importacion/importar', this.conArchivo(archivo));
+  }
+
+  private conArchivo(archivo: File): FormData {
+    const fd = new FormData();
+    fd.append('archivo', archivo, archivo.name);
+    return fd;
+  }
+
   // --- Turnos ---
   turnos(): Promise<Turno[]> {
     return this.api.get('/api/turnos');
@@ -61,7 +84,12 @@ export class EmpleadoApi {
   }
 
   asignarTurno(empleadoId: number, turnoId: number, vigenteDesde: string, vigenteHasta: string | null): Promise<ApiResponse<Asignacion>> {
-    return this.api.postRaw(`/api/empleados/${empleadoId}/turnos`, { turnoId, vigenteDesde, vigenteHasta });
+    return this.api.postRaw(`/api/empleados/${empleadoId}/turnos`, { turnoId, rolGrupoId: null, vigenteDesde, vigenteHasta });
+  }
+
+  /** Pasa al empleado a un grupo de un rol rotativo desde una fecha. */
+  asignarRol(empleadoId: number, rolGrupoId: number, vigenteDesde: string, vigenteHasta: string | null): Promise<ApiResponse<Asignacion>> {
+    return this.api.postRaw(`/api/empleados/${empleadoId}/turnos`, { turnoId: null, rolGrupoId, vigenteDesde, vigenteHasta });
   }
 
   // --- Rostro ---

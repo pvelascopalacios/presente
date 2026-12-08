@@ -1,0 +1,58 @@
+.baja {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: var(--c-fondo);
+}
+
+.caja {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px;
+  border-radius: var(--r-tarjeta);
+  background: var(--c-superficie);
+  border: 1px solid var(--c-borde);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  h1 {
+    margin: 0;
+    font: 700 22px var(--f-titulo);
+    color: var(--c-texto);
+  }
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--c-texto);
+  }
+
+  .btn {
+    align-self: flex-start;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+.marca {
+  font: 700 16px var(--f-titulo);
+  color: var(--c-ok);
+  margin-bottom: 4px;
+}
+
+.suave {
+  color: var(--c-texto-suave) !important;
+  font-size: 14px !important;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}

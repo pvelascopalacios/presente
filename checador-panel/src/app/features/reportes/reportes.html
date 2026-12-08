@@ -26,6 +26,32 @@
     @if (rangoInvalido()) {
       <p class="campo-error">La fecha final no puede ser anterior a la inicial.</p>
     }
+    @if (nomina() && hayFiscal()) {
+      <div class="fiscal">
+        <div class="campo">
+          <label for="r-rs">Razón social</label>
+          <select id="r-rs" (change)="elegirRazon($event)">
+            <option [value]="0" [selected]="!razonSocialId()">Todas</option>
+            @for (r of razones(); track r.razonSocialId) {
+              <option [value]="r.razonSocialId" [selected]="razonSocialId() === r.razonSocialId">{{ r.nombre }}</option>
+            }
+          </select>
+        </div>
+        <div class="campo">
+          <label for="r-rp">Registro patronal</label>
+          <select id="r-rp" (change)="elegirRegistro($event)">
+            <option [value]="0" [selected]="!registroPatronalId()">Todos</option>
+            @for (r of registrosVisibles(); track r.id) {
+              <option [value]="r.id" [selected]="registroPatronalId() === r.id">{{ r.texto }}</option>
+            }
+          </select>
+        </div>
+        @if (registrosVisibles().length > 1 && !registroPatronalId()) {
+          <label class="separar"><input type="checkbox" [checked]="porRegistro()" (change)="porRegistro.set(!porRegistro())"> Un archivo por registro patronal (.zip)</label>
+        }
+        <p class="nota">Aplica a Asistencia, Concentrado para nómina y Horas extra. Llevan columnas de razón social, registro patronal, NSS, CURP y RFC.</p>
+      </div>
+    }
   </section>
 
   <div class="tarjetas">
@@ -38,6 +64,15 @@
         {{ descargando() === 'asistencia' ? 'Generando…' : 'Descargar Excel' }}
       </button>
     </article>
+
+    @if (aMedida()) {
+      <article class="tarjeta reporte reporte--medida">
+        <div class="etiquetas"><span class="estado estado--info">CSV</span><span class="nota">nuevo</span></div>
+        <h2 class="titulo">Reporte a tu medida</h2>
+        <p class="texto">Elige las columnas, su orden y sus encabezados para cargarlo directo en tu sistema de nómina. Guárdalo como plantilla y úsalo cada quincena.</p>
+        <a class="btn btn--primario descargar" routerLink="/reportes/a-tu-medida" [queryParams]="{ desde: desde(), hasta: hasta() }">Armar reporte</a>
+      </article>
+    }
 
     @if (nomina()) {
       <article class="tarjeta reporte reporte--destacado">

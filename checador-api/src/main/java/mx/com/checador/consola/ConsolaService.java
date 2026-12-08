@@ -13,6 +13,7 @@ import mx.com.checador.consola.dto.NuevaEmpresaRequest;
 import mx.com.checador.consola.dto.PagoDto;
 import mx.com.checador.consola.dto.PagoRequest;
 import mx.com.checador.consola.dto.SuscripcionRequest;
+import mx.com.checador.consola.dto.TitularConsolaDto;
 import mx.com.checador.tenant.TenantSession;
 import mx.com.checador.usuario.UsuarioPanelService;
 import org.springframework.dao.DataAccessException;
@@ -76,7 +77,7 @@ public class ConsolaService {
                 """, (rs, i) -> new PagoDto(rs.getLong("pago_id"), rs.getObject("fecha", LocalDate.class),
                 rs.getBigDecimal("monto"), rs.getString("concepto"), rs.getString("metodo"), rs.getString("referencia"),
                 rs.getObject("cubre_hasta", LocalDate.class), instante(rs, "creado_en")));
-        return new EmpresaDetalleDto(e, pagos, equiposFijada());
+        return new EmpresaDetalleDto(e, pagos, equiposFijada(), titularFijada());
     }
 
     // -----------------------------------------------------------------
@@ -344,12 +345,15 @@ public class ConsolaService {
     public AccesoRhDto restablecerAccesoRh(Long empresaId, Long adminId) {
         uno(empresaId);
         tenantSession.fijar(empresaId);
+        // El titular primero; si no hubiera, el administrador más antiguo.
         List<Map<String, Object>> filas = jdbc.queryForList("""
-                SELECT usuario_id, correo FROM usuario WHERE rol = 'ADMIN_RH'
-                ORDER BY activo DESC, usuario_id LIMIT 1
+                SELECT u.usuario_id, u.correo FROM usuario u
+                LEFT JOIN empresa em ON em.empresa_id = u.empresa_id
+                WHERE u.rol = 'ADMIN_RH'
+                ORDER BY (u.usuario_id = em.titular_usuario_id) DESC NULLS LAST, u.activo DESC, u.usuario_id LIMIT 1
                 """);
         if (filas.isEmpty()) {
-            throw BusinessException.unprocessable("La empresa no tiene ningún usuario de RH.");
+            throw BusinessException.unprocessable("La empresa no tiene ningún administrador.");
         }
         long usuarioId = ((Number) filas.get(0).get("usuario_id")).longValue();
         String correo = (String) filas.get(0).get("correo");
@@ -362,6 +366,66 @@ public class ConsolaService {
         jdbc.update("UPDATE refresh_token SET revocado_en = now() WHERE usuario_id = ? AND revocado_en IS NULL", usuarioId);
         bitacora.registrar(null, "USUARIO_RESTABLECIDO_CONSOLA", "usuario", usuarioId, null, Map.of("adminConsola", adminId));
         return new AccesoRhDto(correo, temporal);
+    }
+
+    // -----------------------------------------------------------------
+    // Titular de la cuenta
+    // -----------------------------------------------------------------
+
+    /** Titular, transferencia pendiente, administradores y cambios de titular de la empresa ya fijada. */
+    private TitularConsolaDto titularFijada() {
+        Map<String, Object> e = jdbc.queryForMap("""
+                SELECT t.usuario_id, t.correo, em.titular_desde, p.correo AS pendiente, em.titular_pendiente_desde
+                FROM empresa em
+                LEFT JOIN usuario t ON t.usuario_id = em.titular_usuario_id
+                LEFT JOIN usuario p ON p.usuario_id = em.titular_pendiente_id
+                """);
+        List<TitularConsolaDto.Opcion> admins = jdbc.query("""
+                SELECT usuario_id, correo FROM usuario WHERE rol = 'ADMIN_RH' AND activo ORDER BY lower(correo)
+                """, (rs, i) -> new TitularConsolaDto.Opcion(rs.getLong("usuario_id"), rs.getString("correo")));
+        List<TitularConsolaDto.Evento> historial = jdbc.query("""
+                SELECT creado_en, accion, coalesce(despues::text, '') AS detalle
+                FROM bitacora WHERE accion LIKE 'TITULAR\\_%' ORDER BY creado_en DESC LIMIT 20
+                """, (rs, i) -> new TitularConsolaDto.Evento(instante(rs, "creado_en"), rs.getString("accion"),
+                rs.getString("detalle")));
+        Object id = e.get("usuario_id");
+        return new TitularConsolaDto(id == null ? null : ((Number) id).longValue(), (String) e.get("correo"),
+                aInstante(e.get("titular_desde")), (String) e.get("pendiente"), aInstante(e.get("titular_pendiente_desde")),
+                admins, historial);
+    }
+
+    /** Para cuando el titular se fue sin transferir: queda en la bitácora de la empresa y en la actividad de la consola. */
+    @Transactional
+    public EmpresaDetalleDto reasignarTitular(Long empresaId, Long usuarioId, String motivo, Long adminId) {
+        uno(empresaId);
+        tenantSession.fijar(empresaId);
+        List<Map<String, Object>> u = jdbc.queryForList(
+                "SELECT correo FROM usuario WHERE usuario_id = ? AND rol = 'ADMIN_RH' AND activo", usuarioId);
+        if (u.isEmpty()) {
+            throw BusinessException.unprocessable("El titular tiene que ser un administrador activo de la empresa.");
+        }
+        String nuevo = (String) u.get(0).get("correo");
+        String anterior = jdbc.queryForList("""
+                SELECT t.correo FROM empresa em JOIN usuario t ON t.usuario_id = em.titular_usuario_id
+                """, String.class).stream().findFirst().orElse("(sin titular)");
+        jdbc.update("""
+                UPDATE empresa SET titular_usuario_id = ?, titular_desde = now(),
+                                   titular_pendiente_id = NULL, titular_pendiente_desde = NULL
+                WHERE empresa_id = ?
+                """, usuarioId, empresaId);
+        bitacora.registrar(null, "TITULAR_REASIGNADO_CONSOLA", "empresa", empresaId, Map.of("titular", anterior),
+                Map.of("titular", nuevo, "motivo", motivo.trim(), "adminConsola", adminId));
+        return detalle(empresaId);
+    }
+
+    private static Instant aInstante(Object o) {
+        if (o instanceof Timestamp t) {
+            return t.toInstant();
+        }
+        if (o instanceof java.time.OffsetDateTime odt) {
+            return odt.toInstant();
+        }
+        return o instanceof Instant i ? i : null;
     }
 
     // -----------------------------------------------------------------

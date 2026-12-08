@@ -1,6 +1,7 @@
 package mx.com.checador.jornada;
 
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import lombok.extern.slf4j.Slf4j;
 import mx.com.checador.common.BusinessException;
 import mx.com.checador.domain.checada.Checada;
@@ -8,6 +9,7 @@ import mx.com.checador.domain.checada.ChecadaRepository;
 import mx.com.checador.domain.empleado.Empleado;
 import mx.com.checador.domain.empleado.EmpleadoRepository;
 import mx.com.checador.domain.horario.*;
+import mx.com.checador.horario.TurnoDelDiaService;
 import mx.com.checador.domain.incidencia.Incidencia;
 import mx.com.checador.domain.incidencia.IncidenciaRepository;
 import mx.com.checador.domain.incidencia.TipoIncidencia;
@@ -45,6 +47,7 @@ public class JornadaService {
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final int MAX_DIAS_CONSULTA = 93;
 
+    private final AlcanceService alcance;
     private final JornadaDiaRepository repository;
     private final ChecadaRepository checadaRepository;
     private final EmpleadoRepository empleadoRepository;
@@ -58,6 +61,8 @@ public class JornadaService {
     private final ZonaHorariaService zonas;
     private final AlertaService alertas;
     private final JornadaProperties props;
+    private final TurnoDelDiaService turnoDelDia;
+    private final mx.com.checador.extra.ExtraRevisiones revisionesExtra;
 
     /** Lo que se sabe de un día para un empleado, antes de ver sus checadas. */
     public record Dia(LocalDate fecha, ZoneId zona, Turno turno, boolean descanso, boolean festivo,
@@ -73,14 +78,10 @@ public class JornadaService {
 
     public Dia dia(Empleado e, LocalDate fecha) {
         ZoneId zona = zonas.deSucursal(e.getSucursalId());
-        Turno turno = asignaciones.vigenteEn(e.getEmpleadoId(), fecha)
-                .flatMap(a -> turnoRepository.findById(a.getTurnoId()))
-                .orElse(null);
-        boolean descanso = turno != null && turnoDiaRepository.porTurno(turno.getTurnoId()).stream()
-                .filter(d -> d.getDiaSemana() == fecha.getDayOfWeek().getValue())
-                .findFirst()
-                .map(TurnoDia::getEsDescanso)
-                .orElse(true);
+        // Turno fijo o el que marca su rol rotativo ese día.
+        TurnoDelDiaService.TurnoDelDia td = turnoDelDia.resolver(e.getEmpleadoId(), fecha).orElse(null);
+        Turno turno = td == null ? null : td.turno();
+        boolean descanso = td != null && td.descanso();
         boolean festivo = festivoRepository.entre(fecha, fecha).stream()
                 .anyMatch(f -> f.getSucursalId() == null || f.getSucursalId().equals(e.getSucursalId()));
         Incidencia incidencia = incidenciaRepository.aprobadaEn(e.getEmpleadoId(), fecha).orElse(null);
@@ -90,16 +91,47 @@ public class JornadaService {
     /** Calcula sin guardar (lo usa el tablero en vivo). null = nada que registrar. */
     @Transactional(readOnly = true)
     public JornadaCalculator.Resultado calcular(Empleado e, Dia d, Instant ahora) {
-        Instant desde = d.fecha().atStartOfDay(d.zona()).minusHours(props.horasMaxTurno()).toInstant();
-        Instant hasta = d.fecha().plusDays(1).atStartOfDay(d.zona()).plusHours(props.horasMaxTurno()).toInstant();
+        long horas = Turno.horasMaximas(d.turno(), props.horasMaxTurno());
+        Instant desde = d.fecha().atStartOfDay(d.zona()).minusHours(horas).toInstant();
+        Instant hasta = d.fecha().plusDays(1).atStartOfDay(d.zona()).plusHours(horas).toInstant();
         List<Checada> checadas = checadaRepository.validasEnRango(e.getEmpleadoId(), desde, hasta);
+        int previos = d.turno() != null && d.turno().porSemana() ? minutosSemanaAntesDe(e.getEmpleadoId(), d.fecha()) : 0;
         return JornadaCalculator.calcular(new JornadaCalculator.Entrada(
                 d.fecha(), d.zona(), d.turno(), d.descanso(), d.festivo(), d.incidencia() != null, checadas, ahora,
-                props));
+                props, previos));
+    }
+
+    /** Turno por semana: minutos de jornada (ordinarios + extra) de lunes al día anterior, ya guardados. */
+    private int minutosSemanaAntesDe(Long empleadoId, LocalDate fecha) {
+        LocalDate lunes = ResumenSemana.lunesDe(fecha);
+        if (!lunes.isBefore(fecha)) {
+            return 0;
+        }
+        return repository.enRango(lunes, fecha.minusDays(1), empleadoId).stream()
+                .mapToInt(j -> j.getMinutosOrdinarios() + j.getMinutosExtra())
+                .sum();
+    }
+
+    /**
+     * Recalcula y guarda la jornada de un día. Con turno por semana, lo que se trabajó ese día cambia dónde empieza
+     * la extra de los días siguientes: se recalculan también los que ya pasaron en esa semana.
+     */
+    public Optional<JornadaDia> recalcular(Empleado e, LocalDate fecha, Instant ahora) {
+        Optional<JornadaDia> r = recalcularDia(e, fecha, ahora);
+        boolean semanal = r.map(JornadaDia::getTurnoId).flatMap(turnoRepository::findById)
+                .map(Turno::porSemana).orElse(false);
+        if (semanal) {
+            LocalDate hoy = ahora.atZone(zonas.deSucursal(e.getSucursalId())).toLocalDate();
+            LocalDate domingo = ResumenSemana.lunesDe(fecha).plusDays(6);
+            for (LocalDate f = fecha.plusDays(1); !f.isAfter(domingo) && !f.isAfter(hoy); f = f.plusDays(1)) {
+                recalcularDia(e, f, ahora);
+            }
+        }
+        return r;
     }
 
     /** Recalcula y guarda la jornada de un día; después reevalúa las alertas del día y de la semana. */
-    public Optional<JornadaDia> recalcular(Empleado e, LocalDate fecha, Instant ahora) {
+    private Optional<JornadaDia> recalcularDia(Empleado e, LocalDate fecha, Instant ahora) {
         Optional<JornadaDia> existente = repository.porEmpleadoYFecha(e.getEmpleadoId(), fecha);
         boolean contratado = !fecha.isBefore(e.getFechaIngreso())
                 && (e.getFechaBaja() == null || !fecha.isAfter(e.getFechaBaja()));
@@ -131,6 +163,13 @@ public class JornadaService {
             j.setMinutosDescansoTrabajado(r.descansoTrabajado());
             j.setMinutosRetardo(r.retardo());
             j.setMinutosSalidaAnticipada(r.salidaAnticipada());
+            j.setComidaInicio(r.comidaInicio());
+            j.setComidaFin(r.comidaFin());
+            j.setMinutosComidaExceso(r.comidaExceso());
+            j.setComidaNoChecada(r.comidaNoChecada());
+            var aprobacion = revisionesExtra.para(e.getEmpleadoId(), fecha, r.extra());
+            j.setExtraEstado(aprobacion.estado());
+            j.setMinutosExtraAprobados(aprobacion.aprobados());
             j.setCalculadoEn(ahora);
             j = repository.saveAndFlush(j);
         }
@@ -241,7 +280,9 @@ public class JornadaService {
     @Transactional(readOnly = true)
     public List<JornadaDiaDto> listar(LocalDate desde, LocalDate hasta, Long empleadoId) {
         validarRango(desde, hasta);
-        return dtos(repository.enRango(desde, hasta, empleadoId == null ? 0L : empleadoId));
+        alcance.exigir(empleadoId);
+        return alcance.filtrar(dtos(repository.enRango(desde, hasta, empleadoId == null ? 0L : empleadoId)),
+                JornadaDiaDto::empleadoId);
     }
 
     /** Todas las jornadas guardadas de un empleado en un periodo, sin límite de días (expediente de jornada). */
@@ -254,8 +295,9 @@ public class JornadaService {
     @Transactional(readOnly = true)
     public List<SemanaDto> semana(LocalDate fecha, Long empleadoId) {
         LocalDate lunes = ResumenSemana.lunesDe(fecha);
+        alcance.exigir(empleadoId);
         List<Empleado> empleados = empleadoId == null
-                ? empleadoRepository.activos(0)
+                ? alcance.filtrar(empleadoRepository.activos(0), Empleado::getEmpleadoId)
                 : List.of(empleadoRepository.findById(empleadoId)
                         .orElseThrow(() -> BusinessException.notFound("El empleado no existe.")));
         Map<Long, List<JornadaDia>> porEmpleado = repository.enRango(lunes, lunes.plusDays(6),
@@ -263,15 +305,23 @@ public class JornadaService {
                 .collect(Collectors.groupingBy(JornadaDia::getEmpleadoId));
         LftParametro lft = lft(lunes);
         LimitesLftDto limites = limites(lft);
+        // Turnos por semana: la meta de horas (para mostrar cuánto lleva y cuánto le faltó).
+        Map<Long, Turno> semanales = turnoRepository.findAllById(porEmpleado.values().stream().flatMap(List::stream)
+                        .map(JornadaDia::getTurnoId).filter(java.util.Objects::nonNull).collect(Collectors.toSet()))
+                .stream().filter(Turno::porSemana).collect(Collectors.toMap(Turno::getTurnoId, t -> t));
         List<SemanaDto> out = new ArrayList<>();
         for (Empleado e : empleados) {
             List<JornadaDia> dias = porEmpleado.getOrDefault(e.getEmpleadoId(), List.of());
             ResumenSemana s = ResumenSemana.de(lunes, dias, lft);
+            Integer meta = dias.stream().map(JornadaDia::getTurnoId).filter(semanales::containsKey)
+                    .reduce((a, b) -> b).map(id -> (int) semanales.get(id).getMinutosSemana()).orElse(null);
+            int faltantes = meta == null ? 0 : Math.max(0, meta - s.ordinarios() - s.extra());
             out.add(new SemanaDto(e.getEmpleadoId(), e.getNumeroEmpleado(), e.getNombreCompleto(), lunes,
                     lunes.plusDays(6), s.diasTrabajados(), s.faltas(), s.retardos(), s.diasConExtra(),
                     s.trabajados(), s.ordinarios(), s.extra(), s.extraDobles(), s.extraTriples(),
                     s.extraFueraDeLey(), s.descansoTrabajado(), Horas.decimal(s.extra()), s.porcentajeTope(),
-                    limites, dtos(dias)));
+                    limites, dtos(dias), s.pagableDobles(), s.pagableTriples(), s.porAprobar(), s.noAutorizada(),
+                    meta, faltantes));
         }
         return out;
     }
@@ -351,13 +401,18 @@ public class JornadaService {
                     e == null ? null : e.getNumeroEmpleado(), e == null ? null : e.getNombreCompleto(),
                     j.getFecha(), j.getEstado().name(),
                     j.getIncidenciaId() == null ? null : incidencias.get(j.getIncidenciaId()),
-                    t == null ? null : t.getNombre() + " " + HORA.format(t.getHoraEntrada()) + "–" + HORA.format(t.getHoraSalida()),
+                    t == null ? null : t.getNombre() + " " + t.horario(),
                     j.getEntrada() == null ? null : HORA.format(j.getEntrada().atZone(zona)),
                     j.getSalida() == null ? null : HORA.format(j.getSalida().atZone(zona)),
                     j.getChecadas(), j.getMinutosTrabajados(), j.getMinutosComida(), j.getMinutosOrdinarios(),
                     j.getMinutosExtra(), j.getMinutosDescansoTrabajado(), j.getMinutosRetardo(),
                     j.getMinutosSalidaAnticipada(), Horas.hm(j.getMinutosTrabajados()), Horas.decimal(j.getMinutosExtra()),
-                    t == null ? null : t.tipoJornada().name());
+                    t == null ? null : t.tipoJornada().name(),
+                    j.getComidaInicio() == null ? null : HORA.format(j.getComidaInicio().atZone(zona)),
+                    j.getComidaFin() == null ? null : HORA.format(j.getComidaFin().atZone(zona)),
+                    j.getMinutosComidaExceso() == null ? 0 : j.getMinutosComidaExceso(),
+                    Boolean.TRUE.equals(j.getComidaNoChecada()),
+                    j.getExtraEstado(), j.getMinutosExtraAprobados());
         }).toList();
     }
 }

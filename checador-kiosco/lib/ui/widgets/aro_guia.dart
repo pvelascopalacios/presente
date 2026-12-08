@@ -8,12 +8,16 @@ import '../tema.dart';
 /// y con una línea que lo rodea mientras reconoce ("quédate quieto").
 /// Solo dibuja: no interviene en la detección ni en el reconocimiento.
 class AroGuia extends StatefulWidget {
-  const AroGuia({super.key, required this.ancho, required this.alto, required this.visto, required this.reconociendo});
+  const AroGuia({super.key, required this.ancho, required this.alto, required this.visto, required this.reconociendo,
+      this.gesto = false});
 
   final double ancho;
   final double alto;
   final bool visto;
   final bool reconociendo;
+
+  /// Prueba de vida en curso: el óvalo se pone ámbar mientras la persona hace el gesto.
+  final bool gesto;
 
   @override
   State<AroGuia> createState() => _AroGuiaState();
@@ -46,7 +50,7 @@ class _AroGuiaState extends State<AroGuia> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.visto ? Tema.acento : Tema.bordeFuerte;
+    final color = widget.gesto ? Tema.aviso : widget.visto ? Tema.acento : Tema.bordeFuerte;
     return SizedBox(
       width: widget.ancho + 24,
       height: widget.alto + 24,
@@ -58,9 +62,11 @@ class _AroGuiaState extends State<AroGuia> with SingleTickerProviderStateMixin {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.all(Radius.elliptical(widget.ancho / 2, widget.alto / 2)),
             border: Border.all(color: color, width: 4),
-            boxShadow: widget.visto
-                ? const [BoxShadow(color: Color(0x4014B8A6), blurRadius: 0, spreadRadius: 6)]
-                : const [],
+            boxShadow: widget.gesto
+                ? const [BoxShadow(color: Color(0x40F59E0B), blurRadius: 0, spreadRadius: 6)]
+                : widget.visto
+                    ? const [BoxShadow(color: Color(0x4014B8A6), blurRadius: 0, spreadRadius: 6)]
+                    : const [],
           ),
         ),
         if (widget.reconociendo)

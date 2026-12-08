@@ -9,6 +9,7 @@ class SecureStore {
   static const _kToken = 'dispositivo_token';
   static const _kLlave = 'llave_local';
   static const _kInfo = 'dispositivo_info';
+  static const _kZona = 'zona_checado';
 
   static Future<String?> token() => _storage.read(key: _kToken);
 
@@ -25,6 +26,25 @@ class SecureStore {
   static Future<void> borrarVinculacion() async {
     await _storage.delete(key: _kToken);
     await _storage.delete(key: _kInfo);
+    await _storage.delete(key: _kZona);
+  }
+
+  /// Zona de checado de la sucursal (para revisarla aunque el celular abra sin red). Null = sin zona.
+  static Future<Map<String, dynamic>?> zona() async {
+    try {
+      final s = await _storage.read(key: _kZona);
+      return s == null ? null : jsonDecode(s) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> guardarZona(Map<String, dynamic>? zona) async {
+    if (zona == null) {
+      await _storage.delete(key: _kZona);
+    } else {
+      await _storage.write(key: _kZona, value: jsonEncode(zona));
+    }
   }
 
   /// Llave AES-256 para cifrar en disco las plantillas descargadas.

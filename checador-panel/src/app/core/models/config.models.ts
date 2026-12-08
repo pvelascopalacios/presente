@@ -1,6 +1,6 @@
 /** Turnos, festivos, tablets y catálogos de configuración (1:1 con los DTO del backend). */
 
-import { Dispositivo } from './panel.models';
+import { Dispositivo, ZonaChecado } from './panel.models';
 
 export interface TurnoRequest {
   nombre: string;
@@ -11,6 +11,18 @@ export interface TurnoRequest {
   comidaMin: number;
   /** ISO: 1 = lunes … 7 = domingo. */
   diasLaborables: number[];
+  /** Ausente = no cambia (al crear: se descuenta fija). */
+  comidaModo?: 'FIJA' | 'CHECADA';
+  comidaToleranciaMin?: number;
+  /** "13:00" */
+  comidaDesde?: string | null;
+  comidaHasta?: string | null;
+  /** Ausente = FIJO. */
+  horarioTipo?: 'FIJO' | 'DIA' | 'SEMANA';
+  /** Por día: hasta qué hora se entra sin retardo; horaEntrada es desde cuándo. */
+  entradaHasta?: string | null;
+  minutosDia?: number | null;
+  minutosSemana?: number | null;
 }
 
 export interface DiaFestivo {
@@ -43,6 +55,10 @@ export interface SucursalRequest {
   nombre: string;
   direccion: string | null;
   zonaHoraria: string | null;
+  /** Registro patronal por defecto de su gente; null = sin capturar. */
+  registroPatronalId: number | null;
+  /** Zona de checado; null o ausente = no cambia. */
+  zona?: ZonaChecado | null;
 }
 
 export interface AreaRequest {

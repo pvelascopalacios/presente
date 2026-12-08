@@ -23,5 +23,7 @@ public record ChecadaFacialRequest(
         String plantilla,
         @DecimalMin("0.0") @DecimalMax("1.0") Double calidad,
         /** Solo celulares (personal o de cuadrilla): dónde se checó. Las tablets no la mandan. */
-        @Valid UbicacionRequest ubicacion) {
+        @Valid UbicacionRequest ubicacion,
+        /** Gesto de la prueba de vida que pasó en la tablet: PARPADEO, GIRO o SONRISA. null si no se pidió. */
+        @Pattern(regexp = "PARPADEO|GIRO|SONRISA", message = "Prueba de vida no válida.") String pruebaVida) {
 }

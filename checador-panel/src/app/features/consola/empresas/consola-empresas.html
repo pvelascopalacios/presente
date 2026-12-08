@@ -140,7 +140,7 @@
                   }
                   @if (auth.puede('SOPORTE')) {
                     <button type="button" role="menuitem" [disabled]="trabajando()" (click)="desdeMas(restablecerRh.bind(this))">
-                      Restablecer acceso de RH
+                      Restablecer acceso del titular
                     </button>
                   }
                   @if (auth.puede('COBRANZA')) {
@@ -226,7 +226,20 @@
               </div>
             </div>
             <dl class="lineas">
-              <div><dt>RH</dt><dd class="romper">{{ e.adminCorreo ?? 'Sin usuario de RH activo' }}</dd></div>
+              <div><dt>Titular</dt>
+                <dd class="romper">
+                  @if (detalle()?.titular; as t) {
+                    {{ t.correo ?? 'Sin titular' }}@if (t.desde) {<span class="secundario"> · desde {{ fecha(t.desde) }}</span>}
+                    @if (t.pendienteCorreo) {
+                      <span class="secundario titular-pend">Transferencia a {{ t.pendienteCorreo }} por aceptar</span>
+                    }
+                    @if (auth.puede('SOPORTE')) {
+                      <button type="button" class="enlace-titular" [disabled]="trabajando()" (click)="abrirTitular()">Reasignar titular</button>
+                    }
+                  }
+                </dd>
+              </div>
+              <div><dt>Administrador</dt><dd class="romper">{{ e.adminCorreo ?? 'Sin administrador activo' }}</dd></div>
               <div><dt>Al mes</dt><dd>{{ e.plan ? pesos(e.totalMensual) : '—' }}{{ e.tabletsRenta > 0 ? ' (incluye ' + pesos(e.rentaTablets) + ' de renta)' : '' }}</dd></div>
               <div><dt>Suspensión</dt>
                 <dd>{{ !e.suspensionAutomatica ? 'Solo manual' : 'Automática a los ' + plural(e.diasGracia, 'día', 'días') + ' de vencido' }}</dd>
@@ -292,7 +305,7 @@
             } @else {
               <div class="vacio vacio--chico">
                 <strong>Sin equipos</strong>
-                <span>Cuando RH registre una tablet o un celular de cuadrilla, entra como rentado.</span>
+                <span>Cuando la empresa registre una tablet o un celular de cuadrilla, entra como rentado.</span>
               </div>
             }
           }
@@ -423,10 +436,51 @@
 </app-modal>
 
 <!-- Acceso de RH -->
-<app-modal #modalAcceso titulo="Contraseña temporal de RH" (cerrado)="acceso.set(null)">
+<!-- Reasignar titular -->
+<app-modal #modalTitular titulo="Reasignar titular de la cuenta">
+  @if (detalle()?.titular; as t) {
+    <form class="formulario" (submit)="$event.preventDefault(); reasignarTitular()">
+      <p class="nota">Para cuando el titular de {{ sel()?.nombre }} se fue sin transferir. Titular actual: <strong>{{ t.correo ?? 'ninguno' }}</strong>.</p>
+      <div class="campo">
+        <label for="t-nuevo">Nuevo titular</label>
+        <select id="t-nuevo" (change)="titularNuevo.set(+leerTexto($event))">
+          <option value="0" [selected]="!titularNuevo()">Elige un administrador</option>
+          @for (a of t.administradores; track a.usuarioId) {
+            @if (a.usuarioId !== t.usuarioId) {
+              <option [value]="a.usuarioId" [selected]="titularNuevo() === a.usuarioId">{{ a.correo }}</option>
+            }
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="t-motivo">Motivo</label>
+        <textarea id="t-motivo" maxlength="300" rows="3" placeholder="La titular dejó la empresa; lo pidió el director por correo el 2 dic."
+                  [value]="titularMotivo()" (input)="titularMotivo.set(leerTexto($event))"></textarea>
+        <span class="nota">Queda en la bitácora de la empresa y en la actividad de la consola.</span>
+      </div>
+      @if (titularError()) {
+        <div class="error-form" role="alert">{{ titularError() }}</div>
+      }
+      @if (t.historial.length) {
+        <div class="historial-titular">
+          <span class="etiqueta">Historial</span>
+          @for (h of t.historial; track $index) {
+            <span>{{ fecha(h.fecha) }} · {{ ACCION_TITULAR[h.accion] ?? h.accion }}{{ detalleTitular(h.detalle) ? ' · ' + detalleTitular(h.detalle) : '' }}</span>
+          }
+        </div>
+      }
+      <div class="botones">
+        <button type="button" class="btn" (click)="modalTitular.cerrar()">Cancelar</button>
+        <button type="submit" class="btn btn--primario" [disabled]="trabajando()">Reasignar</button>
+      </div>
+    </form>
+  }
+</app-modal>
+
+<app-modal #modalAcceso titulo="Contraseña temporal del titular" (cerrado)="acceso.set(null)">
   @if (acceso(); as a) {
     <div class="formulario">
-      <p>Entrégale esto al RH de <strong>{{ sel()?.nombre }}</strong>:</p>
+      <p>Entrégale esto al titular de <strong>{{ sel()?.nombre }}</strong>:</p>
       <dl class="datos">
         <dt>Dirección</dt>
         <dd class="romper">{{ sel()?.direccionPanel }}</dd>

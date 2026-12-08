@@ -31,8 +31,13 @@ public class EmpleadoTurno {
     @Column(name = "empleado_id", nullable = false)
     private Long empleadoId;
 
-    @Column(name = "turno_id", nullable = false)
+    /** Turno fijo; null si está en un rol rotativo. */
+    @Column(name = "turno_id")
     private Long turnoId;
+
+    /** Grupo de un rol rotativo; null si tiene turno fijo. */
+    @Column(name = "rol_grupo_id")
+    private Long rolGrupoId;
 
     @Column(name = "vigente_desde", nullable = false)
     private LocalDate vigenteDesde;

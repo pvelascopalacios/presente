@@ -11,8 +11,10 @@ import { AvisoService } from '../../core/ui/aviso.service';
 import { claseAlerta, cuandoAlerta, TITULO_ALERTA } from '../../core/ui/etiquetas';
 import { diaCorto, diaMes, duracion, hm, hoyIso, lunesDe, sumarDias } from '../../core/ui/formato';
 import { ConsolaIcono } from '../consola/nucleo/consola-icono';
+import { ExtraPorAprobar } from './extra/extra-por-aprobar';
+import { ApiHttpService } from '../../core/api/api-http.service';
 
-type Pestana = 'SEMANA' | 'ALERTAS';
+type Pestana = 'SEMANA' | 'ALERTAS' | 'EXTRA';
 type Filtro = 'TODOS' | 'TOPE' | 'FALTAS';
 type Orden = 'TOPE' | 'NOMBRE' | 'FALTAS';
 
@@ -22,6 +24,8 @@ interface Celda {
   nota: string;
   clase: 'ok' | 'aviso' | 'error' | 'info' | 'descanso' | 'hoy' | 'vacia';
   esHoy: boolean;
+  /** Texto extra para el globo (por ejemplo, la comida del día). */
+  detalle?: string;
 }
 
 interface Fila {
@@ -54,7 +58,7 @@ const ORDENES: { id: Orden; texto: string }[] = [
 
 @Component({
   selector: 'app-jornadas',
-  imports: [ConsolaIcono],
+  imports: [ConsolaIcono, ExtraPorAprobar],
   templateUrl: './jornadas.html',
   styleUrl: './jornadas.scss',
 })
@@ -66,6 +70,11 @@ export class JornadasPagina implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
+  private readonly http = inject(ApiHttpService);
+
+  /** La empresa pide aprobar la extra (muestra la pestaña "Extra por aprobar"). */
+  protected readonly conAprobacionExtra = signal(false);
+  protected readonly nExtraPorAprobar = signal(0);
 
   protected readonly ordenes = ORDENES;
 
@@ -179,6 +188,14 @@ export class JornadasPagina implements OnInit {
       barras,
       datos: [
         { k: 'Trabajadas', v: hm(s.minutosTrabajados), clase: '' },
+        // Horario flexible por semana: cuánto lleva contra su meta (solo informativo).
+        ...(s.minutosMetaSemana
+          ? [{
+              k: `Meta semanal (${hm(s.minutosMetaSemana)})`,
+              v: s.minutosFaltantes ? `faltan ${hm(s.minutosFaltantes)}` : 'cumplida',
+              clase: s.minutosFaltantes ? 'aviso' : '',
+            }]
+          : []),
         { k: 'Ordinarias', v: hm(s.minutosOrdinarios), clase: '' },
         { k: 'Extra al doble', v: hm(s.minutosExtraDobles), clase: s.minutosExtraDobles > 0 ? 'aviso' : '' },
         { k: 'Extra al triple', v: hm(s.minutosExtraTriples), clase: s.minutosExtraTriples > 0 ? 'error' : '' },
@@ -227,6 +244,19 @@ export class JornadasPagina implements OnInit {
     }
     void this.cargar();
     void this.cargarAlertas();
+    void this.cargarAprobacionExtra(q.get('vista') === 'extra');
+  }
+
+  private async cargarAprobacionExtra(abrir: boolean): Promise<void> {
+    try {
+      const c = await this.http.get<{ requiereAprobacion: boolean }>('/api/horas-extra/configuracion');
+      this.conAprobacionExtra.set(c.requiereAprobacion);
+      if (c.requiereAprobacion && abrir) {
+        this.pestana.set('EXTRA');
+      }
+    } catch {
+      this.conAprobacionExtra.set(false);
+    }
   }
 
   protected moverSemana(semanas: number): void {
@@ -393,25 +423,49 @@ function celda(fecha: string, d: JornadaDia | undefined, hoy: string, l: Limites
       return { fecha, valor: '—', nota: 'sin salida', clase: 'error', esHoy };
     case 'PENDIENTE':
       return { fecha, valor: '—', nota: 'sin llegar', clase: 'hoy', esHoy };
-    case 'EN_CURSO':
+    case 'EN_CURSO': {
+      const comiendo = !!d.comidaInicio && !d.comidaFin;
       return {
         fecha,
         valor: hm(d.minutosTrabajados),
-        nota: d.minutosRetardo > 0 ? `en curso · +${duracion(d.minutosRetardo)}` : 'en curso',
+        nota: comiendo ? `comiendo desde ${d.comidaInicio}`
+          : d.minutosRetardo > 0 ? `en curso · +${duracion(d.minutosRetardo)}` : 'en curso',
         clase: d.minutosRetardo > 0 ? 'aviso' : 'hoy',
         esHoy,
       };
+    }
     case 'DESCANSO_TRABAJADO':
     case 'FESTIVO_TRABAJADO':
       return { fecha, valor: hm(d.minutosTrabajados), nota: d.estado === 'FESTIVO_TRABAJADO' ? 'festivo trabajado' : 'descanso trabajado', clase: 'aviso', esHoy };
     case 'SIN_TURNO':
       return { fecha, valor: hm(d.minutosTrabajados), nota: 'sin turno', clase: 'vacia', esHoy };
     default: {
-      const nota = d.minutosExtra > 0 ? `+${hm(d.minutosExtra)} extra` : d.minutosRetardo > 0 ? `+${duracion(d.minutosRetardo)} tarde` : '';
-      const clase = extraDia ? 'error' : d.minutosExtra > 0 || d.minutosRetardo > 0 ? 'aviso' : 'ok';
-      return { fecha, valor: hm(d.minutosTrabajados), nota, clase, esHoy };
+      const exceso = d.minutosComidaExceso ?? 0;
+      const notaExtra = d.extraEstado === 'POR_APROBAR' ? `+${hm(d.minutosExtra)} por aprobar`
+        : d.extraEstado === 'NO_AUTORIZADA' ? `+${hm(d.minutosExtra)} no autorizada`
+        : d.extraEstado === 'PARCIAL' ? `+${hm(d.minutosExtraAprobados ?? 0)} de ${hm(d.minutosExtra)} extra`
+        : `+${hm(d.minutosExtra)} extra`;
+      const nota = d.minutosExtra > 0 ? notaExtra
+        : d.minutosRetardo > 0 ? `+${duracion(d.minutosRetardo)} tarde`
+        : exceso > 0 ? `comida +${duracion(exceso)}`
+        : d.comidaNoChecada ? 'no checó comida'
+        : '';
+      const clase = extraDia ? 'error' : d.minutosExtra > 0 || d.minutosRetardo > 0 || exceso > 0 ? 'aviso' : 'ok';
+      return { fecha, valor: hm(d.minutosTrabajados), nota, clase, esHoy, detalle: detalleComida(d) };
     }
   }
+}
+
+/** Para el globo de la celda: la comida del día. */
+function detalleComida(d: JornadaDia): string | undefined {
+  if (d.comidaInicio && d.comidaFin) {
+    const exceso = d.minutosComidaExceso ?? 0;
+    return `Comida ${d.comidaInicio}–${d.comidaFin} (${duracion(d.minutosComida)})` + (exceso > 0 ? ` · ${duracion(exceso)} de más` : '');
+  }
+  if (d.comidaNoChecada) {
+    return `No checó comida: se descontaron ${duracion(d.minutosComida)}`;
+  }
+  return undefined;
 }
 
 /** "Vacaciones" → "Vacac.", "Incapacidad del IMSS" → "Incap." (cabe en la celda). */

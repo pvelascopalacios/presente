@@ -33,6 +33,45 @@ export interface JornadaDia {
   minutosSalidaAnticipada: number;
   trabajado: string;
   horasExtra: number;
+  /** Comida checada: salida a comer y regreso ("14:02"); null si no hubo. Servidores anteriores no lo mandan. */
+  comidaInicio?: string | null;
+  comidaFin?: string | null;
+  /** Minutos de más sobre la comida del turno (0 si estuvo dentro de la tolerancia). */
+  minutosComidaExceso?: number;
+  /** El turno pide checar la comida y solo checó entrada y salida. */
+  comidaNoChecada?: boolean;
+  /** Con aprobación de extra; null o ausente si la empresa no la pide. */
+  extraEstado?: EstadoExtra | null;
+  /** Lo aprobado para nómina (null mientras está por aprobar). */
+  minutosExtraAprobados?: number | null;
+}
+
+export type EstadoExtra = 'POR_APROBAR' | 'APROBADA' | 'PARCIAL' | 'NO_AUTORIZADA';
+
+/** Un día con tiempo extra, en la bandeja de aprobación. */
+export interface DiaExtra {
+  empleadoId: number;
+  numeroEmpleado: string;
+  nombre: string;
+  fecha: string;
+  turno: string | null;
+  entrada: string | null;
+  salida: string | null;
+  minutosExtra: number;
+  estado: EstadoExtra;
+  minutosAprobados: number | null;
+  motivo: string | null;
+  revisadoPor: string | null;
+  revisadoEn: string | null;
+  /** Ya se había revisado sobre otros minutos y una corrección los cambió. */
+  minutosAntes: number | null;
+}
+
+export interface RevisionExtra {
+  empleadoId: number;
+  fecha: string;
+  minutosAprobados: number;
+  motivo: string | null;
 }
 
 export interface LimitesLft {
@@ -66,6 +105,15 @@ export interface Semana {
   porcentajeTopeExtra: number;
   limites: LimitesLft;
   dias: JornadaDia[];
+  /** Lo que va a nómina (con aprobación de extra, solo lo aprobado). */
+  minutosExtraPagarDobles?: number;
+  minutosExtraPagarTriples?: number;
+  minutosExtraPorAprobar?: number;
+  minutosExtraNoAutorizada?: number;
+  /** Turno flexible por semana: meta de la semana (null en los demás). */
+  minutosMetaSemana?: number | null;
+  /** Lo que le falta (o le faltó) para la meta; informativo, no descuenta. */
+  minutosFaltantes?: number;
 }
 
 export type EstadoIncidencia = 'SOLICITADA' | 'APROBADA' | 'RECHAZADA' | 'CANCELADA';
@@ -90,6 +138,8 @@ export interface Incidencia {
   comentarioResolucion: string | null;
   canceladoEn: string | null;
   motivoCancelacion: string | null;
+  /** La pidió el propio empleado desde su portal. */
+  desdePortal: boolean;
 }
 
 export interface TipoIncidencia {

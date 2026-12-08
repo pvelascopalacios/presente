@@ -1,0 +1,228 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <a class="volver" routerLink="/empleados"><app-consola-icono nombre="izquierda" [tamano]="15" /> Empleados</a>
+      <h1 class="pagina-titulo">Importar desde Excel</h1>
+    </div>
+  </header>
+
+  <ol class="pasos" aria-label="Pasos">
+    <li [class.activo]="paso() === 1" [class.hecho]="paso() > 1">
+      <span class="paso-n">@if (paso() > 1) { ✓ } @else { 1 }</span> Llenar plantilla
+    </li>
+    <li [class.activo]="paso() === 2" [class.hecho]="paso() > 2">
+      <span class="paso-n">@if (paso() > 2) { ✓ } @else { 2 }</span> Revisar
+    </li>
+    <li [class.activo]="paso() === 3">
+      <span class="paso-n">3</span> Guardar
+    </li>
+  </ol>
+
+  @switch (paso()) {
+    @case (1) {
+      <section class="tarjeta bloque" aria-labelledby="t-paso1">
+        <div>
+          <h2 id="t-paso1" class="bloque-titulo">Agrega muchos empleados de una vez</h2>
+          <p class="secundario">Descarga la plantilla, llénala con tus empleados y súbela. Nada se guarda hasta que revises.</p>
+        </div>
+
+        <div class="plantilla">
+          <button type="button" class="btn" [disabled]="descargandoPlantilla()" (click)="descargarPlantilla()">
+            <app-consola-icono nombre="descargar" [tamano]="17" />
+            {{ descargandoPlantilla() ? 'Preparando…' : 'Descargar plantilla (.xlsx)' }}
+          </button>
+          <span class="secundario">Trae tus sucursales, áreas, puestos y turnos en listas para elegir.</span>
+        </div>
+
+        <label
+          class="zona"
+          [class.zona--encima]="arrastrando()"
+          [class.zona--ocupada]="revisando()"
+          (dragover)="alArrastrar($event, true)"
+          (dragleave)="alArrastrar($event, false)"
+          (drop)="alSoltar($event)"
+        >
+          <input type="file" class="sr-only" accept=".xlsx,.xls,.csv" [disabled]="revisando()" (change)="alElegir($event)" />
+          @if (revisando()) {
+            <span class="zona-girando" aria-hidden="true"></span>
+            <strong>Revisando fila por fila…</strong>
+          } @else {
+            <span class="zona-icono"><app-consola-icono nombre="subir" [tamano]="26" /></span>
+            <strong>Arrastra aquí tu archivo o haz clic para elegirlo</strong>
+            <span class="secundario">Excel (.xlsx) o CSV · hasta 500 empleados</span>
+          }
+        </label>
+        @if (errorArchivo(); as err) {
+          <p class="error-archivo" role="alert">{{ err }}</p>
+        }
+
+        <div>
+          <div class="etiqueta">Columnas de la plantilla</div>
+          <div class="columnas">
+            @for (c of columnas; track c; let i = $index) {
+              <span class="col" [class.col--obligatoria]="i < 3 || i === 4 || i === 5">{{ c }}@if (i < 3 || i === 4 || i === 5) { * }</span>
+            }
+          </div>
+          <p class="secundario nota">* Obligatorias. Si dejas el PIN vacío, el sistema le asigna uno y te da la lista para entregarlos.</p>
+        </div>
+      </section>
+    }
+
+    @case (2) {
+      @if (revision(); as r) {
+        <section class="tarjeta bloque" aria-labelledby="t-paso2">
+          <div class="archivo">
+            <div>
+              <h2 id="t-paso2" class="bloque-titulo">{{ archivo()?.name }}</h2>
+              <span class="secundario">{{ r.total }} {{ r.total === 1 ? 'fila leída' : 'filas leídas' }} · revisado a las {{ horaRevision() }}</span>
+            </div>
+            <button type="button" class="btn btn--chico" (click)="cambiarArchivo()">Cambiar archivo</button>
+          </div>
+
+          <div class="filtros" role="group" aria-label="Filtrar filas">
+            <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'TODAS'" (click)="filtro.set('TODAS')">Todas <b>{{ r.total }}</b></button>
+            <button type="button" class="filtro filtro--ok" [attr.aria-pressed]="filtro() === 'LISTA'" (click)="filtro.set('LISTA')">✓ Listas <b>{{ r.listas }}</b></button>
+            <button type="button" class="filtro filtro--aviso" [attr.aria-pressed]="filtro() === 'AVISO'" (click)="filtro.set('AVISO')">! Con aviso <b>{{ r.conAviso }}</b></button>
+            <button type="button" class="filtro filtro--error" [attr.aria-pressed]="filtro() === 'ERROR'" (click)="filtro.set('ERROR')">✕ Con error <b>{{ r.conError }}</b></button>
+          </div>
+
+          <div class="tabla-envoltura">
+            <table class="tabla">
+              <thead>
+                <tr>
+                  <th scope="col">Fila</th>
+                  <th scope="col"><span class="sr-only">Estado</span></th>
+                  <th scope="col">Empleado</th>
+                  <th scope="col">Sucursal · Área</th>
+                  <th scope="col">Turno</th>
+                  <th scope="col">Qué pasa</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of filasVisibles(); track f.fila) {
+                  <tr>
+                    <td class="num">{{ f.fila }}</td>
+                    <td>
+                      <span [class]="'estado estado--' + f.estado" [attr.aria-label]="f.estado === 'ERROR' ? 'Con error' : f.estado === 'AVISO' ? 'Con aviso' : 'Lista'">{{ iconoEstado(f.estado) }}</span>
+                    </td>
+                    <td>
+                      <b>{{ f.numero || '—' }}</b> · {{ f.nombre || 'Sin nombre' }}
+                    </td>
+                    <td>
+                      {{ f.sucursal || '—' }}@if (f.area) { · {{ f.area }} }
+                    </td>
+                    <td>{{ f.turno || '—' }}</td>
+                    <td [class]="'mensaje mensaje--' + f.estado">
+                      @for (m of f.mensajes; track $index) {
+                        <div>{{ m }}</div>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="vacio">No hay filas en este filtro.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pie">
+            <span class="secundario">
+              @if (r.conError > 0) {
+                {{ r.conError === 1 ? 'La fila con error no se guarda' : 'Las ' + r.conError + ' filas con error no se guardan' }}.
+                Corrígelas en el Excel y súbelas después.
+              } @else {
+                Todo listo para guardar.
+              }
+            </span>
+            <div class="pie-botones">
+              @if (r.conError > 0) {
+                <button type="button" class="btn" (click)="descargarErrores()">
+                  <app-consola-icono nombre="descargar" [tamano]="16" /> Filas con error
+                </button>
+              }
+              <button type="button" class="btn btn--primario" [disabled]="porGuardar() === 0 || guardando()" (click)="guardar()">
+                @if (guardando()) {
+                  Guardando…
+                } @else {
+                  Guardar {{ porGuardar() }} {{ porGuardar() === 1 ? 'empleado' : 'empleados' }}
+                }
+              </button>
+            </div>
+          </div>
+        </section>
+      }
+    }
+
+    @case (3) {
+      @if (resultado(); as res) {
+        <section class="tarjeta bloque" aria-labelledby="t-paso3">
+          <div class="listo">
+            <span class="listo-icono" aria-hidden="true"><app-consola-icono nombre="palomita" [tamano]="24" /></span>
+            <div>
+              <h2 id="t-paso3" class="bloque-titulo">
+                {{ res.agregados }} {{ res.agregados === 1 ? 'empleado agregado' : 'empleados agregados' }}
+              </h2>
+              <span class="secundario">
+                @if (res.areasCreadas.length) {
+                  {{ res.areasCreadas.length === 1 ? 'Se creó el área ' + res.areasCreadas[0] : 'Se crearon ' + res.areasCreadas.length + ' áreas' }} ·
+                }
+                @if (res.puestosCreados.length) {
+                  {{ res.puestosCreados.length === 1 ? 'Se creó el puesto ' + res.puestosCreados[0] : 'Se crearon ' + res.puestosCreados.length + ' puestos' }} ·
+                }
+                {{ res.omitidas === 0 ? 'Ninguna fila quedó fuera' : res.omitidas === 1 ? '1 fila quedó fuera' : res.omitidas + ' filas quedaron fuera' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="cifras">
+            <div class="cifra">
+              <span class="secundario">Con turno</span>
+              <strong>{{ res.conTurno }}</strong>
+            </div>
+            <div class="cifra">
+              <span class="secundario">PIN asignado por el sistema</span>
+              <strong>{{ res.pinsAsignados }}</strong>
+            </div>
+            <div class="cifra" [class.cifra--aviso]="res.faltaRostro > 0">
+              <span class="secundario">Falta registrar rostro</span>
+              <strong>{{ res.faltaRostro }}</strong>
+            </div>
+          </div>
+
+          @if (res.agregados - res.conTurno > 0) {
+            <p class="nota-aviso">
+              {{ res.agregados - res.conTurno }} {{ res.agregados - res.conTurno === 1 ? 'empleado no tiene turno' : 'empleados no tienen turno' }}:
+              no podrán checar hasta asignárselo desde su ficha.
+            </p>
+          }
+
+          @if (res.pinsPdf) {
+            <div class="pines" [class.pines--hecho]="pdfDescargado()" role="note">
+              <app-consola-icono [nombre]="pdfDescargado() ? 'palomita' : 'candado'" [tamano]="18" />
+              @if (pdfDescargado()) {
+                <span>Lista de PINs descargada. Entrega cada PIN en persona.</span>
+              } @else {
+                <span>Descarga ahora la lista de PINs para entregarlos. Por seguridad <b>no se vuelve a mostrar</b>.</span>
+              }
+            </div>
+          }
+
+          <div class="pie-botones">
+            @if (res.pinsPdf) {
+              <button type="button" class="btn btn--primario" (click)="descargarPines()">
+                <app-consola-icono nombre="descargar" [tamano]="16" /> Lista de PINs (PDF)
+              </button>
+            }
+            <button type="button" class="btn" (click)="verEmpleados()">Ver empleados</button>
+            @if (res.omitidas > 0 && revision()) {
+              <button type="button" class="btn" (click)="descargarErrores()">
+                <app-consola-icono nombre="descargar" [tamano]="16" /> Filas con error
+              </button>
+            }
+            <button type="button" class="btn" (click)="otroArchivo()">Importar otro archivo</button>
+          </div>
+        </section>
+      }
+    }
+  }
+</div>

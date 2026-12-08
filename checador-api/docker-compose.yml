@@ -1,7 +1,7 @@
-# Entorno local completo: PostgreSQL, MinIO y la API.
+# Entorno local completo: PostgreSQL, MinIO, Mailpit y la API.
 #   docker compose up -d --build   (la primera vez o cuando cambies código)
 #   docker compose up -d           (las demás veces)
-# Puertos en tu máquina: PostgreSQL 5435, MinIO 9100/9101, API 8082.
+# Puertos en tu máquina: PostgreSQL 5435, MinIO 9100/9101, API 8082, Mailpit 8025.
 services:
   db:
     image: postgres:16
@@ -43,6 +43,16 @@ services:
     volumes:
       - checador-fotos:/data
 
+  # Correo de pruebas: atrapa todo lo que manda la API (nada sale a internet).
+  # Bandeja en http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: checador-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
   # API Spring Boot. Toma el .env y cambia solo las direcciones, porque dentro de Docker
   # la base es "db" y MinIO es "minio", no localhost.
   api:
@@ -58,6 +68,9 @@ services:
       S3_ENDPOINT: http://minio:9000
       # Los links de las fotos los abre tu navegador, que ve a MinIO en localhost:9100.
       S3_ENDPOINT_PUBLICO: http://localhost:9100
+      # Correo: dentro de Docker, Mailpit se llama "mailpit". Quita estas dos líneas para usar el MAIL_HOST del .env.
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
       TZ: UTC
     ports:
       - "${SERVER_PORT:-8082}:8082"
@@ -65,6 +78,8 @@ services:
       db:
         condition: service_healthy
       minio:
+        condition: service_started
+      mailpit:
         condition: service_started
 
 volumes:

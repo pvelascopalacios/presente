@@ -44,6 +44,7 @@ public class KioscoService {
     private static final DateTimeFormatter RUTA_FECHA = DateTimeFormatter.ofPattern("yyyy/MM");
     private static final int MAX_FOTO_BYTES = 2 * 1024 * 1024;
 
+    private final mx.com.checador.horario.TurnoDelDiaService turnoDelDia;
     private final JdbcTemplate jdbcTemplate;
     private final TenantSession tenantSession;
     private final DispositivoRepository dispositivoRepository;
@@ -60,6 +61,15 @@ public class KioscoService {
     private final BiometriaProperties biometria;
     private final JornadaRecalculo jornadaRecalculo;
     private final mx.com.checador.checada.EnteradoService enterados;
+    private final PruebaVidaConfig pruebaVidaConfig;
+    private final ZonaChecado zonaChecado;
+    private final mx.com.checador.checada.ChecadaRechazadaService rechazos;
+    private final mx.com.checador.gafete.GafeteService gafetes;
+
+    /** Sin reportar más que esto, el equipo cuenta como sin conexión (igual que en el panel). */
+    public static final long MINUTOS_EN_LINEA = 5;
+    static final int BATERIA_BAJA = 15;
+    static final int BATERIA_RECUPERADA = 30;
 
     @Value("${checador.kiosco.rebote-segundos:120}")
     private long reboteSegundos;
@@ -118,12 +128,24 @@ public class KioscoService {
     public void heartbeat(DispositivoPrincipal d, HeartbeatRequest req) {
         Dispositivo disp = dispositivoRepository.findById(d.dispositivoId())
                 .orElseThrow(() -> BusinessException.unauthorized("Dispositivo no encontrado."));
-        disp.setUltimaConexion(Instant.now());
+        Instant ahora = Instant.now();
+        // Volvió tras más de 5 minutos callado (o primer reporte): desde aquí cuenta como reconectado.
+        if (disp.getUltimaConexion() == null
+                || Duration.between(disp.getUltimaConexion(), ahora).toMinutes() >= MINUTOS_EN_LINEA) {
+            disp.setConectadoDesde(ahora);
+        }
+        disp.setUltimaConexion(ahora);
         if (req.versionApp() != null) {
             disp.setVersionApp(req.versionApp());
         }
         if (req.bateria() != null) {
             disp.setBateria(req.bateria().shortValue());
+            // Batería baja con margen: se marca bajo 15 % y se limpia hasta pasar de 30 % (ya la cargaron).
+            if (req.bateria() < BATERIA_BAJA && disp.getBateriaBajaDesde() == null) {
+                disp.setBateriaBajaDesde(ahora);
+            } else if (req.bateria() > BATERIA_RECUPERADA) {
+                disp.setBateriaBajaDesde(null);
+            }
         }
         if (req.pendientesCola() != null) {
             disp.setPendientesCola(req.pendientesCola());
@@ -145,6 +167,44 @@ public class KioscoService {
                 acuerdoPendiente(e.getEmpleadoId(), zonas.deSucursal(e.getSucursalId())));
     }
 
+    /**
+     * Checada mostrando el gafete. El QR lleva un código secreto: se busca su huella. Si en la foto se vio una
+     * cara que claramente no es la del dueño del gafete, la checada se registra pero queda por revisar.
+     */
+    @Transactional(noRollbackFor = BusinessException.class)
+    public ChecadaResultadoDto checarConGafete(DispositivoPrincipal d, mx.com.checador.kiosco.dto.ChecadaGafeteRequest req,
+                                               byte[] foto) {
+        ZoneId zona = zonas.deSucursal(d.sucursalId());
+        Optional<Checada> previa = checadaRepository.porOfflineUuid(req.offlineUuid());
+        if (previa.isPresent()) {
+            return resultado(previa.get(), zona, true);
+        }
+        if (d.personal()) {
+            throw BusinessException.unprocessable("En el celular personal se checa con rostro o PIN.");
+        }
+        if (!gafetes.activo()) {
+            throw BusinessException.unprocessable("Checar con gafete no está activo. Usa tu rostro o tu PIN.");
+        }
+        var leido = gafetes.leer(req.qr())
+                .orElseThrow(() -> BusinessException.unprocessable("Este gafete no es de esta empresa."));
+        if (!leido.vigente()) {
+            throw BusinessException.unprocessable("Este gafete ya fue reemplazado. Pide a RH tu credencial nueva.");
+        }
+        if (!leido.empleadoActivo()) {
+            throw BusinessException.unprocessable("Este gafete es de alguien dado de baja.");
+        }
+        Empleado e = empleadoRepository.findById(leido.empleadoId())
+                .orElseThrow(() -> BusinessException.unprocessable("Este gafete no es de esta empresa."));
+        List<String> motivos = new ArrayList<>();
+        if (req.similitud() != null && req.similitud() < biometria.umbralDudoso()) {
+            motivos.add(String.format(java.util.Locale.ROOT,
+                    "Gafete de %s, pero la cara de la foto no parece la suya (%.2f)", e.getNombreCompleto(), req.similitud()));
+        }
+        return registrar(d, e, MetodoRegistro.GAFETE,
+                req.similitud() == null ? null : java.math.BigDecimal.valueOf(req.similitud()), motivos,
+                req.offlineUuid(), req.tsDispositivo(), req.sinConexion(), foto, zona, req.ubicacion(), null);
+    }
+
     @Transactional(noRollbackFor = BusinessException.class)
     public ChecadaResultadoDto checarConPin(DispositivoPrincipal d, ChecadaKioscoRequest req, byte[] foto) {
         ZoneId zona = zonas.deSucursal(d.sucursalId());
@@ -158,9 +218,9 @@ public class KioscoService {
         Empleado e = pinService.verificar(req.numeroEmpleado(), req.pin());
 
         List<String> motivos = new ArrayList<>();
-        motivos.add("Checada con PIN");
+        motivos.add(req.trasPruebaVida() ? "Checada con PIN después de no pasar la prueba de vida" : "Checada con PIN");
         return registrar(d, e, MetodoRegistro.PIN, null, motivos, req.offlineUuid(), req.tsDispositivo(),
-                req.sinConexion(), foto, zona, req.ubicacion());
+                req.sinConexion(), foto, zona, req.ubicacion(), null);
     }
 
     /**
@@ -193,18 +253,23 @@ public class KioscoService {
         if (req.similitud() < biometria.umbralCoincidencia()) {
             motivos.add(String.format(java.util.Locale.ROOT, "Coincidencia baja (%.2f)", req.similitud()));
         }
-        if (req.suplantacion() != null && req.suplantacion() >= biometria.umbralSuplantacion()) {
+        // Si pasó la prueba de vida, la persona hizo el gesto frente a la cámara: el aviso del modelo pasivo sobra.
+        if (req.pruebaVida() == null && req.suplantacion() != null && req.suplantacion() >= biometria.umbralSuplantacion()) {
             motivos.add(String.format(java.util.Locale.ROOT, "Posible foto o pantalla (%.2f)", req.suplantacion()));
         }
+        // Con "siempre", una checada sin gesto viene de una app sin actualizar: se registra, pero por revisar.
+        if (req.pruebaVida() == null && PruebaVidaConfig.SIEMPRE.equals(pruebaVidaConfig.modo(d.sucursalId()))) {
+            motivos.add("Sin prueba de vida (actualiza la app del equipo)");
+        }
         return registrar(d, e, MetodoRegistro.FACIAL, java.math.BigDecimal.valueOf(req.similitud()), motivos,
-                req.offlineUuid(), req.tsDispositivo(), req.sinConexion(), foto, zona, req.ubicacion());
+                req.offlineUuid(), req.tsDispositivo(), req.sinConexion(), foto, zona, req.ubicacion(), req.pruebaVida());
     }
 
     /** Pasos comunes: foto, momento, entrada/salida, doble toque y registro inalterable. */
     private ChecadaResultadoDto registrar(DispositivoPrincipal d, Empleado e, MetodoRegistro metodo,
                                           java.math.BigDecimal similitud, List<String> motivos, UUID offlineUuid,
                                           OffsetDateTime tsDispositivo, boolean sinConexion, byte[] foto, ZoneId zona,
-                                          UbicacionRequest ubicacion) {
+                                          UbicacionRequest ubicacion, String pruebaVida) {
         validarJpeg(foto);
 
         // Momento que cuenta: el del servidor si hay conexión, el de la tablet si se capturó sin conexión.
@@ -225,6 +290,11 @@ public class KioscoService {
         if (d.movil() && ubicacion == null) {
             motivos.add("Checada móvil sin ubicación");
         }
+        ZonaChecado.Medicion medicion = null;
+        if (d.movil() && ubicacion != null) {
+            motivos.addAll(revisarUbicacion(e, ubicacion, tsChecada));
+            medicion = revisarZona(d, e, metodo, ubicacion, offlineUuid, tsDispositivo, sinConexion, foto, motivos);
+        }
         if (!d.personal() && !e.getSucursalId().equals(d.sucursalId())) {
             motivos.add("Checó en otra sucursal");
         }
@@ -235,9 +305,13 @@ public class KioscoService {
                 && Duration.between(ultima.get().getTsChecada(), tsChecada).abs().getSeconds() < reboteSegundos) {
             return resultado(ultima.get(), zona, true);
         }
+        // Turnos de 24 h: la salida llega un día después; el límite sale del turno que tenía al entrar.
+        final long limiteHoras = ultima.isPresent() && ultima.get().getTipo() == TipoChecada.ENTRADA
+                ? turnoDelDia.horasMaximas(e.getEmpleadoId(), ultima.get().getTsChecada().atZone(zona).toLocalDate(), horasMaxTurno)
+                : horasMaxTurno;
         TipoChecada tipo = ultima
                 .filter(u -> u.getTipo() == TipoChecada.ENTRADA
-                        && Duration.between(u.getTsChecada(), tsChecada).toHours() < horasMaxTurno)
+                        && Duration.between(u.getTsChecada(), tsChecada).toHours() < limiteHoras)
                 .map(u -> TipoChecada.SALIDA)
                 .orElse(TipoChecada.ENTRADA);
 
@@ -263,13 +337,14 @@ public class KioscoService {
         c.setTsDispositivo(tsDisp);
         c.setSinConexion(sinConexion);
         c.setScoreRostro(similitud);
+        c.setPruebaVida(pruebaVida);
         c.setFotoS3Key(llave);
         c.setRequiereRevision(!motivos.isEmpty());
         c.setMotivoRevision(motivos.isEmpty() ? null : String.join("; ", motivos));
         c.setOfflineUuid(offlineUuid);
         c = checadaRepository.saveAndFlush(c);
         if (d.movil() && ubicacion != null) {
-            guardarUbicacion(c, ubicacion);
+            guardarUbicacion(c, ubicacion, medicion);
         }
         // La jornada se recalcula cuando la checada ya quedó confirmada.
         jornadaRecalculo.alConfirmar(c.getEmpleadoId(), c.getTsChecada());
@@ -342,15 +417,137 @@ public class KioscoService {
         }
     }
 
-    /** Ubicación inalterable, en la misma transacción que la checada. */
-    private void guardarUbicacion(Checada c, UbicacionRequest u) {
+    /** Más rápido que esto entre dos checadas es un salto imposible (ni en carretera). */
+    private static final double VELOCIDAD_MAX_KMH = 200;
+    /** Por debajo de esta distancia no se juzga la velocidad: el GPS puede brincar unos cientos de metros. */
+    private static final double DISTANCIA_MIN_KM = 5;
+    /** Una ubicación tomada más de estos minutos antes de la checada se considera vieja. */
+    private static final long UBICACION_VIEJA_MIN = 15;
+
+    /**
+     * Señales de ubicación falsa en una checada desde celular. No bloquean: la checada se guarda
+     * y pasa a "por revisar". Al empleado no se le dice el motivo.
+     */
+    private List<String> revisarUbicacion(Empleado e, UbicacionRequest u, Instant tsChecada) {
+        List<String> m = new ArrayList<>();
+        if (Boolean.TRUE.equals(u.simulada())) {
+            m.add("Ubicación falsa: el celular tiene activa una app que inventa la ubicación");
+        }
+        if (u.tsUbicacion() != null) {
+            long min = Duration.between(u.tsUbicacion().toInstant(), tsChecada).toMinutes();
+            if (min > UBICACION_VIEJA_MIN) {
+                m.add("Ubicación vieja (tomada " + min + " min antes de checar)");
+            }
+        }
+        List<java.util.Map<String, Object>> anterior = jdbcTemplate.queryForList("""
+                SELECT u.latitud, u.longitud, c.ts_checada
+                FROM checada c
+                JOIN checada_ubicacion u ON u.empresa_id = c.empresa_id AND u.checada_id = c.checada_id
+                WHERE c.empleado_id = ? AND c.ts_checada < ?
+                ORDER BY c.ts_checada DESC
+                LIMIT 1
+                """, e.getEmpleadoId(), java.sql.Timestamp.from(tsChecada));
+        if (!anterior.isEmpty()) {
+            java.util.Map<String, Object> a = anterior.get(0);
+            double km = distanciaKm(((Number) a.get("latitud")).doubleValue(), ((Number) a.get("longitud")).doubleValue(),
+                    u.latitud(), u.longitud());
+            Instant antes = instante(a.get("ts_checada"));
+            if (antes != null && km >= DISTANCIA_MIN_KM) {
+                long min = Math.max(Duration.between(antes, tsChecada).toMinutes(), 1);
+                if (km / (min / 60.0) > VELOCIDAD_MAX_KMH) {
+                    m.add("Salto imposible: " + Math.round(km) + " km en " + min + " min desde su checada anterior");
+                }
+            }
+        }
+        return m;
+    }
+
+    private static Instant instante(Object o) {
+        if (o instanceof java.sql.Timestamp t) {
+            return t.toInstant();
+        }
+        if (o instanceof OffsetDateTime odt) {
+            return odt.toInstant();
+        }
+        if (o instanceof Instant i) {
+            return i;
+        }
+        return null;
+    }
+
+    /** Distancia en línea recta (fórmula del haversine). */
+    static double distanciaKm(double lat1, double lon1, double lat2, double lon2) {
+        double r = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
+    }
+
+    /**
+     * Zona de checado de la sucursal. Fuera de la zona con modo BLOQUEAR y con conexión: no se registra
+     * (queda en "No se registraron"). Sin conexión ya pasó: se registra y se marca, como con MARCAR.
+     */
+    private ZonaChecado.Medicion revisarZona(DispositivoPrincipal d, Empleado e, MetodoRegistro metodo,
+                                             UbicacionRequest u, UUID offlineUuid, OffsetDateTime tsDispositivo,
+                                             boolean sinConexion, byte[] foto, List<String> motivos) {
+        Optional<ZonaChecado.Zona> zona = zonaChecado.de(d.sucursalId());
+        if (zona.isEmpty()) {
+            return null;
+        }
+        ZonaChecado.Zona z = zona.get();
+        ZonaChecado.Medicion m = ZonaChecado.medir(z, u);
+        String lejos = ZonaChecado.distanciaTexto(m.distanciaM());
+        if (ZonaChecado.FUERA.equals(m.resultado())) {
+            if (ZonaChecado.BLOQUEAR.equals(z.modo()) && !sinConexion) {
+                BusinessException ex = BusinessException.unprocessable(
+                        "Estás fuera de la sucursal " + z.sucursal() + " (a " + lejos + "). Acércate para checar.");
+                rechazos.registrar(d, metodo.name(), offlineUuid, e.getEmpleadoId(), null, tsDispositivo,
+                        BusinessException.unprocessable("Intentó checar fuera de la zona de " + z.sucursal() + ": a "
+                                + lejos + " (zona de " + z.radioM() + " m)."), foto);
+                throw ex;
+            }
+            motivos.add("Fuera de la zona de " + z.sucursal() + ": a " + lejos + " (zona de " + z.radioM() + " m)");
+        } else if (ZonaChecado.IMPRECISA.equals(m.resultado())) {
+            motivos.add("Ubicación imprecisa (±" + Math.round(u.precisionM()) + " m): no se pudo validar la zona de "
+                    + z.sucursal());
+        }
+        return m;
+    }
+
+    /** Intento que el celular no dejó pasar por estar fuera de la zona (no es checada). */
+    @Transactional(readOnly = true)
+    public void intentoFueraDeZona(DispositivoPrincipal d, mx.com.checador.kiosco.dto.IntentoZonaRequest req) {
+        if (!d.movil()) {
+            throw BusinessException.badRequest("Solo los celulares revisan la zona de checado.");
+        }
+        Long empleadoId = d.personal() ? d.empleadoId() : req.empleadoId();
+        String texto = zonaChecado.de(d.sucursalId())
+                .map(z -> {
+                    ZonaChecado.Medicion m = ZonaChecado.medir(z, req.ubicacion());
+                    return "Intentó checar fuera de la zona de " + z.sucursal() + ": a "
+                            + ZonaChecado.distanciaTexto(m.distanciaM()) + " (zona de " + z.radioM() + " m).";
+                })
+                .orElse("Intentó checar fuera de la zona de la sucursal.");
+        String ubic = String.format(java.util.Locale.ROOT, " Ubicación %.6f, %.6f", req.ubicacion().latitud(),
+                req.ubicacion().longitud())
+                + (req.ubicacion().precisionM() == null ? "" : " ±" + Math.round(req.ubicacion().precisionM()) + " m");
+        rechazos.registrar(d, "UBICACION", req.offlineUuid(), empleadoId, null, req.tsDispositivo(),
+                BusinessException.unprocessable(texto + ubic), null);
+    }
+
+    /** Ubicación inalterable, en la misma transacción que la checada, con el resultado de la zona. */
+    private void guardarUbicacion(Checada c, UbicacionRequest u, ZonaChecado.Medicion m) {
         String direccion = u.direccion() == null || u.direccion().isBlank() ? null : u.direccion().trim();
         jdbcTemplate.update("""
-                INSERT INTO checada_ubicacion (checada_id, empresa_id, latitud, longitud, precision_m, ts_ubicacion, direccion)
-                VALUES (?, ?, round(?::numeric, 6), round(?::numeric, 6), round(?::numeric, 1), ?, ?)
+                INSERT INTO checada_ubicacion (checada_id, empresa_id, latitud, longitud, precision_m, ts_ubicacion,
+                                               direccion, simulada, zona, distancia_m, zona_radio_m)
+                VALUES (?, ?, round(?::numeric, 6), round(?::numeric, 6), round(?::numeric, 1), ?, ?, ?, ?, round(?::numeric, 1), ?)
                 ON CONFLICT (checada_id) DO NOTHING
                 """, c.getChecadaId(), c.getEmpresaId(), u.latitud(), u.longitud(), u.precisionM(),
-                u.tsUbicacion() == null ? null : java.sql.Timestamp.from(u.tsUbicacion().toInstant()), direccion);
+                u.tsUbicacion() == null ? null : java.sql.Timestamp.from(u.tsUbicacion().toInstant()), direccion, u.simulada(),
+                m == null ? null : m.resultado(), m == null ? null : m.distanciaM(), m == null ? null : m.radioM());
     }
 
     private boolean acuerdoPendiente(Long empleadoId, ZoneId zona) {
@@ -361,7 +558,13 @@ public class KioscoService {
 
     private ChecadaResultadoDto resultado(Checada c, ZoneId zona, boolean duplicada) {
         ZonedDateTime local = c.getTsChecada().atZone(zona);
-        PuntualidadCalculator.Resultado p = puntualidad.calcular(c.getEmpleadoId(), c.getTipo(), local);
+        // Para reconocer el regreso de comida: la salida válida justo antes de esta entrada.
+        ZonedDateTime salidaPrevia = c.getTipo() != TipoChecada.ENTRADA ? null
+                : checadaRepository.ultimaValida(c.getEmpleadoId(), c.getTsChecada().minusSeconds(1))
+                        .filter(x -> x.getTipo() == TipoChecada.SALIDA)
+                        .map(x -> x.getTsChecada().atZone(zona))
+                        .orElse(null);
+        PuntualidadCalculator.Resultado p = puntualidad.calcular(c.getEmpleadoId(), c.getTipo(), local, salidaPrevia);
         String nombre = empleadoRepository.findById(c.getEmpleadoId()).map(Empleado::getNombreCompleto).orElse(null);
         return new ChecadaResultadoDto(c.getFolio(), c.getTipo(), nombre, c.getTsChecada(), HORA.format(local),
                 p.puntualidad(), p.minutos(), p.turno(), Boolean.TRUE.equals(c.getRequiereRevision()),

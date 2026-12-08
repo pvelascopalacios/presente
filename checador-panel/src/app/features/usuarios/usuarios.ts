@@ -9,7 +9,18 @@ import { ConfigApi } from '../../core/data/config.api';
 import { EmpleadoApi } from '../../core/data/empleado.api';
 import { UsuarioApi } from '../../core/data/usuario.api';
 import { Area, Empleado } from '../../core/models/empleado.models';
-import { ContrasenaTemporal, RolPanel, UsuarioPanel } from '../../core/models/usuario.models';
+import { Sucursal } from '../../core/models/panel.models';
+import {
+  Alcance,
+  GRUPOS_PERMISOS,
+  Permiso,
+  PERMISOS_PLANTILLA,
+  Plantilla,
+  PLANTILLAS,
+  REQUIERE,
+  textoPlantilla,
+} from '../../core/auth/permisos';
+import { ContrasenaTemporal, RolPanel, TitularCuenta, UsuarioPanel, UsuarioRequest } from '../../core/models/usuario.models';
 import { AvisoService } from '../../core/ui/aviso.service';
 import { iniciales } from '../../core/ui/formato';
 
@@ -22,7 +33,6 @@ const ESTADO: Record<EstadoUsuario, { texto: string; clase: string }> = {
   INACTIVO: { texto: 'Inactivo', clase: 'neutro' },
 };
 
-const ROL_TEXTO: Record<RolPanel, string> = { ADMIN_RH: 'Admin RH', JEFE_AREA: 'Jefe de área' };
 
 const HORA = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' });
 const FECHA = new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -84,14 +94,30 @@ export class UsuariosPagina implements OnInit {
   protected readonly usuarios = signal<UsuarioPanel[]>([]);
   private readonly empleados = signal<Empleado[]>([]);
   private readonly areas = signal<Area[]>([]);
+  protected readonly sucursalesCat = signal<Sucursal[]>([]);
+  private readonly plantillasServidor = signal<Record<string, Permiso[]>>(PERMISOS_PLANTILLA);
   protected readonly cargando = signal(true);
   protected readonly busqueda = signal('');
   protected readonly filtroRol = signal<RolPanel | 'TODOS'>('TODOS');
   protected readonly panelAbierto = signal(false);
 
+  // ---------- Titular de la cuenta ----------
+  protected readonly titular = signal<TitularCuenta | null>(null);
+  protected readonly soyTitular = computed(() => this.titular()?.soyTitular === true);
+  /** Hay titular y no soy yo: no puedo desactivar ni quitar el rol a administradores. */
+  protected readonly limitadoPorTitular = computed(() => !!this.titular()?.titularId && !this.soyTitular());
+  protected readonly candidatosTitular = computed(() =>
+    this.usuarios().filter((u) => u.rol === 'ADMIN_RH' && u.activo && !u.titular),
+  );
+  protected readonly transferirAbierto = signal(false);
+  protected readonly transferirA = signal(0);
+  protected readonly transferirPassword = signal('');
+  protected readonly transferirError = signal('');
+  protected readonly respondiendo = signal(false);
+
   protected readonly conteos = computed(() => {
     const l = this.usuarios();
-    return { todos: l.length, rh: l.filter((u) => u.rol === 'ADMIN_RH').length, jefes: l.filter((u) => u.rol === 'JEFE_AREA').length };
+    return { todos: l.length, rh: l.filter((u) => u.rol === 'ADMIN_RH').length, conPermisos: l.filter((u) => u.rol === 'JEFE_AREA').length };
   });
   /** Momento de la última carga: decide si un bloqueo sigue vigente. */
   private readonly ahora = signal(Date.now());
@@ -116,10 +142,16 @@ export class UsuariosPagina implements OnInit {
           estadoNota = `Desde ${FECHA.format(new Date(u.actualizadoEn))}`;
         }
         let alcance: string;
+        let sinAreas = false;
         if (u.rol === 'ADMIN_RH') {
           alcance = u.esYo ? 'Tú · todo el panel' : 'Todo el panel';
+        } else if (u.alcance === 'TODO') {
+          alcance = `Toda la empresa · ${plural(u.personas, 'persona', 'personas')}`;
+        } else if (u.alcance === 'SUCURSALES') {
+          alcance = `${u.sucursalesNombres.join(', ')} · ${plural(u.personas, 'persona', 'personas')}`;
         } else if (u.areas.length === 0) {
           alcance = 'No es jefe de ningún área';
+          sinAreas = true;
         } else {
           alcance = `${u.areas.join(', ')} · ${plural(u.personas, 'persona', 'personas')}`;
         }
@@ -128,9 +160,9 @@ export class UsuariosPagina implements OnInit {
           u,
           ini: iniciales(nombre),
           nombre,
-          rolTexto: ROL_TEXTO[u.rol],
+          rolTexto: u.rol === 'ADMIN_RH' ? 'Administrador' : textoPlantilla(u.plantilla),
           alcance,
-          sinAreas: u.rol === 'JEFE_AREA' && u.areas.length === 0,
+          sinAreas,
           estado,
           estadoTexto: sinActivar ? 'Sin activar' : ESTADO[estado].texto,
           estadoClase: ESTADO[estado].clase,
@@ -189,19 +221,146 @@ export class UsuariosPagina implements OnInit {
 
   protected readonly rolElegido = computed(() => this.valores().rol);
 
+  // ---------- Permisos y alcance (usuario con permisos) ----------
+  protected readonly grupos = GRUPOS_PERMISOS;
+  protected readonly plantillasLista = PLANTILLAS;
+  protected readonly plantilla = signal<Plantilla>('JEFE_AREA');
+  protected readonly permisos = signal<Set<Permiso>>(new Set(PERMISOS_PLANTILLA.JEFE_AREA));
+  protected readonly alcance = signal<Alcance>('AREAS');
+  protected readonly sucursalesElegidas = signal<Set<number>>(new Set());
+  /** La plantilla con la que abrió el panel: si cambia permisos sueltos se avisa que queda personalizado. */
+  protected readonly personalizado = computed(() => this.plantilla() === 'PERSONALIZADO');
+
+  protected readonly gruposVista = computed(() =>
+    this.grupos.map((g) => ({
+      ...g,
+      activos: g.permisos.filter((p) => this.permisos().has(p.id)).length,
+    })),
+  );
+
+  /** Cuántas personas verá con el alcance elegido (sin contarse a sí mismo). */
+  protected readonly personasVera = computed(() => {
+    const yo = Number(this.valores().empleadoId) || null;
+    const activos = this.empleados().filter((e) => e.activo && e.empleadoId !== yo);
+    switch (this.alcance()) {
+      case 'TODO':
+        return activos.length;
+      case 'SUCURSALES':
+        return activos.filter((e) => this.sucursalesElegidas().has(e.sucursalId)).length;
+      default: {
+        if (!yo) {
+          return 0;
+        }
+        const ids = new Set(this.areas().filter((a) => a.activo && a.jefeEmpleadoId === yo).map((a) => a.areaId));
+        return activos.filter((e) => (e.areaId !== null && ids.has(e.areaId)) || e.jefeId === yo).length;
+      }
+    }
+  });
+
+  protected tienePermiso(p: Permiso): boolean {
+    return this.permisos().has(p);
+  }
+
+  protected elegirPlantilla(p: Plantilla): void {
+    this.plantilla.set(p);
+    if (p !== 'PERSONALIZADO') {
+      this.permisos.set(new Set(this.plantillasServidor()[p] ?? PERMISOS_PLANTILLA[p]));
+    }
+  }
+
+  /** Prende o apaga un permiso; arrastra lo que necesita (o lo que dependía de él) y recalcula la plantilla. */
+  protected alternarPermiso(p: Permiso): void {
+    const s = new Set(this.permisos());
+    if (s.has(p)) {
+      s.delete(p);
+      for (const [hijo, padre] of Object.entries(REQUIERE)) {
+        if (padre === p) {
+          s.delete(hijo as Permiso);
+        }
+      }
+    } else {
+      s.add(p);
+      const padre = REQUIERE[p];
+      if (padre) {
+        s.add(padre);
+      }
+    }
+    this.permisos.set(s);
+    this.plantilla.set(this.plantillaDe(s));
+  }
+
+  protected requiereDe(p: Permiso): string {
+    const padre = REQUIERE[p];
+    if (!padre) {
+      return '';
+    }
+    const t = this.grupos.flatMap((g) => g.permisos).find((x) => x.id === padre);
+    return t ? `Incluye “${t.texto.toLowerCase()}”.` : '';
+  }
+
+  protected elegirAlcance(a: Alcance): void {
+    this.alcance.set(a);
+  }
+
+  protected alternarSucursal(id: number): void {
+    const s = new Set(this.sucursalesElegidas());
+    if (s.has(id)) {
+      s.delete(id);
+    } else {
+      s.add(id);
+    }
+    this.sucursalesElegidas.set(s);
+  }
+
+  protected sucursalElegida(id: number): boolean {
+    return this.sucursalesElegidas().has(id);
+  }
+
+  private plantillaDe(s: Set<Permiso>): Plantilla {
+    for (const [nombre, lista] of Object.entries(this.plantillasServidor())) {
+      if (lista.length === s.size && lista.every((x) => s.has(x))) {
+        return nombre as Plantilla;
+      }
+    }
+    return 'PERSONALIZADO';
+  }
+
+  private cargarPermisos(u: UsuarioPanel | null): void {
+    if (!u || u.rol === 'ADMIN_RH') {
+      this.plantilla.set('JEFE_AREA');
+      this.permisos.set(new Set(this.plantillasServidor()['JEFE_AREA'] ?? PERMISOS_PLANTILLA.JEFE_AREA));
+      this.alcance.set('AREAS');
+      this.sucursalesElegidas.set(new Set());
+      return;
+    }
+    this.permisos.set(new Set(u.permisos));
+    this.plantilla.set(u.plantilla && u.plantilla !== 'ADMINISTRADOR' ? u.plantilla : this.plantillaDe(new Set(u.permisos)));
+    this.alcance.set(u.alcance ?? 'AREAS');
+    this.sucursalesElegidas.set(new Set(u.sucursales ?? []));
+  }
+
   ngOnInit(): void {
     this.form.valueChanges.subscribe(() => this.valores.set(this.form.getRawValue()));
     void this.cargar();
-    void Promise.allSettled([this.empleadoApi.buscar(undefined, null), this.configApi.areas()]).then(([e, a]) => {
+    void Promise.allSettled([
+      this.empleadoApi.buscar(undefined, null),
+      this.configApi.areas(),
+      this.configApi.sucursales(),
+      this.api.plantillas(),
+    ]).then(([e, a, s, p]) => {
       if (e.status === 'fulfilled') this.empleados.set(e.value);
       if (a.status === 'fulfilled') this.areas.set(a.value);
+      if (s.status === 'fulfilled') this.sucursalesCat.set(s.value.filter((x) => x.activo));
+      if (p.status === 'fulfilled') this.plantillasServidor.set(p.value);
     });
   }
 
   private async cargar(): Promise<void> {
     this.cargando.set(true);
     try {
-      this.usuarios.set(await this.api.listar());
+      const [lista, titular] = await Promise.all([this.api.listar(), this.api.titular()]);
+      this.usuarios.set(lista);
+      this.titular.set(titular);
       this.ahora.set(Date.now());
     } catch (err) {
       this.avisos.error(err);
@@ -223,6 +382,7 @@ export class UsuariosPagina implements OnInit {
   protected nuevo(): void {
     this.editando.set(null);
     this.form.reset({ rol: 'JEFE_AREA', empleadoId: 0, correo: '' });
+    this.cargarPermisos(null);
     this.limpiarErrores();
     this.panelAbierto.set(true);
   }
@@ -230,6 +390,7 @@ export class UsuariosPagina implements OnInit {
   protected editar(u: UsuarioPanel): void {
     this.editando.set(u);
     this.form.reset({ rol: u.rol, empleadoId: u.empleadoId ?? 0, correo: u.correo });
+    this.cargarPermisos(u);
     this.limpiarErrores();
     this.panelAbierto.set(true);
   }
@@ -238,8 +399,18 @@ export class UsuariosPagina implements OnInit {
     this.panelAbierto.set(false);
   }
 
+  /** El titular solo lo edita él mismo; los administradores, solo el titular les cambia el rol. */
+  protected readonly bloqueadoPorTitular = computed(() => {
+    const u = this.editando();
+    return !!u && u.titular && !u.esYo;
+  });
+  protected readonly rolBloqueado = computed(() => {
+    const u = this.editando();
+    return !!u && (u.esYo || (u.rol === 'ADMIN_RH' && this.limitadoPorTitular()));
+  });
+
   protected elegirRol(rol: RolPanel): void {
-    if (this.editando()?.esYo) {
+    if (this.rolBloqueado()) {
       return;
     }
     this.form.controls.rol.setValue(rol);
@@ -256,7 +427,8 @@ export class UsuariosPagina implements OnInit {
 
   protected invalido(campo: 'correo' | 'empleadoId'): boolean {
     if (campo === 'empleadoId') {
-      return (this.form.controls.empleadoId.touched && this.rolElegido() === 'JEFE_AREA' && !Number(this.valores().empleadoId))
+      return (this.form.controls.empleadoId.touched && this.rolElegido() === 'JEFE_AREA' && this.alcance() === 'AREAS'
+        && !Number(this.valores().empleadoId))
         || !!this.erroresCampo()['empleadoId'];
     }
     const c = this.form.controls.correo;
@@ -266,18 +438,33 @@ export class UsuariosPagina implements OnInit {
   protected async guardar(): Promise<void> {
     const v = this.form.getRawValue();
     const empleadoId = Number(v.empleadoId) || null;
-    if (this.form.invalid || (v.rol === 'JEFE_AREA' && !empleadoId)) {
+    const conPermisos = v.rol === 'JEFE_AREA';
+    if (this.form.invalid || (conPermisos && this.alcance() === 'AREAS' && !empleadoId)) {
       this.form.markAllAsTouched();
+      return;
+    }
+    if (conPermisos && this.permisos().size === 0) {
+      this.errorForm.set('Elige al menos un permiso.');
+      return;
+    }
+    if (conPermisos && this.alcance() === 'SUCURSALES' && this.sucursalesElegidas().size === 0) {
+      this.errorForm.set('Elige al menos una sucursal.');
       return;
     }
     const actual = this.editando();
     if (actual && actual.rol === 'ADMIN_RH' && v.rol === 'JEFE_AREA'
-      && !confirm(`¿Quitarle a ${actual.correo} el acceso completo? Quedará como jefe de área y tendrá que volver a entrar.`)) {
+      && !confirm(`¿Quitarle a ${actual.correo} el acceso completo? Quedará solo con los permisos que elegiste y tendrá que volver a entrar.`)) {
       return;
     }
     this.guardando.set(true);
     this.limpiarErrores();
-    const body = { correo: v.correo.trim().toLowerCase(), rol: v.rol, empleadoId };
+    const body: UsuarioRequest = { correo: v.correo.trim().toLowerCase(), rol: v.rol, empleadoId };
+    if (conPermisos) {
+      body.plantilla = this.plantilla();
+      body.permisos = [...this.permisos()];
+      body.alcance = this.alcance();
+      body.sucursales = this.alcance() === 'SUCURSALES' ? [...this.sucursalesElegidas()] : [];
+    }
     try {
       if (actual) {
         const r = await this.api.actualizar(actual.usuarioId, body);
@@ -348,6 +535,71 @@ export class UsuariosPagina implements OnInit {
     } else if (f.estado === 'INACTIVO') {
       void this.cambiarEstado(f.u);
     }
+  }
+
+  // ---------- Titular de la cuenta ----------
+
+  protected abrirTransferir(): void {
+    const c = this.candidatosTitular();
+    this.transferirA.set(c.length === 1 ? c[0].usuarioId : 0);
+    this.transferirPassword.set('');
+    this.transferirError.set('');
+    this.transferirAbierto.set(true);
+  }
+
+  protected async transferir(): Promise<void> {
+    if (!this.transferirA()) {
+      this.transferirError.set('Elige al administrador que será el titular.');
+      return;
+    }
+    if (!this.transferirPassword()) {
+      this.transferirError.set('Escribe tu contraseña para confirmar.');
+      return;
+    }
+    this.transferirError.set('');
+    await this.accion(async () => {
+      try {
+        const r = await this.api.transferirTitular(this.transferirA(), this.transferirPassword());
+        this.titular.set(r.data!);
+        this.transferirAbierto.set(false);
+        this.avisos.ok(mensajeDe(r, 'Solicitud enviada.'));
+        await this.cargar();
+      } catch (err) {
+        this.transferirError.set(err instanceof UiApiError ? err.message : 'No se pudo enviar la solicitud.');
+      } finally {
+        this.transferirPassword.set('');
+      }
+    });
+  }
+
+  protected async cancelarTransferencia(): Promise<void> {
+    await this.accion(async () => {
+      const r = await this.api.cancelarTransferencia();
+      this.titular.set(r.data!);
+      this.avisos.ok(mensajeDe(r, 'Transferencia cancelada.'));
+      await this.cargar();
+    });
+  }
+
+  protected async responderTitular(acepta: boolean): Promise<void> {
+    if (acepta && !confirm('¿Aceptas ser el titular de la cuenta? Responderás por ella: plan, facturación y datos de la empresa.')) {
+      return;
+    }
+    this.respondiendo.set(true);
+    try {
+      const r = await this.api.responderTitular(acepta);
+      this.titular.set(r.data!);
+      this.avisos.ok(mensajeDe(r, acepta ? 'Ahora eres el titular.' : 'Rechazaste la titularidad.'));
+      await this.cargar();
+    } catch (err) {
+      this.avisos.error(err);
+    } finally {
+      this.respondiendo.set(false);
+    }
+  }
+
+  protected desdeTexto(iso: string | null): string {
+    return iso ? FECHA.format(new Date(iso)) : '';
   }
 
   protected bloqueado(u: UsuarioPanel): boolean {

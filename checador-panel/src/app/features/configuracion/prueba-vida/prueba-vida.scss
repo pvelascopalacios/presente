@@ -1,0 +1,120 @@
+.intro {
+  margin: 6px 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--c-texto-2);
+}
+
+.opciones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--c-borde);
+  border-radius: var(--r-control);
+  background: var(--c-superficie);
+  text-align: left;
+  font: inherit;
+  color: var(--c-texto);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--c-borde-2);
+  }
+
+  &--elegida {
+    border: 2px solid var(--c-info);
+    background: var(--c-info-fondo);
+    padding: 11px 13px;
+  }
+}
+
+.radio {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--c-borde-2);
+  background: var(--c-superficie);
+
+  .opcion--elegida & {
+    border: 6px solid var(--c-info);
+  }
+}
+
+.opcion-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: 15px;
+  }
+
+  span {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--c-texto-suave);
+  }
+}
+
+.nota {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--c-texto-suave);
+
+  &--arriba {
+    margin-top: 2px;
+  }
+}
+
+.sub {
+  margin: 22px 0 0;
+  font: 700 15px var(--f-titulo);
+  color: var(--c-texto);
+}
+
+.sucursales {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.sucursal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-linea);
+
+  select {
+    min-height: 36px;
+    max-width: 60%;
+    padding: 0 10px;
+    border-radius: var(--r-control);
+    border: 1px solid var(--c-borde-2);
+    background: var(--c-superficie);
+    color: var(--c-texto);
+    font: 500 13px var(--f-texto);
+  }
+}
+
+.sucursal-nombre {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.limite {
+  padding-top: 12px;
+  border-top: 1px solid var(--c-linea);
+}

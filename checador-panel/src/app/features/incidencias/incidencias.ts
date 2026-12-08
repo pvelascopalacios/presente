@@ -106,7 +106,10 @@ export class IncidenciasPagina implements OnInit {
     return s && d != null && this.tipoElegido()?.descuentaVacaciones ? s.disponibles - d : null;
   });
 
-  protected readonly textoBoton = computed(() => (this.auth.esRh() ? 'Registrar (queda aprobada)' : 'Enviar solicitud a RH'));
+  /** Puede aprobar: lo que registre queda aprobado y ve los botones de aprobar y rechazar. */
+  protected readonly aprueba = computed(() => !this.auth.esContador() && this.auth.puede('INCIDENCIAS_APROBAR'));
+  protected readonly registra = computed(() => !this.auth.esContador() && this.auth.puede('INCIDENCIAS_REGISTRAR'));
+  protected readonly textoBoton = computed(() => (this.aprueba() ? 'Registrar (queda aprobada)' : 'Enviar solicitud'));
 
   protected readonly filas = computed(() => {
     const q = this.busqueda().trim().toLowerCase();
@@ -118,7 +121,7 @@ export class IncidenciasPagina implements OnInit {
       estadoClase: ESTADO[i.estado].clase,
       fechas: periodo(i.fechaInicio, i.fechaFin),
       detalleTipo: i.folio ? `Folio ${i.folio}` : i.conGoce ? 'Con goce' : 'Sin goce',
-        cancelable: i.estado === 'APROBADA' ? this.auth.esRh() : i.estado === 'SOLICITADA',
+        cancelable: i.estado === 'APROBADA' ? this.aprueba() : i.estado === 'SOLICITADA' && (this.aprueba() || this.registra()),
         tono: this.tono(i),
       }));
   });
@@ -197,7 +200,7 @@ export class IncidenciasPagina implements OnInit {
       estadoTexto: ESTADO[i.estado].texto,
       estadoClase: ESTADO[i.estado].clase,
       tono: this.tono(i),
-      cancelable: i.estado === 'APROBADA' ? this.auth.esRh() : i.estado === 'SOLICITADA',
+      cancelable: i.estado === 'APROBADA' ? this.aprueba() : i.estado === 'SOLICITADA' && (this.aprueba() || this.registra()),
     };
   });
 
@@ -421,7 +424,7 @@ export class IncidenciasPagina implements OnInit {
 
   /** Saldo de vacaciones de cada empleado con vacaciones por aprobar. */
   private async cargarSaldosPendientes(pendientes: Incidencia[]): Promise<void> {
-    if (!this.auth.esRh()) {
+    if (!this.aprueba()) {
       return;
     }
     const ids = [...new Set(pendientes.filter((i) => this.tono(i) === 'vac').map((i) => i.empleadoId))];

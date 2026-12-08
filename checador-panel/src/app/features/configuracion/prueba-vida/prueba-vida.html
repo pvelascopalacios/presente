@@ -1,0 +1,53 @@
+<section class="tarjeta" aria-labelledby="pv-titulo">
+  <h2 id="pv-titulo" class="tarjeta-titulo">Prueba de vida</h2>
+  <p class="intro">
+    Al checar con rostro, la tablet o el celular pide un gesto al azar: parpadear dos veces o sonreír.
+    Así una foto impresa, una foto en otro celular o un video grabado no sirven para checar por alguien más.
+    Funciona sin internet y no tiene costo por checada.
+  </p>
+
+  @if (datos(); as d) {
+    <div class="opciones" role="radiogroup" aria-label="Cuándo pedir la prueba de vida">
+      @for (o of opciones; track o.id) {
+        <button type="button" role="radio" class="opcion" [class.opcion--elegida]="d.modo === o.id"
+                [attr.aria-checked]="d.modo === o.id" [disabled]="guardando()" (click)="elegir(o.id)">
+          <span class="radio" aria-hidden="true"></span>
+          <span class="opcion-texto">
+            <strong>{{ o.titulo }}</strong>
+            <span>{{ o.texto }}</span>
+          </span>
+        </button>
+      }
+    </div>
+
+    <p class="nota">
+      Si alguien no pasa la prueba, puede reintentar o checar con su PIN; con PIN la checada queda <strong>por revisar</strong>.
+      El intento fallido queda con su foto en Checadas → <strong>No se registraron</strong>, marcado como «Posible foto».
+    </p>
+
+    @if (d.sucursales.length > 1) {
+      <h3 class="sub">Por sucursal</h3>
+      <p class="nota nota--arriba">Si una sucursal necesita algo distinto (por ejemplo, «Siempre» donde ha habido fraude).</p>
+      <div class="sucursales">
+        @for (s of d.sucursales; track s.sucursalId) {
+          <div class="sucursal">
+            <span class="sucursal-nombre">{{ s.nombre }}</span>
+            <select [attr.aria-label]="'Prueba de vida en ' + s.nombre" [disabled]="guardando()" (change)="elegirSucursal(s.sucursalId, $event)">
+              <option value="EMPRESA" [selected]="s.modo === null">Como la empresa ({{ titulo(d.modo) }})</option>
+              @for (o of opciones; track o.id) {
+                <option [value]="o.id" [selected]="s.modo === o.id">{{ o.titulo }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+    }
+
+    <p class="nota limite">
+      Detiene fotos y videos. Una máscara 3D muy elaborada requiere cámaras con sensor de profundidad.
+      Las tablets toman el cambio en unos minutos; los equipos con una versión anterior de la app siguen checando solo con rostro.
+    </p>
+  } @else {
+    <p class="nota">Cargando…</p>
+  }
+</section>

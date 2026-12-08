@@ -1,3 +1,6 @@
+import { AbstractControl, ValidationErrors } from '@angular/forms';
+import { FiscalApi } from '../../../core/data/fiscal.api';
+import { nssValido } from '../../../core/models/fiscal.models';
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { mensajeDe } from '../../../core/api/api-http.service';
@@ -17,7 +20,10 @@ type CampoEmpleado =
   | 'telefono'
   | 'fechaIngreso'
   | 'sucursalId'
-  | 'pin';
+  | 'pin'
+  | 'nss'
+  | 'curp'
+  | 'rfc';
 
 /** Formulario de alta y edición de empleado (va dentro de una ventana modal). */
 @Component({
@@ -30,6 +36,7 @@ export class EmpleadoForm implements OnInit {
   private readonly api = inject(EmpleadoApi);
   private readonly panelApi = inject(PanelApi);
   private readonly avisos = inject(AvisoService);
+  private readonly fiscalApi = inject(FiscalApi);
 
   /** null = alta. */
   readonly empleado = input<Empleado | null>(null);
@@ -60,6 +67,19 @@ export class EmpleadoForm implements OnInit {
     jefeId: [0],
     metodoChecada: ['FACIAL' as MetodoChecada],
     pin: ['', Validators.pattern(/^[0-9]{4,6}$/)],
+    registroPatronalId: [0],
+    nss: ['', nssValidator],
+    curp: ['', Validators.pattern(/^$|^[A-Za-z][AEIOUXaeioux][A-Za-z]{2}\d{6}[HMXhmx][A-Za-z]{5}[A-Za-z0-9]\d$/)],
+    rfc: ['', Validators.pattern(/^$|^[A-Za-zÑñ&]{4}\d{6}[A-Za-z0-9]{3}$/)],
+  });
+
+  /** Registros patronales activos y el que toma de su sucursal. */
+  protected readonly registros = signal<{ id: number; clave: string; razon: string }[]>([]);
+  private readonly sucursalElegida = signal(0);
+  protected readonly registroDeSucursal = computed(() => {
+    const s = this.sucursales().find((x) => x.sucursalId === this.sucursalElegida());
+    const r = s?.registroPatronalId ? this.registros().find((x) => x.id === s.registroPatronalId) : null;
+    return r ? `${r.clave} · ${r.razon}` : null;
   });
 
   ngOnInit(): void {
@@ -78,10 +98,16 @@ export class EmpleadoForm implements OnInit {
         puestoId: e.puestoId ?? 0,
         jefeId: e.jefeId ?? 0,
         metodoChecada: e.metodoChecada,
+        registroPatronalId: e.registroPatronalId ?? 0,
+        nss: e.nss ?? '',
+        curp: e.curp ?? '',
+        rfc: e.rfc ?? '',
       });
     } else {
       this.form.controls.pin.addValidators(Validators.required);
     }
+    this.sucursalElegida.set(this.form.controls.sucursalId.value);
+    this.form.controls.sucursalId.valueChanges.subscribe((v) => this.sucursalElegida.set(Number(v)));
     void this.cargarCatalogos();
   }
 
@@ -104,6 +130,10 @@ export class EmpleadoForm implements OnInit {
       puestoId: v.puestoId || null,
       jefeId: v.jefeId || null,
       metodoChecada: v.metodoChecada,
+      registroPatronalId: Number(v.registroPatronalId) || null,
+      nss: v.nss.replace(/[\s-]/g, '') || null,
+      curp: v.curp.trim().toUpperCase() || null,
+      rfc: v.rfc.trim().toUpperCase() || null,
     };
     this.enviando.set(true);
     this.error.set(null);
@@ -154,6 +184,12 @@ export class EmpleadoForm implements OnInit {
       if (!this.empleado() && s.length === 1) {
         this.form.patchValue({ sucursalId: s[0].sucursalId });
       }
+      const fis = await this.fiscalApi.listar().catch(() => []);
+      this.registros.set(
+        fis.filter((r) => r.activo).flatMap((r) =>
+          r.registros.filter((x) => x.activo).map((x) => ({ id: x.registroPatronalId, clave: x.clave, razon: r.nombre })),
+        ),
+      );
     } catch (e) {
       this.avisos.error(e);
     }
@@ -169,4 +205,13 @@ const MENSAJES: Partial<Record<string, string>> = {
   fechaIngreso: 'Indica la fecha de ingreso.',
   sucursalId: 'Elige la sucursal.',
   pin: 'El PIN debe tener de 4 a 6 dígitos.',
+  nss: 'El NSS son 11 números y el último debe cuadrar; revisa que esté bien escrito.',
+  curp: 'La CURP son 18 caracteres.',
+  rfc: 'El RFC de persona son 13 caracteres.',
 };
+
+/** NSS opcional: vacío o 11 dígitos con su dígito verificador. */
+function nssValidator(c: AbstractControl): ValidationErrors | null {
+  const v = String(c.value ?? '').replace(/[\s-]/g, '');
+  return v === '' || nssValido(v) ? null : { nss: true };
+}

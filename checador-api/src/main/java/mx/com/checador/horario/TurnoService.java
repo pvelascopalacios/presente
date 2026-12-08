@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -102,9 +103,7 @@ public class TurnoService {
     }
 
     private static List<Integer> aplicar(Turno t, TurnoRequest req) {
-        if (req.horaEntrada().equals(req.horaSalida())) {
-            throw BusinessException.badRequest("La hora de entrada y la de salida no pueden ser iguales.");
-        }
+        // Entrada y salida a la misma hora = turno de 24 horas (sale al día siguiente).
         List<Integer> dias = new TreeSet<>(req.diasLaborables()).stream().toList();
         if (dias.size() != req.diasLaborables().size()) {
             throw BusinessException.badRequest("Un día aparece repetido en los días laborables.");
@@ -113,14 +112,103 @@ public class TurnoService {
             throw BusinessException.unprocessable("El turno necesita al menos un día de descanso a la semana (art. 69 LFT).");
         }
         t.setNombre(req.nombre().trim());
-        t.setHoraEntrada(req.horaEntrada());
-        t.setHoraSalida(req.horaSalida());
         t.setToleranciaMin(req.toleranciaMin().shortValue());
         t.setComidaMin(req.comidaMin().shortValue());
-        if (t.minutosJornada() <= 0) {
+        aplicarHorario(t, req);
+        if (!t.porSemana() && t.minutosJornada() <= 0) {
             throw BusinessException.badRequest("El tiempo de comida es mayor o igual que la jornada.");
         }
+        aplicarComida(t, req);
         return dias;
+    }
+
+    /**
+     * Fijo: entrada y salida. Flexible por día: rango de entrada y horas; la salida de referencia es el fin del
+     * rango más las horas y la comida. Flexible por semana: horas a la semana; ventana de referencia 06:00–22:00
+     * (solo para el tablero y el aviso de equipos).
+     */
+    private static void aplicarHorario(Turno t, TurnoRequest req) {
+        String tipo = req.horarioTipo() == null ? "FIJO" : req.horarioTipo();
+        t.setHorarioTipo(tipo);
+        switch (tipo) {
+            case "DIA" -> {
+                if (req.horaEntrada() == null || req.entradaHasta() == null) {
+                    throw BusinessException.badRequest("Indica entre qué horas se puede entrar.");
+                }
+                if (req.entradaHasta().isBefore(req.horaEntrada())) {
+                    throw BusinessException.badRequest("La hora final del rango de entrada debe ser después de la inicial.");
+                }
+                if (req.minutosDia() == null) {
+                    throw BusinessException.badRequest("Indica cuántas horas se trabajan al día.");
+                }
+                t.setHoraEntrada(req.horaEntrada());
+                t.setEntradaHasta(req.entradaHasta());
+                t.setMinutosDia(req.minutosDia().shortValue());
+                t.setMinutosSemana(null);
+                t.setHoraSalida(req.entradaHasta().plusMinutes(req.minutosDia() + t.getComidaMin()));
+                t.setToleranciaMin((short) 0);
+            }
+            case "SEMANA" -> {
+                if (req.minutosSemana() == null) {
+                    throw BusinessException.badRequest("Indica cuántas horas se trabajan a la semana.");
+                }
+                t.setMinutosSemana(req.minutosSemana().shortValue());
+                t.setMinutosDia(null);
+                t.setEntradaHasta(null);
+                t.setHoraEntrada(LocalTime.of(6, 0));
+                t.setHoraSalida(LocalTime.of(22, 0));
+                t.setToleranciaMin((short) 0);
+            }
+            default -> {
+                if (req.horaEntrada() == null || req.horaSalida() == null) {
+                    throw BusinessException.badRequest("Indica la hora de entrada y de salida.");
+                }
+                t.setHoraEntrada(req.horaEntrada());
+                t.setHoraSalida(req.horaSalida());
+                t.setEntradaHasta(null);
+                t.setMinutosDia(null);
+                t.setMinutosSemana(null);
+            }
+        }
+    }
+
+    /** Comida checada: rango de salida a comer dentro del turno. Null en el modo = no cambia. */
+    private static void aplicarComida(Turno t, TurnoRequest req) {
+        if (req.comidaModo() == null) {
+            return;
+        }
+        if (req.comidaToleranciaMin() != null) {
+            t.setComidaToleranciaMin(req.comidaToleranciaMin().shortValue());
+        }
+        if ("FIJA".equals(req.comidaModo())) {
+            t.setComidaModo("FIJA");
+            // El rango se conserva por si la vuelven a activar.
+            if (req.comidaDesde() != null && req.comidaHasta() != null) {
+                t.setComidaDesde(req.comidaDesde());
+                t.setComidaHasta(req.comidaHasta());
+            }
+            return;
+        }
+        if (req.comidaDesde() == null || req.comidaHasta() == null) {
+            throw BusinessException.badRequest("Indica entre qué horas se sale a comer.");
+        }
+        if (t.getComidaMin() == null || t.getComidaMin() <= 0) {
+            throw BusinessException.badRequest("Para checar la comida, indica cuántos minutos dura.");
+        }
+        boolean cruza = !t.getHoraSalida().isAfter(t.getHoraEntrada());
+        if (cruza) {
+            throw BusinessException.unprocessable(
+                    "La comida checada todavía no está disponible para turnos que terminan al día siguiente.");
+        }
+        if (!req.comidaDesde().isBefore(req.comidaHasta())) {
+            throw BusinessException.badRequest("La hora inicial del rango de comida debe ser antes que la final.");
+        }
+        if (req.comidaDesde().isBefore(t.getHoraEntrada()) || !req.comidaDesde().isBefore(t.getHoraSalida())) {
+            throw BusinessException.badRequest("El rango de comida debe empezar dentro del horario del turno.");
+        }
+        t.setComidaModo("CHECADA");
+        t.setComidaDesde(req.comidaDesde());
+        t.setComidaHasta(req.comidaHasta());
     }
 
     /**
@@ -139,7 +227,7 @@ public class TurnoService {
         }
         List<String> avisos = new ArrayList<>();
         TipoJornada tipo = t.tipoJornada();
-        if (t.minutosJornada() > tipo.maxMinutosDia()) {
+        if (!t.porSemana() && t.minutosJornada() > tipo.maxMinutosDia()) {
             long sobra = t.minutosJornada() - tipo.maxMinutosDia();
             avisos.add("Jornada " + tipo.etiqueta().toLowerCase() + ": el máximo legal es de "
                     + BigDecimal.valueOf(tipo.maxMinutosDia()).divide(BigDecimal.valueOf(60), 1, RoundingMode.HALF_UP)
@@ -174,13 +262,16 @@ public class TurnoService {
     }
 
     private static BigDecimal horasSemana(Turno t, List<Integer> dias) {
-        return BigDecimal.valueOf(t.minutosJornada() * dias.size())
+        long minutos = t.porSemana() ? t.getMinutosSemana() : t.minutosJornada() * dias.size();
+        return BigDecimal.valueOf(minutos)
                 .divide(BigDecimal.valueOf(60), 1, RoundingMode.HALF_UP);
     }
 
     private static TurnoDto dto(Turno t, List<Integer> dias) {
         return new TurnoDto(t.getTurnoId(), t.getNombre(), t.getHoraEntrada(), t.getHoraSalida(), t.getCruzaMedianoche(),
                 t.getToleranciaMin(), t.getComidaMin(), t.minutosJornada(), t.tipoJornada().name(),
-                t.tipoJornada().maxMinutosDia(), horasSemana(t, dias), dias, t.getActivo());
+                t.tipoJornada().maxMinutosDia(), horasSemana(t, dias), dias, t.getActivo(),
+                t.getComidaModo(), t.getComidaToleranciaMin(), t.getComidaDesde(), t.getComidaHasta(),
+                t.getHorarioTipo(), t.getEntradaHasta(), t.getMinutosDia(), t.getMinutosSemana(), t.horario());
     }
 }

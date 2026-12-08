@@ -1,3 +1,4 @@
+import { Permiso } from './permisos';
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Rol } from './auth.models';
@@ -35,4 +36,18 @@ export const rolGuard: CanActivateFn = (route) => {
 export const invitadoGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   return (await auth.asegurarSesion()) ? inject(Router).parseUrl('/') : true;
+};
+
+/**
+ * Requiere el permiso de data.permiso (o alguno de la lista). Sin él, a su pantalla de inicio.
+ * El administrador pasa siempre; el contador, con los de nómina.
+ */
+export const permisoGuard: CanActivateFn = (route) => {
+  const auth = inject(AuthService);
+  const pedido = route.data?.['permiso'] as Permiso | Permiso[] | undefined;
+  const lista = pedido === undefined ? [] : Array.isArray(pedido) ? pedido : [pedido];
+  if (lista.length === 0 || lista.some((p) => auth.puede(p))) {
+    return true;
+  }
+  return inject(Router).parseUrl('/' + auth.inicio());
 };

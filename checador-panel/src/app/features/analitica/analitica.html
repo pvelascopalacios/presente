@@ -1,0 +1,268 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Meses cerrados{{ rango() ? ': ' + rango() : '' }}</div>
+      <h1 class="pagina-titulo">Analítica</h1>
+    </div>
+    <button type="button" class="btn" [disabled]="!datos() || sinDatos()" (click)="exportar()">
+      <app-consola-icono nombre="descargar" [tamano]="16" /> Exportar CSV
+    </button>
+  </header>
+
+  <section class="tarjeta filtros" aria-label="Filtros">
+    <div class="campo">
+      <label for="a-per">Periodo</label>
+      <select id="a-per" (change)="cambiar('periodo', $event)">
+        @for (p of periodos; track p.id) {
+          <option [value]="p.id" [selected]="filtro().periodo === p.id">{{ p.texto }}</option>
+        }
+      </select>
+    </div>
+    <div class="campo">
+      <label for="a-suc">Sucursal</label>
+      <select id="a-suc" (change)="cambiar('sucursalId', $event)">
+        <option [value]="0" [selected]="!filtro().sucursalId">Todas</option>
+        @for (s of sucursales(); track s.sucursalId) {
+          <option [value]="s.sucursalId" [selected]="filtro().sucursalId === s.sucursalId">{{ s.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="campo">
+      <label for="a-area">Área</label>
+      <select id="a-area" (change)="cambiar('areaId', $event)">
+        <option [value]="0" [selected]="!filtro().areaId">Todas</option>
+        @for (a of areas(); track a.areaId) {
+          <option [value]="a.areaId" [selected]="filtro().areaId === a.areaId">{{ a.nombre }}</option>
+        }
+      </select>
+    </div>
+    @if (razones().length > 1) {
+      <div class="campo">
+        <label for="a-rs">Razón social</label>
+        <select id="a-rs" (change)="cambiar('razonSocialId', $event)">
+          <option [value]="0" [selected]="!filtro().razonSocialId">Todas</option>
+          @for (r of razones(); track r.razonSocialId) {
+            <option [value]="r.razonSocialId" [selected]="filtro().razonSocialId === r.razonSocialId">{{ r.nombre }}</option>
+          }
+        </select>
+      </div>
+    }
+  </section>
+
+  @if (sucursalElegida() || areaElegida()) {
+    <div class="activos" aria-label="Filtros activos">
+      @if (sucursalElegida(); as s) {
+        <button type="button" class="chip-filtro" aria-pressed="true" (click)="quitar('sucursalId')">
+          {{ s }} <app-consola-icono nombre="cerrar" [tamano]="16" />
+        </button>
+      }
+      @if (areaElegida(); as a) {
+        <button type="button" class="chip-filtro" aria-pressed="true" (click)="quitar('areaId')">
+          {{ a }} <app-consola-icono nombre="cerrar" [tamano]="16" />
+        </button>
+      }
+    </div>
+  }
+
+  @if (cargando() && !datos()) {
+    <div class="tarjeta vacio">Calculando…</div>
+  } @else if (sinDatos()) {
+    <div class="tarjeta vacio">
+      <app-consola-icono nombre="grafica" [tamano]="28" />
+      <strong>Todavía no hay jornadas en este periodo</strong>
+      <span>La analítica se arma con las jornadas de meses cerrados. Prueba con otro periodo o quita filtros.</span>
+    </div>
+  } @else if (datos(); as d) {
+    <div class="contenido" [class.contenido--cargando]="cargando()">
+      <section class="kpis" aria-label="Resumen de {{ mesActual() }}">
+        <div class="kpi">
+          <span class="kpi-et">Puntualidad · {{ mesActual() }}</span>
+          <span class="kpi-v">{{ pct(d.resumen.actual.puntualidad) }}</span>
+          @if (deltaPuntualidad(); as x) {
+            <span class="kpi-d" [attr.data-tono]="x.tono">{{ x.texto }}</span>
+          }
+        </div>
+        <div class="kpi">
+          <span class="kpi-et">Retardos · {{ mesActual() }}</span>
+          <span class="kpi-v">{{ d.resumen.actual.retardos }}</span>
+          @if (deltaRetardos(); as x) {
+            <span class="kpi-d" [attr.data-tono]="x.tono">{{ x.texto }}</span>
+          }
+        </div>
+        <div class="kpi">
+          <span class="kpi-et">Faltas · {{ mesActual() }}</span>
+          <span class="kpi-v">{{ d.resumen.actual.faltas }}</span>
+          @if (deltaFaltas(); as x) {
+            <span class="kpi-d" [attr.data-tono]="x.tono">{{ x.texto }}</span>
+          }
+        </div>
+        <div class="kpi">
+          <span class="kpi-et">Horas extra · {{ mesActual() }}</span>
+          <span class="kpi-v">{{ horas(d.resumen.actual.minutosExtra) }}</span>
+          <span class="kpi-d" data-tono="neutro">
+            {{ d.resumen.actual.personasConExtra }} {{ d.resumen.actual.personasConExtra === 1 ? 'persona' : 'personas' }}
+          </span>
+        </div>
+      </section>
+
+      <div class="dos">
+        <section class="tarjeta grafica" aria-labelledby="g1">
+          <div class="tarjeta-cabeza">
+            <h2 id="g1" class="tarjeta-titulo">Retardos y faltas por mes</h2>
+            <div class="leyenda">
+              <span><i class="muestra muestra--retardo"></i>Retardos</span>
+              <span><i class="muestra muestra--falta"></i>Faltas</span>
+            </div>
+          </div>
+          <div #lienzo class="lienzo">
+          <svg [attr.viewBox]="'0 0 ' + ancho() + ' ' + alto" [attr.height]="alto" role="img"
+               [attr.aria-label]="'Retardos y faltas por mes'">
+            @for (m of marcasLineas(); track m.v) {
+              <line class="rejilla" [attr.x1]="izq" [attr.x2]="ancho() - 8" [attr.y1]="m.y" [attr.y2]="m.y" />
+              <text class="eje" [attr.x]="izq - 8" [attr.y]="m.y + 4" text-anchor="end">{{ m.v }}</text>
+            }
+            @for (x of ejeX(); track x.texto) {
+              <text class="eje" [attr.x]="x.x" [attr.y]="alto - 6" text-anchor="middle">{{ x.texto }}</text>
+            }
+            <path class="linea linea--retardo" [attr.d]="lineaRetardos()" />
+            <path class="linea linea--falta" [attr.d]="lineaFaltas()" />
+            @for (p of puntosRetardos(); track p.etiqueta) {
+              <circle class="punto punto--retardo" [attr.cx]="p.x" [attr.cy]="p.y" r="4">
+                <title>{{ p.etiqueta }}: {{ p.valor }} retardos</title>
+              </circle>
+            }
+            @for (p of puntosFaltas(); track p.etiqueta) {
+              <circle class="punto punto--falta" [attr.cx]="p.x" [attr.cy]="p.y" r="4">
+                <title>{{ p.etiqueta }}: {{ p.valor }} faltas</title>
+              </circle>
+            }
+          </svg>
+          </div>
+        </section>
+
+        <section class="tarjeta grafica" aria-labelledby="g2">
+          <div class="tarjeta-cabeza">
+            <h2 id="g2" class="tarjeta-titulo">Horas extra por mes</h2>
+          </div>
+          @if (sinExtra()) {
+            <p class="nota nota--vacia">Sin horas extra en el periodo.</p>
+          } @else {
+          <svg [attr.viewBox]="'0 0 ' + ancho() + ' ' + alto" [attr.height]="alto" role="img" [attr.aria-label]="'Horas extra por mes'">
+            @for (m of marcasExtra(); track m.v) {
+              <line class="rejilla" [attr.x1]="izq" [attr.x2]="ancho() - 8" [attr.y1]="m.y" [attr.y2]="m.y" />
+              <text class="eje" [attr.x]="izq - 8" [attr.y]="m.y + 4" text-anchor="end">{{ m.v }}</text>
+            }
+            @for (x of ejeX(); track x.texto) {
+              <text class="eje" [attr.x]="x.x" [attr.y]="alto - 6" text-anchor="middle">{{ x.texto }}</text>
+            }
+            @for (b of barras(); track b.etiqueta) {
+              <rect class="barra" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.ancho" [attr.height]="b.alto" [attr.rx]="b.alto < 8 ? b.alto / 2 : 4">
+                <title>{{ b.etiqueta }}: {{ b.valor }}</title>
+              </rect>
+            }
+          </svg>
+          }
+        </section>
+      </div>
+
+      <div class="dos">
+        <section class="tarjeta" aria-labelledby="g3">
+          <div class="tarjeta-cabeza">
+            <h2 id="g3" class="tarjeta-titulo">Por {{ tituloGrupo().toLowerCase() }} · {{ mesActual() }}</h2>
+            <div class="chips" role="group" aria-label="Agrupar por">
+              <button type="button" class="chip-filtro" [attr.aria-pressed]="filtro().agrupar === 'SUCURSAL'"
+                      (click)="agrupar('SUCURSAL')">Sucursal</button>
+              <button type="button" class="chip-filtro" [attr.aria-pressed]="filtro().agrupar === 'AREA'"
+                      (click)="agrupar('AREA')">Área</button>
+            </div>
+          </div>
+          @if (d.grupos.length === 0) {
+            <p class="nota">Sin jornadas en {{ mesActual() }}.</p>
+          } @else {
+            <div class="tabla" role="table">
+              <div class="fila fila--cabeza" role="row">
+                <span role="columnheader">{{ tituloGrupo() }}</span>
+                <span role="columnheader">Puntual</span>
+                <span role="columnheader">Retardos</span>
+                <span role="columnheader">Faltas</span>
+                <span role="columnheader">H. extra</span>
+              </div>
+              @for (g of d.grupos; track g.nombre) {
+                <button type="button" class="fila fila--boton" role="row" [class.fila--bajo]="bajo(g)"
+                        [disabled]="g.id === null || (filtro().agrupar === 'AREA' && filtro().areaId === g.id)"
+                        (click)="abrir(g)">
+                  <span role="cell" class="nombre">
+                    <strong>{{ g.nombre }}</strong>
+                    <small>{{ g.personas }} {{ g.personas === 1 ? 'persona' : 'personas' }}</small>
+                  </span>
+                  <span role="cell" class="num">{{ pct(g.puntualidad) }}</span>
+                  <span role="cell" class="num">{{ g.retardos }}</span>
+                  <span role="cell" class="num">{{ g.faltas }}</span>
+                  <span role="cell" class="num">{{ horas(g.minutosExtra) }}</span>
+                </button>
+              }
+            </div>
+            <p class="nota">En rojo: más de 3 puntos por debajo del promedio ({{ pct(promedio()) }}). Toca una fila para ver su detalle.</p>
+          }
+        </section>
+
+        <section class="tarjeta" aria-labelledby="g4">
+          <div class="tarjeta-cabeza">
+            <h2 id="g4" class="tarjeta-titulo">¿Cuándo llegan tarde?</h2>
+          </div>
+          @if (horasMapa().length === 0) {
+            <p class="nota">Sin retardos en el periodo.</p>
+          } @else {
+            <div class="mapa" [style.grid-template-columns]="columnasMapa()" role="table"
+                 aria-label="Retardos por día de la semana y hora de entrada">
+              <span role="columnheader"></span>
+              @for (h of horasMapa(); track h) {
+                <span class="mapa-hora" role="columnheader">{{ h }}:00</span>
+              }
+              @for (f of filasMapa(); track f.dia) {
+                <span class="mapa-dia" role="rowheader">{{ f.dia }}</span>
+                @for (c of f.celdas; track $index) {
+                  <span class="mapa-celda" role="cell" [attr.data-nivel]="c.nivel">{{ c.retardos || '' }}</span>
+                }
+              }
+            </div>
+            <p class="nota">Retardos de todo el periodo por día y hora de entrada del turno. Más oscuro, más retardos.</p>
+          }
+        </section>
+      </div>
+
+      <section class="tarjeta" aria-labelledby="g5">
+        <div class="tarjeta-cabeza">
+          <h2 id="g5" class="tarjeta-titulo">Personas a revisar · {{ mesActual() }}</h2>
+        </div>
+        @if (d.personas.length === 0) {
+          <p class="nota">Nadie tuvo retardos ni faltas en {{ mesActual() }}.</p>
+        } @else {
+          <div class="tabla tabla--personas" role="table">
+            <div class="fila fila--cabeza" role="row">
+              <span role="columnheader">Empleado</span>
+              <span role="columnheader">Retardos</span>
+              <span role="columnheader">Min. tarde</span>
+              <span role="columnheader">Faltas</span>
+            </div>
+            @for (p of d.personas; track p.empleadoId) {
+              <div class="fila" role="row">
+                <span role="cell" class="nombre">
+                  @if (verFichas()) {
+                    <a [routerLink]="['/empleados', p.empleadoId]"><strong>{{ p.nombre }}</strong></a>
+                  } @else {
+                    <strong>{{ p.nombre }}</strong>
+                  }
+                  <small>#{{ p.numero }}{{ p.sucursal ? ' · ' + p.sucursal : '' }}</small>
+                </span>
+                <span role="cell" class="num">{{ p.retardos }}</span>
+                <span role="cell" class="num">{{ p.minutosRetardo }}</span>
+                <span role="cell" class="num" [class.alerta]="p.faltas > 0">{{ p.faltas }}</span>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>

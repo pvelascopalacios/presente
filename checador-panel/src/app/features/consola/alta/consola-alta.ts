@@ -70,7 +70,7 @@ export class ConsolaAlta implements OnInit {
   protected readonly pasos: { n: Paso; texto: string }[] = [
     { n: 1, texto: 'Empresa' },
     { n: 2, texto: 'Plan' },
-    { n: 3, texto: 'Acceso RH' },
+    { n: 3, texto: 'Titular' },
   ];
   protected readonly opcionesPrueba = [0, 15, 30];
   private claveTocada = false;

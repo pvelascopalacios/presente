@@ -1,0 +1,157 @@
+<div class="barra">
+  <p class="secundario">Un ciclo de turnos que se repite solo. Las personas entran a un grupo y cada día les toca lo que marca el ciclo.</p>
+  <div class="barra-acciones">
+    @if (inactivos() > 0) {
+      <label class="check"><input type="checkbox" [checked]="verInactivos()" (change)="verInactivos.set(!verInactivos())"> Ver inactivos ({{ inactivos() }})</label>
+    }
+    <button type="button" class="btn btn--primario" (click)="nuevo()"><app-consola-icono nombre="nueva" [tamano]="17" /> Nuevo rol</button>
+  </div>
+</div>
+
+@if (cargando() && roles().length === 0) {
+  <div class="tarjeta esqueleto" aria-hidden="true"></div>
+} @else if (visibles().length === 0) {
+  <section class="tarjeta vacio">
+    <app-consola-icono nombre="reloj" [tamano]="26" />
+    <strong>Aún no hay roles rotativos</strong>
+    <span>Úsalos para vigilancia (24×48), fábricas con turnos que cambian cada semana o cualquier rol que se repite.</span>
+    <button type="button" class="btn btn--primario" (click)="nuevo()">Crear el primero</button>
+  </section>
+} @else {
+  <div class="lista">
+    @for (r of visibles(); track r.rolId) {
+      <button type="button" class="tarjeta rol" [class.rol--inactivo]="!r.activo" (click)="editar(r)">
+        <div class="rol-cabeza">
+          <strong>{{ r.nombre }}</strong>
+          @if (!r.activo) {
+            <span class="estado estado--neutro">Inactivo</span>
+          } @else if (r.tiene24Horas) {
+            <span class="estado estado--aviso">24 h</span>
+          }
+        </div>
+        <span class="secundario">{{ tipoTexto(r) }} · {{ gruposActivos(r) }} {{ gruposActivos(r) === 1 ? 'grupo' : 'grupos' }} · {{ r.personas }} {{ r.personas === 1 ? 'persona' : 'personas' }}</span>
+        <div class="ciclo-mini" aria-hidden="true">
+          @for (p of r.pasos; track p.posicion) {
+            <span [class]="p.turnoId ? 'mini mini--turno' : 'mini mini--descanso'" [title]="p.turno ?? 'Descanso'">{{ p.turno ? p.turno.charAt(0) : '·' }}</span>
+          }
+        </div>
+      </button>
+    }
+  </div>
+}
+
+<app-panel-lateral [titulo]="editando() ? editando()!.nombre : 'Nuevo rol rotativo'" ancho="600px" [abierto]="abierto()" (cerrado)="cerrar()">
+  <div class="editor">
+    <div class="campo">
+      <label for="rol-nombre">Nombre</label>
+      <input id="rol-nombre" type="text" maxlength="80" placeholder="Vigilancia 24×48" [value]="nombre()" (input)="nombre.set(valor($event))">
+    </div>
+
+    <fieldset class="bloque">
+      <legend>Cómo rota</legend>
+      <div class="opciones">
+        <button type="button" class="opcion" [class.elegida]="tipo() === 'DIAS'" (click)="elegirTipo('DIAS')">
+          <strong>Por días</strong><span>24×48, 24×24, 4×3…</span>
+        </button>
+        <button type="button" class="opcion" [class.elegida]="tipo() === 'SEMANAS'" (click)="elegirTipo('SEMANAS')">
+          <strong>Cambia cada semana</strong><span>Matutino → vespertino → nocturno</span>
+        </button>
+      </div>
+    </fieldset>
+
+    <fieldset class="bloque">
+      <legend>Ciclo <span class="leyenda-suave">(se repite)</span></legend>
+      @if (tipo() === 'DIAS') {
+        <div class="atajos">
+          <span class="secundario">Atajos:</span>
+          @for (a of atajos; track a.texto) {
+            <button type="button" class="chip-filtro" (click)="aplicarAtajo(a.trabaja, a.descansa)">{{ a.texto }}</button>
+          }
+        </div>
+      } @else {
+        <p class="nota">Cada semana va de lunes a domingo; los descansos de la semana son los del turno.</p>
+      }
+      <ol class="pasos">
+        @for (p of pasos(); track $index; let i = $index) {
+          <li class="paso" [class.paso--descanso]="p === null">
+            <span class="paso-n">{{ etiquetaPaso(i) }}</span>
+            <select [attr.aria-label]="etiquetaPaso(i)" (change)="cambiarPaso(i, valor($event))">
+              <option value="" [selected]="p === null">Descanso</option>
+              @for (t of turnosActivos(); track t.turnoId) {
+                <option [value]="t.turnoId" [selected]="p === t.turnoId">{{ t.nombre }} · {{ horario(t) }}</option>
+              }
+            </select>
+            <button type="button" class="btn btn--icono" aria-label="Quitar" [disabled]="pasos().length <= 1" (click)="quitarPaso(i)">×</button>
+          </li>
+        }
+      </ol>
+      <button type="button" class="btn btn--chico" (click)="agregarPaso()">+ Agregar {{ tipo() === 'DIAS' ? 'día' : 'semana' }}</button>
+      @if (hay24()) {
+        <div class="banda banda--aviso">Turno de 24 h: la ley marca 8 h diarias (7 de noche). Las horas de más se cuentan como extra en reportes y alertas.</div>
+      }
+      @if (sinDescanso()) {
+        <div class="banda banda--error">El ciclo necesita al menos un día de descanso (art. 69 LFT).</div>
+      }
+      @if (turnosActivos().length === 0) {
+        <div class="banda banda--aviso">Primero crea los turnos en la pestaña Turnos (para 24 h, pon la misma hora de entrada y salida).</div>
+      }
+    </fieldset>
+
+    <fieldset class="bloque">
+      <legend>Grupos</legend>
+      <p class="nota">{{ tipo() === 'DIAS' ? 'El día en que cada grupo está en el Día 1 del ciclo.' : 'La semana en que cada grupo está en la Semana 1 del ciclo.' }}</p>
+      <div class="grupos">
+        @for (g of grupos(); track $index; let i = $index) {
+          <div class="grupo" [class.grupo--inactivo]="!g.activo">
+            <input class="grupo-nombre" type="text" maxlength="30" [value]="g.nombre" aria-label="Nombre del grupo" (input)="cambiarGrupo(i, 'nombre', valor($event))">
+            <input type="date" [value]="g.fechaInicio" aria-label="Inicio del grupo" (change)="cambiarGrupo(i, 'fechaInicio', valor($event))">
+            <span class="secundario personas">{{ g.personas }} {{ g.personas === 1 ? 'persona' : 'personas' }}</span>
+            <button type="button" class="btn btn--chico" (click)="quitarGrupo(i)">{{ g.grupoId ? (g.activo ? 'Desactivar' : 'Activar') : 'Quitar' }}</button>
+          </div>
+        }
+      </div>
+      <button type="button" class="btn btn--chico" (click)="agregarGrupo()">+ Agregar grupo</button>
+    </fieldset>
+
+    <fieldset class="bloque">
+      <legend>Así queda la semana</legend>
+      <div class="semana-nav">
+        <button type="button" class="btn btn--icono" aria-label="Semana anterior" (click)="moverSemana(-1)">‹</button>
+        <span>Del {{ fecha(diasSemana()[0]) }} al {{ fecha(diasSemana()[6]) }}</span>
+        <button type="button" class="btn btn--icono" aria-label="Semana siguiente" (click)="moverSemana(1)">›</button>
+      </div>
+      <div class="calendario" role="table" aria-label="Turno de cada grupo por día">
+        <div class="cal-fila cal-cabeza" role="row">
+          <span role="columnheader"></span>
+          @for (d of diasSemana(); track d) {
+            <span role="columnheader">{{ diaCorto(d) }}</span>
+          }
+        </div>
+        @for (g of vista(); track g.nombre) {
+          <div class="cal-fila" role="row">
+            <span class="cal-grupo" role="rowheader">{{ g.nombre }}</span>
+            @for (c of g.dias; track c.fecha) {
+              <span role="cell" [class]="'cal-celda ' + c.clase" [title]="c.texto">{{ c.corto }}</span>
+            }
+          </div>
+        }
+      </div>
+    </fieldset>
+
+    @if (error()) {
+      <div class="banda banda--error" role="alert">{{ error() }}</div>
+    }
+
+    <div class="acciones">
+      @if (editando(); as r) {
+        <button type="button" class="btn" [class.btn--peligro]="r.activo" (click)="cambiarEstado(r)">{{ r.activo ? 'Desactivar rol' : 'Reactivar rol' }}</button>
+      }
+      <span class="espacio"></span>
+      <button type="button" class="btn" (click)="cerrar()">Cancelar</button>
+      <button type="button" class="btn btn--primario" [disabled]="guardando()" (click)="guardar()">{{ guardando() ? 'Guardando…' : 'Guardar rol' }}</button>
+    </div>
+    @if (editando()) {
+      <p class="nota">Los cambios aplican a los días que se calculen de aquí en adelante. Para pasar personas a un grupo, abre su ficha → Turno.</p>
+    }
+  </div>
+</app-panel-lateral>

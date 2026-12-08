@@ -28,6 +28,21 @@ spring:
     placeholders:
       app_role: ${DB_APP_USER:checador_app}
 
+  # Correo saliente (avisos). En local va a Mailpit (docker-compose, http://localhost:8025).
+  # Con Resend: MAIL_HOST=smtp.resend.com, MAIL_PORT=587, MAIL_USER=resend, MAIL_PASSWORD=<API key>,
+  # MAIL_SMTP_AUTH=true, MAIL_STARTTLS=true.
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 15000
+      mail.smtp.writetimeout: 15000
+
   servlet:
     multipart:
       max-file-size: 2MB
@@ -45,6 +60,10 @@ spring:
         format_sql: false
 
 management:
+  # Si el servidor de correo está caído, la API sigue sana: los avisos se reintentan solos.
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -120,6 +139,19 @@ checador:
     max-intentos: 5
     bloqueo-minutos: 15
   # Consola de administración (dueños del sistema).
+  portal:
+    # Dirección del portal del empleado para las invitaciones. Con {clave} se usa el subdominio de la empresa
+    # (https://{clave}.presentechecador.com); sin él, la clave va en la liga (?c=), útil en desarrollo.
+    url: ${PORTAL_URL:http://localhost:4200}
+    sesion-minutos: ${PORTAL_SESION_MINUTOS:720}
+  avisos:
+    # false apaga los envíos programados (la prueba desde el panel sigue funcionando).
+    activos: ${AVISOS_ACTIVOS:true}
+    # Debe ser del dominio verificado en el proveedor de correo.
+    remitente: ${MAIL_FROM:avisos@presentechecador.com}
+    # Dirección del panel para las ligas del correo. Con {clave}: https://{clave}.presentechecador.com
+    panel-url: ${PANEL_URL:${PORTAL_URL:http://localhost:4200}}
+    cron: "0 */5 * * * *"
   contador:
     # Minutos que dura la sesión del contador para elegir empresa (una jornada de trabajo).
     sesion-minutos: 600

@@ -44,7 +44,19 @@
     <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'ALERTAS'" (click)="pestana.set('ALERTAS')">
       Alertas <span class="pestana-n" [class.pestana-n--error]="nAbiertas() > 0">{{ nAbiertas() }}</span>
     </button>
+    @if (conAprobacionExtra()) {
+      <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'EXTRA'" (click)="pestana.set('EXTRA')">
+        Extra por aprobar <span class="pestana-n" [class.pestana-n--error]="nExtraPorAprobar() > 0">{{ nExtraPorAprobar() }}</span>
+      </button>
+    }
   </nav>
+
+  @if (conAprobacionExtra()) {
+    <!-- Se monta oculta para tener el número de la pestaña. -->
+    <div [hidden]="pestana() !== 'EXTRA'">
+      <app-extra-por-aprobar (pendientes)="nExtraPorAprobar.set($event)" />
+    </div>
+  }
 
   @if (pestana() === 'SEMANA') {
     <div class="columnas">
@@ -97,7 +109,7 @@
                     </th>
                     @for (c of f.celdas; track c.fecha) {
                       <td class="celda-td">
-                        <div [class]="'celda celda--' + c.clase" [class.celda--hoy]="c.esHoy" [attr.title]="c.nota || null">
+                        <div [class]="'celda celda--' + c.clase" [class.celda--hoy]="c.esHoy" [attr.title]="(c.detalle ? (c.nota ? c.nota + ' · ' : '') + c.detalle : c.nota) || null">
                           <span class="celda-valor">{{ c.valor }}</span>
                           <span class="celda-nota">{{ c.nota }}</span>
                         </div>
@@ -174,7 +186,7 @@
         </aside>
       }
     </div>
-  } @else {
+  } @else if (pestana() === 'ALERTAS') {
     <section class="alertas" aria-label="Alertas de la LFT">
       <div class="filtros" role="group" aria-label="Qué alertas ver">
         <button type="button" class="filtro" [attr.aria-pressed]="!verTodasAlertas()" (click)="alternarAlertas(false)">Abiertas <span class="filtro-n">{{ nAbiertas() }}</span></button>
@@ -226,7 +238,7 @@
                   } @else if (auth.esRh()) {
                     <button type="button" class="btn btn--primario" (click)="empezarAtender(x.a)">Atender</button>
                   }
-                  @if (x.a.tipo === 'SIN_SALIDA' && x.abierta && auth.corrigeDirecto()) {
+                  @if (x.a.tipo === 'SIN_SALIDA' && x.abierta && auth.puede('CHECADAS_CORREGIR')) {
                     <button type="button" class="btn" (click)="agregarSalida(x.a)">Agregar salida</button>
                   } @else {
                     <button type="button" class="btn" (click)="verSemana(x.a)">Ver semana</button>

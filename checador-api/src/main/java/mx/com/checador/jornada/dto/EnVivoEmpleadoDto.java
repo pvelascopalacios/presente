@@ -19,5 +19,7 @@ public record EnVivoEmpleadoDto(
         int minutosRetardo,
         int minutosExtraSemana,
         BigDecimal extraMaxSemanal,
-        int porcentajeTopeExtra) {
+        int porcentajeTopeExtra,
+        /** Tiempo extra que lleva hoy (calculado al momento). */
+        int minutosExtraHoy) {
 }

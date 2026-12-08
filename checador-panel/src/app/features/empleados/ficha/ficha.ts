@@ -4,6 +4,12 @@ import { ApiHttpService, mensajeDe } from '../../../core/api/api-http.service';
 import { EmpleadoApi } from '../../../core/data/empleado.api';
 import { PrivacidadApi } from '../../../core/data/privacidad.api';
 import { MovilApi } from '../../../core/data/movil.api';
+import { GafeteApi, GafeteEmpleado } from '../../../core/data/gafete.api';
+import { AccesoPortal, ligaWhatsApp, PortalRhApi } from '../../../core/data/portal-rh.api';
+import { RolRotativoApi } from '../../../core/data/rol-rotativo.api';
+import { RolRotativo } from '../../../core/models/rol-rotativo.models';
+import { AuthService } from '../../../core/auth/auth.service';
+import { EmpresaActualService } from '../../../core/empresa/empresa-actual.service';
 import { CodigoMovil, Movil } from '../../../core/models/movil.models';
 import { MedioRevocacion, Revocacion } from '../../../core/models/privacidad.models';
 import { JornadaApi } from '../../../core/data/jornada.api';
@@ -39,6 +45,11 @@ export class EmpleadoFicha implements OnInit {
   private readonly jornadaApi = inject(JornadaApi);
   private readonly privacidadApi = inject(PrivacidadApi);
   private readonly movilApi = inject(MovilApi);
+  private readonly gafeteApi = inject(GafeteApi);
+  private readonly portalApi = inject(PortalRhApi);
+  private readonly empresaActual = inject(EmpresaActualService);
+  private readonly auth = inject(AuthService);
+  private readonly rolesApi = inject(RolRotativoApi);
   private readonly http = inject(ApiHttpService);
   private readonly avisos = inject(AvisoService);
 
@@ -53,9 +64,22 @@ export class EmpleadoFicha implements OnInit {
   private readonly mDepurar = viewChild.required<Modal>('mDepurar');
   private readonly mRevocar = viewChild.required<Modal>('mRevocar');
   private readonly mMovil = viewChild.required<Modal>('mMovil');
+  private readonly mReponer = viewChild.required<Modal>('mReponer');
 
+  /** Gafete con QR y foto de la credencial. */
+  protected readonly gafete = signal<GafeteEmpleado | null>(null);
   /** Checada móvil: permiso y celular personal vinculado. */
   protected readonly movil = signal<Movil | null>(null);
+  protected readonly portal = signal<AccesoPortal | null>(null);
+  // Lo que puede hacer quien ve la ficha (el administrador, todo).
+  protected readonly esRh = computed(() => this.auth.esRh());
+  protected readonly edita = computed(() => this.auth.puede('EMPLEADOS_EDITAR'));
+  protected readonly bio = computed(() => this.auth.puede('EMPLEADOS_BIOMETRIA'));
+  protected readonly portalP = computed(() => this.auth.puede('EMPLEADOS_PORTAL'));
+  protected readonly turnoP = computed(() => this.auth.puede('TURNOS_ASIGNAR'));
+  protected readonly reporta = computed(() => this.auth.puede('REPORTES_VER'));
+  /** Liga recién generada: se muestra para copiarla o mandarla otra vez. */
+  protected readonly ligaPortal = signal<{ liga: string; whatsapp: string; expira: string } | null>(null);
   protected readonly codigoMovilVista = signal<CodigoMovil | null>(null);
 
   /** Revocaciones del consentimiento biométrico (LFPDPPP). */
@@ -88,6 +112,15 @@ export class EmpleadoFicha implements OnInit {
   protected readonly bajaMotivo = signal('');
   protected readonly pin = signal('');
   protected readonly turnoId = signal(0);
+  // Rol rotativo (alternativa al turno fijo).
+  protected readonly roles = signal<RolRotativo[]>([]);
+  protected readonly rolesActivos = computed(() => this.roles().filter((r) => r.activo));
+  protected readonly modoTurno = signal<'FIJO' | 'ROL'>('FIJO');
+  protected readonly rolId = signal(0);
+  protected readonly grupoId = signal(0);
+  protected readonly gruposDelRol = computed(() =>
+    (this.roles().find((r) => r.rolId === this.rolId())?.grupos ?? []).filter((g) => g.activo),
+  );
   protected readonly turnoDesde = signal(hoyIso());
   protected readonly turnoHasta = signal('');
   protected readonly borrarMotivo = signal('');
@@ -197,6 +230,13 @@ export class EmpleadoFicha implements OnInit {
       { k: 'Jefe directo', v: e.jefe ?? '—' },
       { k: 'Correo', v: e.correo ?? '—' },
       { k: 'Teléfono', v: e.telefono ?? '—' },
+      ...(e.razonSocial ? [{ k: 'Razón social', v: e.razonSocial + (e.rfcPatron ? ' · ' + e.rfcPatron : '') }] : []),
+      ...(e.registroPatronal
+        ? [{ k: 'Registro patronal', v: e.registroPatronal + (e.registroPatronalId ? ' (propio)' : ' (de su sucursal)') }]
+        : []),
+      { k: 'NSS', v: e.nss ?? '—' },
+      { k: 'CURP', v: e.curp ?? '—' },
+      { k: 'RFC', v: e.rfc ?? '—' },
     ];
   });
 
@@ -212,7 +252,7 @@ export class EmpleadoFicha implements OnInit {
   protected readonly turnosAnteriores = computed(() =>
     this.historial()
       .filter((x) => !x.vigenteHoy)
-      .map((x) => ({ turno: x.turno, periodo: `${fechaNumerica(x.vigenteDesde)} al ${x.vigenteHasta ? fechaNumerica(x.vigenteHasta) : 'sin fin'}` })),
+      .map((x) => ({ turno: x.rolGrupoId ? `Rol ${x.rol} · Grupo ${x.grupo}` : x.turno, periodo: `${fechaNumerica(x.vigenteDesde)} al ${x.vigenteHasta ? fechaNumerica(x.vigenteHasta) : 'sin fin'}` })),
   );
 
   protected readonly rostroTexto = computed(() => {
@@ -363,6 +403,13 @@ export class EmpleadoFicha implements OnInit {
   // ---------------- Turno ----------------
 
   protected abrirTurno(): void {
+    const a = this.turnoActual()?.a;
+    this.modoTurno.set(a?.rolGrupoId ? 'ROL' : 'FIJO');
+    this.rolId.set(a?.rolId ?? 0);
+    this.grupoId.set(a?.rolGrupoId ?? 0);
+    if (this.turnoP() && this.roles().length === 0) {
+      void this.rolesApi.listar().then((l) => this.roles.set(l)).catch(() => undefined);
+    }
     this.turnoId.set(this.turnoActual()?.a.turnoId ?? 0);
     this.turnoDesde.set(hoyIso());
     this.turnoHasta.set('');
@@ -373,13 +420,26 @@ export class EmpleadoFicha implements OnInit {
     this.turnoId.set(Number((e.target as HTMLSelectElement).value));
   }
 
+  protected elegirRol(e: Event): void {
+    this.rolId.set(Number((e.target as HTMLSelectElement).value));
+    this.grupoId.set(0);
+  }
+
+  protected elegirGrupo(e: Event): void {
+    this.grupoId.set(Number((e.target as HTMLSelectElement).value));
+  }
+
   protected async asignarTurno(): Promise<void> {
-    if (!this.turnoId()) {
-      this.avisos.info('Elige el turno.');
+    const rol = this.modoTurno() === 'ROL';
+    if (rol ? !this.grupoId() : !this.turnoId()) {
+      this.avisos.info(rol ? 'Elige el rol y el grupo.' : 'Elige el turno.');
       return;
     }
     await this.accion(async () => {
-      const r = await this.api.asignarTurno(this.idNum(), this.turnoId(), this.turnoDesde(), this.turnoHasta() || null);
+      const hasta = this.turnoHasta() || null;
+      const r = rol
+        ? await this.api.asignarRol(this.idNum(), this.grupoId(), this.turnoDesde(), hasta)
+        : await this.api.asignarTurno(this.idNum(), this.turnoId(), this.turnoDesde(), hasta);
       this.mTurno().cerrar();
       this.historial.set(await this.api.historialTurnos(this.idNum()));
       return mensajeDe(r, 'Turno asignado.');
@@ -438,6 +498,54 @@ export class EmpleadoFicha implements OnInit {
       const r = await this.movilApi.desvincular(this.idNum());
       this.movil.set(r.data!);
       return mensajeDe(r, 'Celular desvinculado.');
+    });
+  }
+
+  // ---------------- Portal del empleado ----------------
+
+  /** Genera una liga de un solo uso y abre WhatsApp con el mensaje listo. */
+  protected async invitarPortal(): Promise<void> {
+    const ventana = window.open('', '_blank');
+    await this.accion(async () => {
+      try {
+        const r = await this.portalApi.invitar(this.idNum());
+        const inv = r.data!;
+        const whatsapp = ligaWhatsApp(inv, this.empresaActual.empresa()?.nombre ?? 'tu empresa');
+        this.ligaPortal.set({ liga: inv.liga, whatsapp, expira: inv.expira });
+        this.portal.set(await this.portalApi.acceso(this.idNum()).catch(() => this.portal()));
+        if (ventana) {
+          ventana.location.href = whatsapp;
+        }
+        return mensajeDe(r, 'Invitación lista.');
+      } catch (e) {
+        ventana?.close();
+        throw e;
+      }
+    });
+  }
+
+  protected async copiarLigaPortal(): Promise<void> {
+    const l = this.ligaPortal();
+    if (!l) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(l.liga);
+      this.avisos.ok('Liga copiada.');
+    } catch {
+      this.avisos.error(new Error('No se pudo copiar. Selecciona la liga y cópiala a mano.'));
+    }
+  }
+
+  protected async quitarPortal(): Promise<void> {
+    if (!confirm('Ya no podrá entrar a su portal ni pedir permisos desde ahí. Lo que ya pidió se conserva. ¿Quitar acceso?')) {
+      return;
+    }
+    await this.accion(async () => {
+      const r = await this.portalApi.quitar(this.idNum());
+      this.ligaPortal.set(null);
+      this.portal.set(await this.portalApi.acceso(this.idNum()).catch(() => null));
+      return mensajeDe(r, 'Acceso quitado.');
     });
   }
 
@@ -536,13 +644,15 @@ export class EmpleadoFicha implements OnInit {
         this.api.obtener(id),
         this.api.historialTurnos(id),
         this.api.turnos(),
-        this.api.rostro(id).catch(() => null),
-        this.api.firmas().catch(() => []),
+        this.bio() ? this.api.rostro(id).catch(() => null) : Promise.resolve(null),
+        this.esRh() ? this.api.firmas().catch(() => []) : Promise.resolve([]),
         this.jornadaApi.vacaciones(id).catch(() => null),
         this.jornadaApi.semana(lunesDe(hoyIso()), id).catch(() => []),
       ]);
-      this.revocaciones.set(await this.privacidadApi.revocaciones(id).catch(() => []));
-      this.movil.set(await this.movilApi.estado(id).catch(() => null));
+      this.revocaciones.set(this.esRh() ? await this.privacidadApi.revocaciones(id).catch(() => []) : []);
+      this.movil.set(this.bio() ? await this.movilApi.estado(id).catch(() => null) : null);
+      this.portal.set(this.portalP() ? await this.portalApi.acceso(id).catch(() => null) : null);
+      this.gafete.set(this.edita() ? await this.gafeteApi.estado(id).catch(() => null) : null);
       this.empleado.set(e);
       this.historial.set(historial);
       this.turnos.set(turnos.filter((t) => t.activo));
@@ -555,6 +665,59 @@ export class EmpleadoFicha implements OnInit {
     } finally {
       this.cargando.set(false);
     }
+  }
+
+  // --- Credencial con QR ---
+  /** El gafete trae fecha y hora; en la ficha basta el día (en la hora local). */
+  protected desdeGafete(instante: string): string {
+    return fechaNumerica(fechaIso(new Date(instante)));
+  }
+
+  protected descargarCredencial(): Promise<void> {
+    return this.accion(async () => {
+      await this.gafeteApi.credencial(this.idNum());
+      this.gafete.set(await this.gafeteApi.estado(this.idNum()));
+      return 'Credencial descargada. Imprímela al 100 % (tamaño real) para que el QR se lea bien.';
+    });
+  }
+
+  protected fotoDeChecada(): Promise<void> {
+    return this.accion(async () => {
+      const r = await this.gafeteApi.fotoDesdeChecada(this.idNum());
+      this.gafete.set(r.data!);
+      return mensajeDe(r, 'Foto tomada.');
+    });
+  }
+
+  protected async subirFoto(ev: Event): Promise<void> {
+    const campo = ev.target as HTMLInputElement;
+    const archivo = campo.files?.[0];
+    campo.value = '';
+    if (!archivo) {
+      return;
+    }
+    await this.accion(async () => {
+      const r = await this.gafeteApi.subirFoto(this.idNum(), await fotoCredencial(archivo));
+      this.gafete.set(r.data!);
+      return mensajeDe(r, 'Foto guardada.');
+    });
+  }
+
+  protected quitarFoto(): Promise<void> {
+    return this.accion(async () => {
+      const r = await this.gafeteApi.quitarFoto(this.idNum());
+      this.gafete.set(r.data!);
+      return mensajeDe(r, 'Foto quitada.');
+    });
+  }
+
+  protected async reponerGafete(): Promise<void> {
+    await this.accion(async () => {
+      const r = await this.gafeteApi.reponer(this.idNum());
+      this.gafete.set(r.data!);
+      this.mReponer().cerrar();
+      return mensajeDe(r, 'Gafete repuesto.');
+    });
   }
 
   private async accion(fn: () => Promise<string>): Promise<void> {
@@ -576,3 +739,26 @@ function describirTurno(t: Turno): string {
   return `Comida ${t.comidaMin} min · tolerancia ${t.toleranciaMin} min · ${textoDescanso} · ${Number(t.horasSemana)} h/semana`;
 }
 
+/**
+ * Recorta al centro en 4:5 (proporción de la foto de la credencial) y la baja a 480×600 en JPEG,
+ * así cualquier foto del celular pesa menos de 200 KB.
+ */
+async function fotoCredencial(archivo: File): Promise<Blob> {
+  const img = await createImageBitmap(archivo).catch(() => {
+    throw new Error('No se pudo abrir la imagen. Usa una foto JPG o PNG.');
+  });
+  const proporcion = 4 / 5;
+  let w = img.width;
+  let h = img.height;
+  if (w / h > proporcion) {
+    w = h * proporcion;
+  } else {
+    h = w / proporcion;
+  }
+  const lienzo = document.createElement('canvas');
+  lienzo.width = 480;
+  lienzo.height = 600;
+  lienzo.getContext('2d')!.drawImage(img, (img.width - w) / 2, (img.height - h) / 2, w, h, 0, 0, 480, 600);
+  img.close();
+  return new Promise((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo preparar la foto.'))), 'image/jpeg', 0.85));
+}

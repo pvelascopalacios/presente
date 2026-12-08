@@ -1,0 +1,68 @@
+<div class="pagina">
+  <div class="encabezado">
+    <div>
+      <h1 class="titulo-pagina">Solicitudes</h1>
+      <p class="secundario">Lo que has pedido y lo que te contestó Recursos Humanos.</p>
+    </div>
+    <a class="btn boton-pedir" routerLink="../pedir">+ Pedir vacaciones o permiso</a>
+  </div>
+
+  <div class="filtros" role="group" aria-label="Filtrar">
+    <button type="button" class="chip-filtro" [attr.aria-pressed]="filtro() === 'todas'" (click)="filtro.set('todas')">Todas</button>
+    <button type="button" class="chip-filtro" [attr.aria-pressed]="filtro() === 'revision'" (click)="filtro.set('revision')">
+      En revisión @if (enRevision() > 0) { ({{ enRevision() }}) }
+    </button>
+    <button type="button" class="chip-filtro" [attr.aria-pressed]="filtro() === 'resueltas'" (click)="filtro.set('resueltas')">Contestadas</button>
+  </div>
+
+  @if (error()) {
+    <div class="card error" role="alert">{{ error() }}</div>
+  }
+
+  <div class="lista">
+    @for (s of visibles(); track s.tipo + s.id) {
+      <article class="card sol">
+        <div class="sol-cabeza">
+          <div>
+            <b>{{ s.titulo }}</b>
+            <span class="secundario">
+              {{ rango(s) }}
+              @if (s.tipo === 'INCIDENCIA') {
+                · {{ s.dias }} {{ s.dias === 1 ? 'día' : 'días' }}
+              }
+            </span>
+          </div>
+          <span class="pill pill--{{ etiqueta(s).tono }}">{{ etiqueta(s).texto }}</span>
+        </div>
+
+        @if (s.detalle) {
+          <p class="texto"><span class="quien">Tú:</span> {{ s.detalle }}</p>
+        }
+        @if (s.respuesta) {
+          <p class="texto respuesta"><span class="quien">Recursos Humanos:</span> {{ s.respuesta }}</p>
+        }
+
+        <div class="sol-pie">
+          <span class="secundario">Enviada el {{ enviada(s) }}</span>
+          @if (s.cancelable) {
+            @if (confirmar() === s.id) {
+              <span class="confirmar">
+                ¿Cancelar esta solicitud?
+                <button type="button" class="enlace" (click)="confirmar.set(null)">No</button>
+                <button type="button" class="btn btn--peligro" (click)="cancelar(s)" [disabled]="cancelando() === s.id">
+                  {{ cancelando() === s.id ? 'Cancelando…' : 'Sí, cancelar' }}
+                </button>
+              </span>
+            } @else {
+              <button type="button" class="enlace" (click)="confirmar.set(s.id)">Cancelar</button>
+            }
+          }
+        </div>
+      </article>
+    } @empty {
+      @if (cargado()) {
+        <div class="card"><p class="vacio">No hay solicitudes aquí.</p></div>
+      }
+    }
+  </div>
+</div>

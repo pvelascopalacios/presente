@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { PanelApi } from '../../core/data/panel.api';
 import { PendientesService } from '../../core/data/pendientes.service';
+import { PASOS_INICIALES, PrimerosPasos, PrimerosPasosApi } from '../../core/data/primeros-pasos.api';
 import { Alerta, Dispositivo, EnVivo, EnVivoEmpleado, EstadoEnVivo, Sucursal } from '../../core/models/panel.models';
 import { AvisoService } from '../../core/ui/aviso.service';
 import { claseAlerta, cuandoAlerta, TITULO_ALERTA } from '../../core/ui/etiquetas';
@@ -15,6 +16,7 @@ type Filtro = 'TODOS' | 'SIN_LLEGAR' | 'DENTRO' | 'RETARDO' | 'INCIDENCIA';
 
 const ESTADOS: Record<EstadoEnVivo, { texto: string; clase: string }> = {
   DENTRO: { texto: 'Dentro', clase: 'ok' },
+  COMIENDO: { texto: 'Comiendo', clase: 'info' },
   SALIO: { texto: 'Salió', clase: 'lila' },
   POR_LLEGAR: { texto: 'Por llegar', clase: 'neutro' },
   SIN_LLEGAR: { texto: 'Sin llegar', clase: 'error' },
@@ -92,6 +94,24 @@ export class EnVivoPagina implements OnInit {
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
   protected readonly pendientes = inject(PendientesService);
+  private readonly guia = inject(PrimerosPasosApi);
+
+  /** Guía de primeros pasos: barra arriba mientras falte algo para empezar a checar. */
+  protected readonly guiaEstado = signal<PrimerosPasos | null>(null);
+  protected readonly guiaOculta = signal(false);
+  protected readonly guiaPendiente = computed(() => {
+    const g = this.guiaEstado();
+    return g !== null && g.completos < g.total;
+  });
+  protected readonly guiaSiguiente = computed(() => {
+    const g = this.guiaEstado();
+    const falta = PASOS_INICIALES.find((p) => !g?.pasos.find((x) => x.clave === p.clave)?.completo);
+    return falta ?? null;
+  });
+  protected readonly guiaPct = computed(() => {
+    const g = this.guiaEstado();
+    return g ? Math.round((g.completos / g.total) * 100) : 0;
+  });
 
   protected readonly datos = signal<EnVivo | null>(null);
   protected readonly cargando = signal(true);
@@ -148,7 +168,7 @@ export class EnVivoPagina implements OnInit {
     return [
       { id: 'TODOS' as Filtro, texto: 'Todos', n: f.length, clase: '' },
       { id: 'SIN_LLEGAR' as Filtro, texto: 'Sin llegar', n: f.filter((x) => x.estado === 'SIN_LLEGAR').length, clase: 'error' },
-      { id: 'DENTRO' as Filtro, texto: 'Dentro', n: f.filter((x) => x.estado === 'DENTRO').length, clase: '' },
+      { id: 'DENTRO' as Filtro, texto: 'Dentro', n: f.filter((x) => x.estado === 'DENTRO' || x.estado === 'COMIENDO').length, clase: '' },
       { id: 'RETARDO' as Filtro, texto: 'Con retardo', n: f.filter((x) => x.conRetardo).length, clase: 'aviso' },
       { id: 'INCIDENCIA' as Filtro, texto: 'Incidencia', n: f.filter((x) => x.estado === 'INCIDENCIA').length, clase: '' },
     ];
@@ -160,7 +180,7 @@ export class EnVivoPagina implements OnInit {
     return this.todas().filter(
       (x) =>
         (f === 'TODOS' ||
-          (f === 'RETARDO' ? x.conRetardo : x.estado === f)) &&
+          (f === 'RETARDO' ? x.conRetardo : f === 'DENTRO' ? x.estado === 'DENTRO' || x.estado === 'COMIENDO' : x.estado === f)) &&
         (!q || x.busqueda.includes(q)),
     );
   });
@@ -201,10 +221,34 @@ export class EnVivoPagina implements OnInit {
   protected readonly enLinea = computed(() => this.equipos().filter((t) => t.enLinea).length);
 
   ngOnInit(): void {
+    void this.cargarGuia();
     void this.cargarCatalogos();
     void this.cargar();
     const intervalo = setInterval(() => void this.cargar(true), ACTUALIZAR_CADA_MS);
     this.destroyRef.onDestroy(() => clearInterval(intervalo));
+  }
+
+  private async cargarGuia(): Promise<void> {
+    if (!this.auth.esRh()) {
+      return;
+    }
+    const empresaId = this.auth.usuario()?.empresaId;
+    try {
+      const g = await this.guia.estado();
+      this.guiaEstado.set(g);
+      this.guiaOculta.set(this.guia.barraOculta(empresaId));
+      // Empresa recién creada: la primera vez se abre la bienvenida de la guía.
+      if (g.completos <= 2 && g.completos < g.total && !this.guia.bienvenidaVista(empresaId)) {
+        void this.router.navigate(['/primeros-pasos']);
+      }
+    } catch {
+      // la guía es una ayuda: si falla, el panel sigue igual
+    }
+  }
+
+  protected ocultarGuia(oculta: boolean): void {
+    this.guiaOculta.set(oculta);
+    this.guia.ocultarBarra(this.auth.usuario()?.empresaId, oculta);
   }
 
   protected cambiarSucursal(valor: string): void {
@@ -220,7 +264,7 @@ export class EnVivoPagina implements OnInit {
       const [datos, alertas] = await Promise.all([this.api.enVivo(this.sucursalId()), this.api.alertas('ABIERTA')]);
       this.datos.set(datos);
       this.alertas.set(alertas);
-      if (this.auth.esRh()) {
+      if (this.auth.puede('TABLETS_ADMIN')) {
         this.tablets.set(await this.api.dispositivos());
       }
       if (!silencioso) {
@@ -243,8 +287,11 @@ export class EnVivoPagina implements OnInit {
     }
   }
 
+  /** Puede abrir la ficha de las personas que ve. */
+  protected readonly veFichas = computed(() => this.auth.puede('EMPLEADOS_VER'));
+
   protected abrirFicha(f: FilaVista): void {
-    if (this.auth.esRh()) {
+    if (this.veFichas()) {
       void this.router.navigate(['/empleados', f.id]);
     }
   }

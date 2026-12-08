@@ -26,6 +26,7 @@ public class EmpresaService {
     private final EmpresaRepository repository;
     private final CurrentUserService currentUser;
     private final BitacoraService bitacora;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Transactional(readOnly = true)
     public EmpresaDto actual() {
@@ -50,6 +51,9 @@ public class EmpresaService {
         e.setZonaHoraria(zona);
         e.setAvisoPrivacidadUrl(blancoANull(req.avisoPrivacidadUrl()));
         repository.saveAndFlush(e);
+        // La razón social principal es la de la empresa: se mantienen iguales.
+        jdbc.update("UPDATE razon_social SET nombre = ?, rfc = ? WHERE empresa_id = ? AND principal",
+                e.getRazonSocial(), e.getRfc(), e.getEmpresaId());
 
         bitacora.registrar("EMPRESA_CAMBIO", "empresa", e.getEmpresaId(), antes, resumen(e));
         return dto(e);

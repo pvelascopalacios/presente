@@ -1,5 +1,7 @@
 package mx.com.checador.reporte;
 
+import mx.com.checador.fiscal.FiscalDtos;
+import mx.com.checador.fiscal.FiscalService;
 import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
@@ -16,6 +18,7 @@ import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfPageEventHelper;
 import com.lowagie.text.pdf.PdfWriter;
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import mx.com.checador.common.BusinessException;
 import mx.com.checador.domain.acuerdo.AcuerdoVersionRepository;
 import mx.com.checador.domain.acuerdo.EmpleadoAcuerdo;
@@ -48,6 +51,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -66,6 +70,8 @@ public class ReporteService {
     private static final int MAX_DIAS = 93;
     private static final int MAX_SEMANAS = 16;
 
+    private final FiscalService fiscal;
+    private final AlcanceService alcance;
     private final JornadaService jornadas;
     private final IncidenciaService incidencias;
     private final EmpleadoRepository empleadoRepository;
@@ -85,24 +91,51 @@ public class ReporteService {
     static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     static final String PDF = "application/pdf";
 
+    /** Quién entra al reporte según la razón social y el registro patronal elegidos (además del alcance del usuario). */
+    private Predicate<Long> filtro(Long razonSocialId, Long registroPatronalId) {
+        Optional<Set<Long>> f = fiscal.filtro(razonSocialId, registroPatronalId);
+        return f.isEmpty() ? id -> true : id -> f.get().contains(id);
+    }
+
+    private List<Empleado> empleados(Predicate<Long> ve) {
+        return alcance.filtrar(empleadoRepository.activos(0), Empleado::getEmpleadoId).stream()
+                .filter(e -> ve.test(e.getEmpleadoId())).toList();
+    }
+
+    private String titulo(Long razonSocialId, Long registroPatronalId) {
+        return fiscal.encabezado(razonSocialId, registroPatronalId).orElse(empresa().getRazonSocial());
+    }
+
+    private static FiscalDtos.DatosFiscales fiscal(Map<Long, FiscalDtos.DatosFiscales> m, Empleado e) {
+        return m.getOrDefault(e.getEmpleadoId(), FiscalDtos.DatosFiscales.VACIO);
+    }
+
     // ------------------------------------------------------------------
     // Asistencia
     // ------------------------------------------------------------------
 
     public Archivo asistencia(LocalDate desde, LocalDate hasta) {
+        return asistencia(desde, hasta, null, null);
+    }
+
+    /** Con razón social y/o registro patronal: solo su gente, y su nombre, RFC y registro en el encabezado. */
+    public Archivo asistencia(LocalDate desde, LocalDate hasta, Long razonSocialId, Long registroPatronalId) {
         validarRango(desde, hasta, MAX_DIAS);
-        List<JornadaDiaDto> dias = jornadas.listar(desde, hasta, null);
+        Predicate<Long> ve = filtro(razonSocialId, registroPatronalId);
+        Map<Long, FiscalDtos.DatosFiscales> fis = fiscal.todos();
+        List<JornadaDiaDto> dias = jornadas.listar(desde, hasta, null).stream().filter(d -> ve.test(d.empleadoId())).toList();
         String periodo = "del " + DIA.format(desde) + " al " + DIA.format(hasta);
 
         try (Excel x = new Excel()) {
-            Excel.Hoja resumen = x.hoja("Resumen", "Asistencia " + periodo + " · " + empresa().getRazonSocial(),
+            Excel.Hoja resumen = x.hoja("Resumen", "Asistencia " + periodo + " · " + titulo(razonSocialId, registroPatronalId),
                     new String[]{"No.", "Empleado", "Días trabajados", "Faltas", "Días con incidencia", "Días sin salida",
                             "Retardos", "Minutos de retardo", "Horas trabajadas", "Horas ordinarias", "Horas extra",
-                            "Horas en descanso o festivo", "Domingos trabajados"},
-                    new int[]{8, 34, 11, 9, 12, 10, 10, 11, 11, 11, 10, 13, 11});
+                            "Horas en descanso o festivo", "Domingos trabajados",
+                            "Razón social", "Registro patronal", "NSS", "CURP", "RFC"},
+                    new int[]{8, 34, 11, 9, 12, 10, 10, 11, 11, 11, 10, 13, 11, 30, 14, 13, 20, 15});
             Map<Long, List<JornadaDiaDto>> porEmpleado = dias.stream()
                     .collect(Collectors.groupingBy(JornadaDiaDto::empleadoId, LinkedHashMap::new, Collectors.toList()));
-            for (Empleado e : empleadoRepository.activos(0)) {
+            for (Empleado e : empleados(ve)) {
                 List<JornadaDiaDto> lista = porEmpleado.getOrDefault(e.getEmpleadoId(), List.of());
                 resumen.fila(e.getNumeroEmpleado(), e.getNombreCompleto(),
                         cuenta(lista, "COMPLETA", "EN_CURSO", "SIN_SALIDA", "DESCANSO_TRABAJADO", "FESTIVO_TRABAJADO", "SIN_TURNO"),
@@ -113,27 +146,34 @@ public class ReporteService {
                         horas(lista.stream().mapToInt(JornadaDiaDto::minutosOrdinarios).sum()),
                         horas(lista.stream().mapToInt(JornadaDiaDto::minutosExtra).sum()),
                         horas(lista.stream().mapToInt(JornadaDiaDto::minutosDescansoTrabajado).sum()),
-                        domingos(lista).size());
+                        domingos(lista).size(),
+                        fiscal(fis, e).razonSocial(), fiscal(fis, e).registroPatronal(), fiscal(fis, e).nss(),
+                        fiscal(fis, e).curp(), fiscal(fis, e).rfc());
             }
             resumen.nota("Horas extra: lo trabajado después de la jornada del turno (desde 15 min). "
                     + "Faltas: días laborables cerrados sin checadas ni incidencia aprobada.");
 
             Excel.Hoja detalle = x.hoja("Detalle por día", null,
                     new String[]{"Fecha", "Día", "No.", "Empleado", "Estado", "Turno", "Jornada", "Entrada", "Salida",
-                            "Horas trabajadas", "Horas extra", "Retardo (min)", "Salida anticipada (min)", "Comida (min)"},
-                    new int[]{11, 10, 8, 30, 20, 24, 10, 9, 9, 11, 10, 10, 12, 10});
+                            "Horas trabajadas", "Horas extra", "Retardo (min)", "Salida anticipada (min)", "Comida (min)",
+                            "Salida a comer", "Regreso de comida", "Comida de más (min)", "Comida no checada"},
+                    new int[]{11, 10, 8, 30, 20, 24, 10, 9, 9, 11, 10, 10, 12, 10, 10, 10, 11, 10});
             for (JornadaDiaDto d : dias) {
                 detalle.fila(d.fecha(), DIA_SEMANA.format(d.fecha()), d.numeroEmpleado(), d.nombre(), estado(d), d.turno(),
                         d.tipoJornada() == null ? null : mx.com.checador.domain.horario.TipoJornada.valueOf(d.tipoJornada()).etiqueta(),
                         d.entrada(), d.salida(),
                         horas(d.minutosTrabajados()), horas(d.minutosExtra()), d.minutosRetardo(),
-                        d.minutosSalidaAnticipada(), d.minutosComida());
+                        d.minutosSalidaAnticipada(), d.minutosComida(), d.comidaInicio(), d.comidaFin(),
+                        d.minutosComidaExceso() == 0 ? null : d.minutosComidaExceso(), d.comidaNoChecada() ? "Sí" : null);
             }
 
             Excel.Hoja inc = x.hoja("Incidencias", null,
                     new String[]{"No.", "Empleado", "Tipo", "Con goce", "Desde", "Hasta", "Días laborables", "Folio", "Motivo"},
                     new int[]{8, 30, 24, 9, 11, 11, 10, 14, 50});
             for (IncidenciaDto i : incidencias.listar(Incidencia.Estado.APROBADA, desde, hasta, null)) {
+                if (!ve.test(i.empleadoId())) {
+                    continue;
+                }
                 inc.fila(i.numeroEmpleado(), i.nombre(), i.tipo(), i.conGoce() ? "Sí" : "No", i.fechaInicio(),
                         i.fechaFin(), i.diasLaborables(), i.folio(), i.motivo());
             }
@@ -146,23 +186,34 @@ public class ReporteService {
     // ------------------------------------------------------------------
 
     public Archivo horasExtra(LocalDate desde, LocalDate hasta) {
+        return horasExtra(desde, hasta, null, null);
+    }
+
+    public Archivo horasExtra(LocalDate desde, LocalDate hasta, Long razonSocialId, Long registroPatronalId) {
+        Predicate<Long> ve = filtro(razonSocialId, registroPatronalId);
         LocalDate lunes = desde.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate ultimoLunes = hasta.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         validarRango(lunes, ultimoLunes, MAX_SEMANAS * 7);
 
         try (Excel x = new Excel()) {
-            Excel.Hoja h = x.hoja("Horas extra", "Horas extra por semana · " + empresa().getRazonSocial(),
+            Excel.Hoja h = x.hoja("Horas extra", "Horas extra por semana · " + titulo(razonSocialId, registroPatronalId),
                     new String[]{"Semana del", "Al", "No.", "Empleado", "Horas extra", "Al doble (art. 67)",
                             "Al triple (art. 68)", "Fuera de ley", "Días con extra", "Tope semanal (h)", "% del tope",
-                            "Horas en descanso o festivo"},
-                    new int[]{11, 11, 8, 30, 10, 11, 11, 10, 10, 11, 9, 13});
+                            "Horas en descanso o festivo", "A pagar al doble", "A pagar al triple", "Por aprobar",
+                            "No autorizadas"},
+                    new int[]{11, 11, 8, 30, 10, 11, 11, 10, 10, 11, 9, 13, 11, 11, 10, 10});
             Set<String> limites = new LinkedHashSet<>();
             for (LocalDate l = lunes; !l.isAfter(ultimoLunes); l = l.plusWeeks(1)) {
                 for (SemanaDto s : jornadas.semana(l, null)) {
+                    if (!ve.test(s.empleadoId())) {
+                        continue;
+                    }
                     h.fila(s.lunes(), s.domingo(), s.numeroEmpleado(), s.nombre(), horas(s.minutosExtra()),
                             horas(s.minutosExtraDobles()), horas(s.minutosExtraTriples()), horas(s.minutosExtraFueraDeLey()),
                             s.diasConExtra(), s.limites().extraMaxSemanal(), s.porcentajeTopeExtra(),
-                            horas(s.minutosDescansoTrabajado()));
+                            horas(s.minutosDescansoTrabajado()), horas(s.minutosExtraPagarDobles()),
+                            horas(s.minutosExtraPagarTriples()), horas(s.minutosExtraPorAprobar()),
+                            horas(s.minutosExtraNoAutorizada()));
                     limites.add("Desde " + DIA.format(s.limites().vigenteDesde()) + ": jornada máxima "
                             + s.limites().jornadaMaxSemanal().stripTrailingZeros().toPlainString() + " h/semana; extra al doble hasta "
                             + s.limites().extraMaxSemanal().stripTrailingZeros().toPlainString() + " h/semana ("
@@ -174,6 +225,8 @@ public class ReporteService {
             h.nota("Límites aplicados (reforma a la LFT, DOF 01/05/2026):");
             limites.forEach(h::nota);
             h.nota("El descanso o festivo trabajado se paga aparte (arts. 73 y 75 LFT): no está incluido en las horas extra.");
+            h.nota("Horas extra: el tiempo extra real del registro. A pagar: lo que va a nómina (si la empresa pide "
+                    + "aprobación, solo lo aprobado). Por aprobar y no autorizadas: no se incluyen en lo que se paga.");
             return new Archivo("horas-extra_" + lunes + "_" + ultimoLunes.plusDays(6) + ".xlsx", XLSX, x.bytes());
         }
     }
@@ -187,8 +240,14 @@ public class ReporteService {
      * triple se calculan por semana (lunes a domingo, arts. 66-68): entran las semanas que cierran dentro del periodo.
      */
     public Archivo concentradoNomina(LocalDate desde, LocalDate hasta) {
+        return concentradoNomina(desde, hasta, null, null);
+    }
+
+    public Archivo concentradoNomina(LocalDate desde, LocalDate hasta, Long razonSocialId, Long registroPatronalId) {
         validarRango(desde, hasta, MAX_DIAS);
-        List<JornadaDiaDto> dias = jornadas.listar(desde, hasta, null);
+        Predicate<Long> ve = filtro(razonSocialId, registroPatronalId);
+        Map<Long, FiscalDtos.DatosFiscales> fis = fiscal.todos();
+        List<JornadaDiaDto> dias = jornadas.listar(desde, hasta, null).stream().filter(d -> ve.test(d.empleadoId())).toList();
         Map<Long, List<JornadaDiaDto>> porEmpleado = dias.stream()
                 .collect(Collectors.groupingBy(JornadaDiaDto::empleadoId, LinkedHashMap::new, Collectors.toList()));
 
@@ -199,24 +258,30 @@ public class ReporteService {
         for (LocalDate dom = primerDomingo; !dom.isAfter(hasta); dom = dom.plusWeeks(1)) {
             semanas.add(DIA.format(dom.minusDays(6)) + "–" + DIA.format(dom));
             for (SemanaDto sem : jornadas.semana(dom.minusDays(6), null)) {
-                int[] t = extras.computeIfAbsent(sem.empleadoId(), k -> new int[3]);
-                t[0] += sem.minutosExtraDobles();
-                t[1] += sem.minutosExtraTriples();
+                int[] t = extras.computeIfAbsent(sem.empleadoId(), k -> new int[5]);
+                t[0] += sem.minutosExtraPagarDobles();
+                t[1] += sem.minutosExtraPagarTriples();
                 t[2] += sem.minutosExtraFueraDeLey();
+                t[3] += sem.minutosExtraPorAprobar();
+                t[4] += sem.minutosExtraNoAutorizada();
             }
         }
         String periodo = "del " + DIA.format(desde) + " al " + DIA.format(hasta);
 
         try (Excel x = new Excel()) {
-            Excel.Hoja h = x.hoja("Concentrado", "Concentrado para nómina " + periodo + " · " + empresa().getRazonSocial(),
+            Excel.Hoja h = x.hoja("Concentrado", "Concentrado para nómina " + periodo + " · " + titulo(razonSocialId, registroPatronalId),
                     new String[]{"No.", "Empleado", "Jornada", "Días trabajados", "Faltas", "Retardos", "Minutos de retardo",
                             "Días sin salida", "Horas trabajadas", "Horas ordinarias", "Extra al doble (h)",
                             "Extra al triple (h)", "Fuera de ley (h)", "Domingos trabajados", "Horas en domingo",
-                            "Descanso trabajado (días)", "Festivo trabajado (días)", "Días con incidencia", "Detalle de incidencias"},
-                    new int[]{8, 32, 10, 10, 8, 9, 10, 9, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 40});
-            for (Empleado e : empleadoRepository.activos(0)) {
+                            "Descanso trabajado (días)", "Festivo trabajado (días)", "Días con incidencia", "Detalle de incidencias",
+                            "Razón social", "RFC patrón", "Registro patronal", "NSS", "CURP", "RFC",
+                            "Extra por aprobar (h, no incluida)", "Extra no autorizada (h)"},
+                    new int[]{8, 32, 10, 10, 8, 9, 10, 9, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 40, 30, 15, 14, 13, 20, 15, 13, 12});
+            int porAprobarTotal = 0;
+            for (Empleado e : empleados(ve)) {
                 List<JornadaDiaDto> lista = porEmpleado.getOrDefault(e.getEmpleadoId(), List.of());
-                int[] t = extras.getOrDefault(e.getEmpleadoId(), new int[3]);
+                int[] t = extras.getOrDefault(e.getEmpleadoId(), new int[5]);
+                porAprobarTotal += t[3];
                 String detalle = lista.stream()
                         .filter(d -> "INCIDENCIA".equals(d.estado()))
                         .collect(Collectors.groupingBy(d -> d.incidencia() == null ? "Incidencia" : d.incidencia(),
@@ -235,7 +300,14 @@ public class ReporteService {
                         horas(t[0]), horas(t[1]), horas(t[2]),
                         domingos(lista).size(), horas(domingos(lista).stream().mapToInt(JornadaDiaDto::minutosTrabajados).sum()),
                         cuenta(lista, "DESCANSO_TRABAJADO"), cuenta(lista, "FESTIVO_TRABAJADO"),
-                        cuenta(lista, "INCIDENCIA"), detalle);
+                        cuenta(lista, "INCIDENCIA"), detalle,
+                        fiscal(fis, e).razonSocial(), fiscal(fis, e).rfcPatron(), fiscal(fis, e).registroPatronal(),
+                        fiscal(fis, e).nss(), fiscal(fis, e).curp(), fiscal(fis, e).rfc(),
+                        t[3] == 0 ? null : horas(t[3]), t[4] == 0 ? null : horas(t[4]));
+            }
+            if (porAprobarTotal > 0) {
+                h.nota("Atención: " + horas(porAprobarTotal) + " h de extra siguen por aprobar y NO están incluidas. "
+                        + "Revísalas en Jornadas → Extra por aprobar y vuelve a descargar.");
             }
             h.nota(semanas.isEmpty()
                     ? "Horas extra: ninguna semana (lunes a domingo) cierra dentro del periodo; van en el siguiente."
@@ -262,7 +334,7 @@ public class ReporteService {
         Instant ini = desde.atStartOfDay(zona).toInstant();
         Instant fin = hasta.plusDays(1).atStartOfDay(zona).toInstant();
         List<Map<String, Object>> filas = jdbcTemplate.queryForList("""
-                SELECT c.folio, c.tipo, c.metodo, c.sin_conexion, c.requiere_revision, c.motivo_revision,
+                SELECT c.empleado_id, c.folio, c.tipo, c.metodo, c.sin_conexion, c.requiere_revision, c.motivo_revision,
                        e.numero_empleado,
                        concat_ws(' ', e.nombre, e.apellido_paterno, e.apellido_materno) AS empleado,
                        s.nombre AS sucursal,
@@ -294,6 +366,7 @@ public class ReporteService {
                 WHERE c.ts_checada >= ? AND c.ts_checada < ?
                 ORDER BY c.ts_checada, e.numero_empleado
                 """, zona.getId(), zona.getId(), java.sql.Timestamp.from(ini), java.sql.Timestamp.from(fin));
+        filas = alcance.filtrar(filas, f -> ((Number) f.get("empleado_id")).longValue());
 
         try (Excel x = new Excel()) {
             Excel.Hoja h = x.hoja("Checadas", "Checadas del " + DIA.format(desde) + " al " + DIA.format(hasta)
@@ -690,6 +763,7 @@ public class ReporteService {
         return switch (m) {
             case FACIAL -> "Rostro";
             case PIN -> "PIN";
+            case GAFETE -> "Gafete";
             case CORRECCION -> "Corrección";
         };
     }

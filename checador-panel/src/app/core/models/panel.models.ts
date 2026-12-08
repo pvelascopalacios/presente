@@ -1,6 +1,6 @@
 /** Tipos que corresponden 1:1 con los DTO del backend. */
 
-export type EstadoEnVivo = 'DENTRO' | 'SALIO' | 'POR_LLEGAR' | 'SIN_LLEGAR' | 'INCIDENCIA' | 'DESCANSO' | 'FESTIVO' | 'SIN_TURNO';
+export type EstadoEnVivo = 'DENTRO' | 'COMIENDO' | 'SALIO' | 'POR_LLEGAR' | 'SIN_LLEGAR' | 'INCIDENCIA' | 'DESCANSO' | 'FESTIVO' | 'SIN_TURNO';
 
 export interface EnVivoEmpleado {
   empleadoId: number;
@@ -66,7 +66,7 @@ export interface Checada {
   numeroEmpleado: string;
   empleado: string;
   tipo: 'ENTRADA' | 'SALIDA';
-  metodo: 'FACIAL' | 'PIN' | 'CORRECCION';
+  metodo: 'FACIAL' | 'PIN' | 'GAFETE' | 'CORRECCION';
   tsChecada: string;
   fechaLocal: string;
   horaLocal: string;
@@ -89,6 +89,8 @@ export interface Checada {
   /** Cuándo llegó al servidor (si se hizo sin señal, después de la hora de la checada). */
   tsServidor: string | null;
   horaServidorLocal: string | null;
+  /** Gesto de la prueba de vida que pasó al checar; null si no se pidió. */
+  pruebaVida: 'PARPADEO' | 'GIRO' | 'SONRISA' | null;
 }
 
 export interface UbicacionChecada {
@@ -96,6 +98,23 @@ export interface UbicacionChecada {
   longitud: number;
   precisionM: number | null;
   direccion: string | null;
+  /** Android avisó que venía de una app que inventa la ubicación (null = no se sabe: iPhone o app anterior). */
+  simulada: boolean | null;
+  /** La checada con ubicación anterior del mismo empleado, para ver el salto en el mapa. */
+  anterior: UbicacionAnterior | null;
+  /** Contra la zona de checado de la sucursal al momento de checar; null si no había zona. */
+  zona?: 'DENTRO' | 'FUERA' | 'IMPRECISA' | null;
+  /** Metros al punto de la sucursal. */
+  distanciaM?: number | null;
+  /** Radio que tenía la zona en ese momento. */
+  zonaRadioM?: number | null;
+}
+
+export interface UbicacionAnterior {
+  latitud: number;
+  longitud: number;
+  direccion: string | null;
+  tsChecada: string;
 }
 
 /** Reglas del reconocimiento facial: desde `coincidencia` es automática; entre `dudoso` y `coincidencia`, por revisar. */
@@ -109,7 +128,8 @@ export interface UmbralesRostro {
 /** Checada sin conexión que el servidor rechazó al sincronizar (la tablet ya la descartó). */
 export interface ChecadaRechazada {
   checadaRechazadaId: number;
-  metodo: 'PIN' | 'FACIAL';
+  /** UBICACION: el celular no dejó checar por estar fuera de la zona (no hubo rostro ni PIN). */
+  metodo: 'PIN' | 'FACIAL' | 'GAFETE' | 'UBICACION';
   empleadoId: number | null;
   empleado: string | null;
   numeroEmpleado: string | null;
@@ -180,6 +200,30 @@ export interface Sucursal {
   direccion: string | null;
   zonaHoraria: string | null;
   activo: boolean;
+  registroPatronalId: number | null;
+  /** Zona de checado de los celulares. Servidores anteriores no la mandan. */
+  zona?: ZonaChecado | null;
+}
+
+/** APAGADA: no se revisa. MARCAR: la checada cuenta y pasa a revisión. BLOQUEAR: el celular no deja checar. */
+export type ModoZona = 'APAGADA' | 'MARCAR' | 'BLOQUEAR';
+
+/** Zona de checado (geocerca) de una sucursal. latitud/longitud null = sin capturar. */
+export interface ZonaChecado {
+  latitud: number | null;
+  longitud: number | null;
+  radioM: number;
+  modo: ModoZona;
+}
+
+/** La checada desde celular más reciente de una sucursal, para tomar de ahí el punto. */
+export interface UltimaUbicacion {
+  latitud: number;
+  longitud: number;
+  precisionM: number | null;
+  direccion: string | null;
+  empleado: string;
+  tsChecada: string;
 }
 
 export interface EmpleadoResumen {

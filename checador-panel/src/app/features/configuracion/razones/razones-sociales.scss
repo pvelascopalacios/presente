@@ -1,0 +1,163 @@
+:host {
+  display: block;
+}
+
+.cabeza {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+
+  .nota {
+    margin: 4px 0 0;
+    max-width: 520px;
+  }
+}
+
+.banda {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--c-info-fondo);
+  color: var(--c-info-texto);
+  font-size: 13px;
+
+  &--error {
+    background: var(--c-error-fondo);
+    color: var(--c-error-texto);
+  }
+}
+
+.esq {
+  height: 120px;
+  border-radius: 12px;
+  background: var(--c-neutro-fondo);
+}
+
+.razones {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.razon {
+  border: 1px solid var(--c-borde);
+  border-radius: 12px;
+  padding: 12px 14px;
+
+  &--inactiva {
+    opacity: 0.6;
+  }
+}
+
+.razon-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.razon-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.registros {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.registro {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 8px 12px;
+  border-top: 1px dashed var(--c-borde);
+  font-size: 13px;
+
+  &--inactivo {
+    opacity: 0.55;
+  }
+
+  &--vacio {
+    display: block;
+  }
+}
+
+.clave,
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.03em;
+}
+
+.clave {
+  font-weight: 600;
+}
+
+.reg-detalle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agregar {
+  margin-top: 8px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--c-texto-suave);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.opcional {
+  font-weight: 400;
+}
+
+.acciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.espacio {
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .registro {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .reg-detalle {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+}
+
+.enlace {
+  border: none;
+  background: none;
+  padding: 6px 0;
+  color: var(--c-ok);
+  font: 600 13px var(--f-texto);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

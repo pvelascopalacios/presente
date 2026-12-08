@@ -9,9 +9,24 @@
       </div>
       <h1 class="pagina-titulo">Empleados</h1>
     </div>
-    <button type="button" class="btn btn--primario" (click)="abrirAlta()">
-      <app-consola-icono nombre="persona" [tamano]="17" /> Nuevo empleado
-    </button>
+    <div class="acciones-encabezado">
+      @if (auth.esRh()) {
+        <a class="btn" routerLink="/empleados/importar">
+          <app-consola-icono nombre="tabla" [tamano]="17" /> Importar desde Excel
+        </a>
+      }
+      @if (auth.puede('EMPLEADOS_EDITAR')) {
+        <button type="button" class="btn" [disabled]="imprimiendo() || paraCredencial().length === 0"
+                [title]="'PDF carta, 10 por hoja, de los ' + paraCredencial().length + ' activos que estás viendo'"
+                (click)="credenciales()">
+          <app-consola-icono nombre="gafete" [tamano]="17" />
+          {{ imprimiendo() ? 'Preparando…' : 'Credenciales (' + paraCredencial().length + ')' }}
+        </button>
+        <button type="button" class="btn btn--primario" (click)="abrirAlta()">
+          <app-consola-icono nombre="persona" [tamano]="17" /> Nuevo empleado
+        </button>
+      }
+    </div>
   </header>
 
   @if (conteos().sinAcuerdo > 0 || conteos().soloPin > 0) {

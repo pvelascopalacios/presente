@@ -20,19 +20,25 @@
         </div>
       </div>
       <div class="acciones">
-        <button type="button" class="btn" (click)="abrirEditar()"><app-consola-icono nombre="ajustes" [tamano]="16" /> Editar datos</button>
+        @if (edita()) {
+          <button type="button" class="btn" (click)="abrirEditar()"><app-consola-icono nombre="ajustes" [tamano]="16" /> Editar datos</button>
+        }
+        @if (reporta() || edita()) {
         <div class="mas" (click)="$event.stopPropagation()">
           <button type="button" class="btn btn--icono" aria-label="Más acciones" aria-haspopup="menu" [attr.aria-expanded]="masAbierto()"
                   (click)="masAbierto.set(!masAbierto())">⋯</button>
           @if (masAbierto()) {
             <div class="mas-menu" role="menu">
-              <button type="button" role="menuitem" [disabled]="descargandoExpediente()" (click)="descargarExpediente()">
-                <app-consola-icono nombre="reporte" [tamano]="16" /> Expediente de jornada (PDF)
-              </button>
-              <button type="button" role="menuitem" [disabled]="enviando()" (click)="descargarRegistro()">
-                <app-consola-icono nombre="reporte" [tamano]="16" /> Registro del mes (PDF)
-              </button>
-              @if (e.activo) {
+              @if (reporta()) {
+                <button type="button" role="menuitem" [disabled]="descargandoExpediente()" (click)="descargarExpediente()">
+                  <app-consola-icono nombre="reporte" [tamano]="16" /> Expediente de jornada (PDF)
+                </button>
+                <button type="button" role="menuitem" [disabled]="enviando()" (click)="descargarRegistro()">
+                  <app-consola-icono nombre="reporte" [tamano]="16" /> Registro del mes (PDF)
+                </button>
+              }
+              @if (!edita()) {
+              } @else if (e.activo) {
                 <button type="button" role="menuitem" class="peligro" (click)="abrirBaja()">
                   <app-consola-icono nombre="salir" [tamano]="16" /> Dar de baja
                 </button>
@@ -44,6 +50,7 @@
             </div>
           }
         </div>
+        }
       </div>
     </header>
 
@@ -71,7 +78,7 @@
           </div>
         </div>
         <p class="nota">Art. 804 LFT: los controles de asistencia se guardan durante el último año y un año después de la baja. Descarga el expediente antes de depurar.</p>
-        @if (e.puedeDepurarFotos) {
+        @if (e.puedeDepurarFotos && esRh()) {
           <button type="button" class="btn btn--peligro" (click)="abrirDepurar()">Depurar fotos</button>
         }
       </section>
@@ -88,7 +95,7 @@
             <li [class]="'requisito requisito--' + (r.listo ? 'ok' : 'falta')">
               <app-consola-icono [nombre]="r.listo ? 'palomita' : 'alerta'" [tamano]="16" />
               <span class="requisito-texto">{{ r.texto }}</span>
-              @if (!r.listo && r.accion) {
+              @if (!r.listo && r.accion && bio()) {
                 <button type="button" class="requisito-accion" [disabled]="enviando()" (click)="resolver(r)">{{ r.accion }}</button>
               } @else if (!r.listo && r.clave === 'acuerdo') {
                 <span class="requisito-nota">En la tablet</span>
@@ -177,6 +184,7 @@
                 </div>
               </div>
             }
+            @if (bio()) {
             <div class="botones">
               <button type="button" class="btn" [disabled]="enviando() || !e.activo" (click)="generarCodigo()">
                 {{ rostroTexto() ? 'Código para volver a registrar' : 'Código para registrar rostro' }}
@@ -184,10 +192,11 @@
               @if (rostroTexto()) {
                 <button type="button" class="btn btn--peligro" (click)="abrirBorrar()">Borrar rostro</button>
               }
-              @if (e.metodoChecada === 'FACIAL' || rostroTexto()) {
+              @if (esRh() && (e.metodoChecada === 'FACIAL' || rostroTexto())) {
                 <button type="button" class="btn btn--chico" (click)="abrirRevocar()">Retiró su consentimiento</button>
               }
             </div>
+            }
             @if (revocaciones().length > 0) {
               <ul class="revocaciones">
                 @for (r of revocaciones(); track r.revocacionId) {
@@ -207,10 +216,61 @@
                 <div class="fuerte">PIN de respaldo</div>
                 <div class="nota">{{ e.tienePin ? 'Asignado' : 'Sin PIN: no podrá checar si falla el rostro' }}</div>
               </div>
-              <button type="button" class="btn btn--chico" (click)="abrirPin()">{{ e.tienePin ? 'Cambiar PIN' : 'Asignar PIN' }}</button>
+              @if (bio()) {
+                <button type="button" class="btn btn--chico" (click)="abrirPin()">{{ e.tienePin ? 'Cambiar PIN' : 'Asignar PIN' }}</button>
+              }
             </div>
           </section>
 
+      @if (edita() && gafete(); as g) {
+      <section class="tarjeta" aria-labelledby="t-credencial">
+            <h2 id="t-credencial" class="subtitulo">Credencial</h2>
+            <div class="credencial">
+              <div class="credencial-foto" [class.credencial-foto--vacia]="!g.fotoUrl">
+                @if (g.fotoUrl) {
+                  <img [src]="g.fotoUrl" alt="Foto de la credencial de {{ e.nombreCompleto }}">
+                } @else {
+                  <span aria-hidden="true">{{ iniciales() }}</span>
+                }
+              </div>
+              <div class="credencial-datos">
+                <div class="fuerte">
+                  {{ g.version ? 'Gafete ' + g.version : 'Sin gafete todavía' }}
+                </div>
+                <div class="nota">
+                  {{ g.version
+                    ? 'Vigente desde ' + desdeGafete(g.desde!) + '. Solo este QR checa.'
+                    : 'Se crea al descargar su credencial.' }}
+                </div>
+                <div class="nota">{{ g.fotoUrl ? 'Con foto' : 'Sin foto: la credencial lleva sus iniciales' }}</div>
+              </div>
+            </div>
+            <div class="botones">
+              <button type="button" class="btn btn--primario" [disabled]="enviando() || !e.activo" (click)="descargarCredencial()">
+                Descargar credencial
+              </button>
+              @if (g.puedeTomarDeChecada) {
+                <button type="button" class="btn" [disabled]="enviando()" (click)="fotoDeChecada()">Foto de su última checada</button>
+              }
+              <button type="button" class="btn" [disabled]="enviando()" (click)="archivoFoto.click()">
+                {{ g.fotoUrl ? 'Cambiar foto' : 'Subir foto' }}
+              </button>
+              <input #archivoFoto type="file" accept="image/*" hidden (change)="subirFoto($event)">
+            </div>
+            <div class="botones botones--secundarios">
+              @if (g.fotoUrl) {
+                <button type="button" class="btn btn--chico" [disabled]="enviando()" (click)="quitarFoto()">Quitar foto</button>
+              }
+              @if (g.version && e.activo) {
+                <button type="button" class="btn btn--chico btn--peligro" [disabled]="enviando()" (click)="mReponer.abrir()">
+                  Reponer gafete (perdido)
+                </button>
+              }
+            </div>
+          </section>
+      }
+
+      @if (bio()) {
       <section class="tarjeta" aria-labelledby="t-movil">
             <div class="tarjeta-cabeza">
               <h2 id="t-movil" class="subtitulo">Checada móvil</h2>
@@ -250,6 +310,65 @@
             }
           </section>
 
+      }
+
+      @if (portalP()) {
+      <section class="tarjeta" aria-labelledby="t-portal">
+            <div class="tarjeta-cabeza">
+              <h2 id="t-portal" class="subtitulo">Portal del empleado</h2>
+              @if (portal(); as p) {
+                @switch (p.estado) {
+                  @case ('ACTIVO') { <span class="estado estado--ok">Activo</span> }
+                  @case ('INVITADO') { <span class="estado estado--lila">Invitado</span> }
+                  @case ('DESACTIVADO') { <span class="estado estado--neutro">Sin acceso</span> }
+                  @default { <span class="estado estado--neutro">Sin invitar</span> }
+                }
+              }
+            </div>
+            @if (portal(); as p) {
+              @switch (p.estado) {
+                @case ('ACTIVO') {
+                  <p class="nota">
+                    Entra con su número {{ e.numeroEmpleado }} y su contraseña desde {{ fechaHora(p.activadoEn) }}.
+                    {{ p.ultimoAcceso ? 'Última vez: ' + fechaHora(p.ultimoAcceso) + '.' : '' }}
+                  </p>
+                  <div class="botones">
+                    <button type="button" class="btn" [disabled]="enviando() || !e.activo" (click)="invitarPortal()">Nueva liga (olvidó su contraseña)</button>
+                    <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="quitarPortal()">Quitar acceso</button>
+                  </div>
+                }
+                @case ('INVITADO') {
+                  <p class="nota">Le mandaste una liga que vence {{ fechaHora(p.invitacionExpira) }}. Aún no crea su contraseña.</p>
+                  <div class="botones">
+                    <button type="button" class="btn btn--primario" [disabled]="enviando() || !e.activo" (click)="invitarPortal()">Mandar otra liga por WhatsApp</button>
+                    <button type="button" class="btn" [disabled]="enviando()" (click)="quitarPortal()">Cancelar invitación</button>
+                  </div>
+                }
+                @default {
+                  <p class="nota">Desde su celular verá sus checadas, su saldo de vacaciones y podrá pedir permisos. Tú los apruebas en Incidencias.</p>
+                  <div class="botones">
+                    <button type="button" class="btn btn--primario" [disabled]="enviando() || !e.activo" (click)="invitarPortal()">Invitar por WhatsApp</button>
+                  </div>
+                }
+              }
+              @if (ligaPortal(); as l) {
+                <div class="recuadro liga-portal">
+                  <div class="nota">Si WhatsApp no se abrió, copia la liga y mándasela. Sirve una vez, hasta {{ fechaHora(l.expira) }}.</div>
+                  <div class="liga-fila">
+                    <code>{{ l.liga }}</code>
+                    <button type="button" class="btn btn--chico" (click)="copiarLigaPortal()">Copiar</button>
+                    <a class="btn btn--chico" [href]="l.whatsapp" target="_blank" rel="noopener">WhatsApp</a>
+                  </div>
+                </div>
+              }
+            } @else {
+              <p class="nota">No se pudo consultar su acceso al portal.</p>
+            }
+          </section>
+
+      }
+
+      @if (esRh()) {
       <section class="tarjeta" aria-labelledby="t-acuerdo">
             <h2 id="t-acuerdo" class="subtitulo">Acuerdo de registro</h2>
             @if (firmaTexto(); as f) {
@@ -261,6 +380,7 @@
               <p class="nota">Debe firmarlo en la tablet (Firmar acuerdo) con su número y PIN. Sin él, su registro no hace prueba plena.</p>
             }
           </section>
+      }
 
         </div>
       }
@@ -269,12 +389,19 @@
         <section class="tarjeta" aria-labelledby="t-turno">
           <div class="tarjeta-cabeza">
             <h2 id="t-turno" class="subtitulo">Turno actual</h2>
-            <button type="button" class="btn btn--chico" (click)="abrirTurno()">Cambiar turno</button>
+            @if (turnoP()) {
+              <button type="button" class="btn btn--chico" (click)="abrirTurno()">Cambiar turno</button>
+            }
           </div>
           @if (turnoActual(); as t) {
             <div class="recuadro">
-              <div class="fuerte">{{ t.a.turno }}{{ t.t ? ' · ' + t.t.horaEntrada.slice(0, 5) + ' – ' + t.t.horaSalida.slice(0, 5) : '' }}</div>
-              <div class="nota">{{ t.detalle }}</div>
+              @if (t.a.rolGrupoId) {
+                <div class="fuerte">Rol {{ t.a.rol }} · Grupo {{ t.a.grupo }}</div>
+                <div class="nota">Cada día le toca el turno que marca el rol. Revísalo en Turnos y festivos → Roles rotativos.</div>
+              } @else {
+                <div class="fuerte">{{ t.a.turno }}{{ t.t ? ' · ' + t.t.horaEntrada.slice(0, 5) + ' – ' + t.t.horaSalida.slice(0, 5) : '' }}</div>
+                <div class="nota">{{ t.detalle }}</div>
+              }
               <div class="nota">Vigente desde {{ fechaNumerica(t.a.vigenteDesde) }}{{ t.a.vigenteHasta ? ' hasta ' + fechaNumerica(t.a.vigenteHasta) : '' }}</div>
             </div>
           } @else {
@@ -299,7 +426,7 @@
               <h2 class="subtitulo">Expediente de jornada</h2>
               <p class="nota">Todo desde su ingreso: checadas con folio, huella y fotos, correcciones y jornadas. Para una baja, una inspección o un juicio.</p>
             </div>
-            <button type="button" class="btn" [disabled]="descargandoExpediente()" (click)="descargarExpediente()">{{ descargandoExpediente() ? 'Generando…' : 'Descargar' }}</button>
+            <button type="button" class="btn" [disabled]="descargandoExpediente() || !reporta()" (click)="descargarExpediente()">{{ descargandoExpediente() ? 'Generando…' : 'Descargar' }}</button>
           </section>
           <section class="tarjeta documento">
             <app-consola-icono nombre="reporte" [tamano]="26" />
@@ -307,7 +434,7 @@
               <h2 class="subtitulo">Registro del mes</h2>
               <p class="nota">Sus jornadas del mes en curso, listas para que las firme.</p>
             </div>
-            <button type="button" class="btn" [disabled]="enviando()" (click)="descargarRegistro()">Descargar</button>
+            <button type="button" class="btn" [disabled]="enviando() || !reporta()" (click)="descargarRegistro()">Descargar</button>
           </section>
         </div>
       }
@@ -374,6 +501,16 @@
   </div>
 </app-modal>
 
+<app-modal #mReponer titulo="Reponer gafete">
+  <p>Se crea el <strong>gafete {{ (gafete()?.version ?? 0) + 1 }}</strong> con un QR nuevo. El gafete
+    {{ gafete()?.version }} <strong>deja de checar</strong> en todas las tablets en unos minutos.</p>
+  <p class="nota">Úsalo si lo perdió, se lo robaron o se dañó. Después descarga e imprime su credencial nueva.</p>
+  <div class="pie">
+    <button type="button" class="btn" (click)="mReponer.cerrar()">Cancelar</button>
+    <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="reponerGafete()">Reponer gafete</button>
+  </div>
+</app-modal>
+
 <app-modal #mPin titulo="PIN de respaldo">
   <div class="campo">
     <label for="p-pin">Nuevo PIN (4 a 6 dígitos)</label>
@@ -387,15 +524,44 @@
 </app-modal>
 
 <app-modal #mTurno titulo="Cambiar turno">
-  <div class="campo">
-    <label for="t-turno">Turno</label>
-    <select id="t-turno" (change)="elegirTurno($event)">
-      <option value="0" [selected]="turnoId() === 0" disabled>Elige el turno</option>
-      @for (t of turnos(); track t.turnoId) {
-        <option [value]="t.turnoId" [selected]="turnoId() === t.turnoId">{{ t.nombre }} · {{ t.horaEntrada.slice(0, 5) }}–{{ t.horaSalida.slice(0, 5) }}</option>
-      }
-    </select>
-  </div>
+  @if (rolesActivos().length > 0) {
+    <div class="modo-turno" role="radiogroup" aria-label="Tipo de turno">
+      <button type="button" class="chip-filtro" [attr.aria-pressed]="modoTurno() === 'FIJO'" (click)="modoTurno.set('FIJO')">Turno fijo</button>
+      <button type="button" class="chip-filtro" [attr.aria-pressed]="modoTurno() === 'ROL'" (click)="modoTurno.set('ROL')">Rol rotativo</button>
+    </div>
+  }
+  @if (modoTurno() === 'FIJO') {
+    <div class="campo">
+      <label for="t-turno">Turno</label>
+      <select id="t-turno" (change)="elegirTurno($event)">
+        <option value="0" [selected]="turnoId() === 0" disabled>Elige el turno</option>
+        @for (t of turnos(); track t.turnoId) {
+          <option [value]="t.turnoId" [selected]="turnoId() === t.turnoId">{{ t.nombre }} · {{ t.horaEntrada.slice(0, 5) }}–{{ t.horaSalida.slice(0, 5) }}</option>
+        }
+      </select>
+    </div>
+  } @else {
+    <div class="dos">
+      <div class="campo">
+        <label for="t-rol">Rol</label>
+        <select id="t-rol" (change)="elegirRol($event)">
+          <option value="0" [selected]="rolId() === 0" disabled>Elige el rol</option>
+          @for (r of rolesActivos(); track r.rolId) {
+            <option [value]="r.rolId" [selected]="rolId() === r.rolId">{{ r.nombre }}</option>
+          }
+        </select>
+      </div>
+      <div class="campo">
+        <label for="t-grupo">Grupo</label>
+        <select id="t-grupo" (change)="elegirGrupo($event)" [disabled]="!rolId()">
+          <option value="0" [selected]="grupoId() === 0" disabled>Elige el grupo</option>
+          @for (g of gruposDelRol(); track g.grupoId) {
+            <option [value]="g.grupoId" [selected]="grupoId() === g.grupoId">Grupo {{ g.nombre }} · {{ g.personas }} {{ g.personas === 1 ? 'persona' : 'personas' }}</option>
+          }
+        </select>
+      </div>
+    </div>
+  }
   <div class="dos">
     <div class="campo">
       <label for="t-desde">A partir del</label>

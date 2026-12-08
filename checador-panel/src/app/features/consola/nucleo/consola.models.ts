@@ -20,7 +20,7 @@ export const ROL_TEXTO: Record<RolConsola, string> = {
 export const ROL_DESCRIPCION: Record<RolConsola, string> = {
   DUENO: 'Todo, incluidos los usuarios de la consola.',
   COBRANZA: 'Planes, pagos, equipos rentados o propios, suspender y reactivar.',
-  SOPORTE: 'Restablecer el acceso de RH y administrar contadoras.',
+  SOPORTE: 'Restablecer el acceso del titular y administrar contadoras.',
   VENTAS: 'Dar de alta empresas.',
 };
 
@@ -172,6 +172,20 @@ export interface EmpresaDetalle {
   empresa: EmpresaConsola;
   pagos: Pago[];
   equipos: EquipoConsola[];
+  titular: TitularConsola;
+}
+
+/** Titular de la cuenta de la empresa: el administrador que responde por ella. */
+export interface TitularConsola {
+  usuarioId: number | null;
+  correo: string | null;
+  desde: string | null;
+  pendienteCorreo: string | null;
+  pendienteDesde: string | null;
+  /** Administradores de RH activos: a quién se le puede reasignar. */
+  administradores: { usuarioId: number; correo: string }[];
+  /** Cambios de titular (bitácora de la empresa), del más reciente al más viejo. */
+  historial: { fecha: string; accion: string; detalle: string }[];
 }
 
 export interface NuevaEmpresa {

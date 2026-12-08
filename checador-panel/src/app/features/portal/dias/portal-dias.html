@@ -1,0 +1,96 @@
+<div class="pagina">
+  <div>
+    <h1 class="titulo-pagina">Mis días</h1>
+    <p class="secundario">Tus entradas y salidas como las registró el checador.</p>
+  </div>
+
+  @if (aviso()) {
+    <div class="card listo" role="status">
+      <span>{{ aviso() }}</span>
+      <button type="button" class="enlace" (click)="aviso.set(null)">Cerrar</button>
+    </div>
+  }
+
+  <div class="navegar">
+    <button type="button" class="btn" (click)="mover(-1)" [disabled]="!puedeAtras() || cargando()" aria-label="Semana anterior">‹</button>
+    <b>{{ titulo() }}</b>
+    <button type="button" class="btn" (click)="mover(1)" [disabled]="esActual() || cargando()" aria-label="Semana siguiente">›</button>
+  </div>
+
+  @if (semana(); as s) {
+    <div class="totales">
+      <div class="card"><span class="card-ceja">Trabajadas</span><b>{{ horas(s.minutosTrabajados) }}</b></div>
+      <div class="card"><span class="card-ceja">Retardos</span><b>{{ s.retardos }}</b></div>
+      <div class="card"><span class="card-ceja">Extra</span><b>{{ horas(s.minutosExtra) }}</b></div>
+      <div class="card"><span class="card-ceja">Faltas</span><b [class.rojo]="s.faltas > 0">{{ s.faltas }}</b></div>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="card error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  <section class="card lista" [class.atenuada]="cargando()">
+    @for (d of dias(); track d.fecha) {
+      <div class="dia">
+        <div class="dia-fecha">
+          <b>{{ diaCorto(d.fecha) }}</b>
+          @if (d.turno) {
+            <span class="secundario">{{ d.turno }}</span>
+          }
+        </div>
+        <div class="dia-horas">
+          <span><small>Entrada</small>{{ d.entrada ?? '—' }}</span>
+          <span><small>Salida</small>{{ d.salida ?? '—' }}</span>
+          <span class="solo-pc"><small>Horas</small>{{ horas(d.minutosTrabajados) }}</span>
+        </div>
+        <span class="pill pill--{{ etiqueta(d).tono }}">{{ etiqueta(d).texto }}</span>
+        <div class="dia-accion">
+          @if (d.aclaracionPendiente) {
+            <span class="pill pill--lila">Aclaración en revisión</span>
+          } @else if (puedeAclarar(d)) {
+            <button type="button" class="enlace" (click)="abrirAclaracion(d)">¿Algo no cuadra?</button>
+          }
+        </div>
+      </div>
+    } @empty {
+      @if (!cargando()) {
+        <p class="vacio">No hay días en esta semana.</p>
+      }
+    }
+  </section>
+</div>
+
+<app-panel-lateral [abierto]="diaAclarar() !== null" titulo="Pedir aclaración" ancho="440px" (cerrado)="cerrarAclaracion()">
+  @if (diaAclarar(); as d) {
+    <div class="aclarar">
+      <div class="card resumen-dia">
+        <b>{{ fechaLarga(d.fecha) }}</b>
+        <span class="secundario">Entrada {{ d.entrada ?? '—' }} · Salida {{ d.salida ?? '—' }}</span>
+      </div>
+
+      <div class="campo">
+        <label for="mensaje">¿Qué no cuadra?</label>
+        <textarea id="mensaje" rows="5" maxlength="600" [(ngModel)]="mensaje"
+                  placeholder="Ejemplo: Salí a las 18:30 pero el checador no tomó mi salida."></textarea>
+        <span class="secundario">{{ mensaje.length }}/600</span>
+      </div>
+
+      @if (errorAclarar()) {
+        <div class="error-general" role="alert">{{ errorAclarar() }}</div>
+      }
+
+      <p class="secundario">Recursos Humanos revisa tu mensaje y te responde. Si hay que corregir algo, ellos lo hacen en el sistema.</p>
+
+      <div class="acciones">
+        <button type="button" class="btn" (click)="cerrarAclaracion()">Cancelar</button>
+        <button type="button" class="btn boton-pedir" (click)="enviarAclaracion()" [disabled]="enviando()">
+          {{ enviando() ? 'Enviando…' : 'Mandar aclaración' }}
+        </button>
+      </div>
+    </div>
+  }
+</app-panel-lateral>

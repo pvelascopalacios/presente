@@ -93,6 +93,9 @@
             <a class="usuario-opcion" role="menuitem" routerLink="/cambiar-contrasena" (click)="cerrarMenus()">
               <app-consola-icono nombre="llave" [tamano]="17" /> Cambiar mi contraseña
             </a>
+            <a class="usuario-opcion" role="menuitem" routerLink="/avisos" (click)="cerrarMenus()">
+              <app-consola-icono nombre="mensaje" [tamano]="17" /> Mis avisos por correo
+            </a>
           }
           <button type="button" class="usuario-opcion solo-escritorio" role="menuitem" (click)="alternarContraido()">
             <app-consola-icono [nombre]="contraido() ? 'expandir' : 'contraer'" [tamano]="17" />
@@ -145,7 +148,7 @@
     <div class="buscador" role="dialog" aria-modal="true" aria-label="Buscar en el panel" (click)="$event.stopPropagation()">
       <div class="buscador-campo">
         <app-consola-icono nombre="buscar" />
-        <input #campoBuscar type="search" [placeholder]="auth.esRh() ? 'Nombre o número de empleado, o pantalla…' : 'Pantalla…'"
+        <input #campoBuscar type="search" [placeholder]="auth.puede('EMPLEADOS_VER') && !auth.esContador() ? 'Nombre o número de empleado, o pantalla…' : 'Pantalla…'"
                aria-label="Buscar" role="combobox" aria-controls="buscador-lista" [attr.aria-activedescendant]="'res-' + elegido()"
                aria-expanded="true" autocomplete="off" [value]="consulta()" (input)="escribir($event)" (keydown)="teclaBuscador($event)">
         <kbd>Esc</kbd>

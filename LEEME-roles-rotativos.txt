@@ -1,0 +1,25 @@
+ROLES ROTATIVOS (FASE 3, PARTE 1)
+=================================
+
+1. Copia todo encima de D:\Proyecto checado\Presente respetando las carpetas.
+   Va encima de permisos-usuario.zip.
+
+2. API (checador-api)
+   - Migración nueva: V21__roles_rotativos.sql (Flyway la aplica al arrancar).
+     · Permite turnos de 24 horas (misma hora de entrada y salida).
+     · Crea los roles rotativos, sus pasos y sus grupos.
+     · La asignación del empleado ahora puede ser a un turno fijo o a un grupo de un rol.
+   - mvn compile (aquí no pude compilar: Maven Central está bloqueado; revisé la sintaxis).
+
+3. Cómo probar
+   a) Turnos y festivos → Turnos → Nuevo turno: entrada 08:00 y salida 08:00 = "Guardia 24 h".
+   b) Turnos y festivos → Roles rotativos → Nuevo rol → Por días → atajo 24×48 → elige "Guardia 24 h".
+      Revisa la vista de la semana: cada grupo trabaja un día y descansa dos.
+   c) Ficha de un empleado → Turno → Cambiar turno → Rol rotativo → elige rol y grupo.
+   d) Que cheque entrada y, al día siguiente a la misma hora, salida: la tablet la toma como salida
+      y la jornada queda de 24 h (las de más, como extra).
+   e) Los días de descanso del rol no cuentan como falta; vacaciones descuentan solo los días que le tocaba trabajar.
+
+4. Lo que no cambia
+   - Quien tiene turno fijo sigue igual.
+   - La app del kiosco no se tocó (todo el cálculo está en la API).

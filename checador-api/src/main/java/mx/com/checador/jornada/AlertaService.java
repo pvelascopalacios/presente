@@ -1,6 +1,7 @@
 package mx.com.checador.jornada;
 
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import mx.com.checador.bitacora.BitacoraService;
 import mx.com.checador.common.BusinessException;
 import mx.com.checador.domain.empleado.Empleado;
@@ -33,6 +34,7 @@ public class AlertaService {
 
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
+    private final AlcanceService alcance;
     private final AlertaRepository repository;
     private final EmpleadoRepository empleadoRepository;
     private final CurrentUserService currentUser;
@@ -119,11 +121,15 @@ public class AlertaService {
 
     @Transactional(readOnly = true)
     public List<AlertaDto> listar(Alerta.Estado estado, LocalDate desde, LocalDate hasta) {
-        return dtos(repository.listar(estado == null ? "" : estado.name(), desde, hasta));
+        return alcance.filtrar(dtos(repository.listar(estado == null ? "" : estado.name(), desde, hasta)),
+                AlertaDto::empleadoId);
     }
 
     @Transactional(readOnly = true)
     public long abiertas() {
+        if (alcance.limitado()) {
+            return listar(Alerta.Estado.ABIERTA, LocalDate.of(2000, 1, 1), LocalDate.now().plusYears(1)).size();
+        }
         return repository.abiertas();
     }
 

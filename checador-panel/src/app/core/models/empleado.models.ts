@@ -29,6 +29,15 @@ export interface Empleado {
   /** Ya pasó el plazo y las fotos siguen guardadas. */
   puedeDepurarFotos: boolean;
   fotosDepuradasEn: string | null;
+  /** Registro patronal propio (null = el de su sucursal). */
+  registroPatronalId: number | null;
+  /** El que le toca (el suyo o el de su sucursal), con su razón social. */
+  registroPatronal: string | null;
+  razonSocial: string | null;
+  rfcPatron: string | null;
+  nss: string | null;
+  curp: string | null;
+  rfc: string | null;
 }
 
 export interface EmpleadoRequest {
@@ -44,6 +53,10 @@ export interface EmpleadoRequest {
   puestoId: number | null;
   jefeId: number | null;
   metodoChecada: MetodoChecada;
+  registroPatronalId: number | null;
+  nss: string | null;
+  curp: string | null;
+  rfc: string | null;
 }
 
 export interface Turno {
@@ -62,16 +75,37 @@ export interface Turno {
   horasSemana: number;
   diasLaborables: number[];
   activo: boolean;
+  /** FIJA: se descuenta comidaMin. CHECADA: se checa salida y regreso de comida. Servidores anteriores no lo mandan. */
+  comidaModo?: 'FIJA' | 'CHECADA';
+  comidaToleranciaMin?: number;
+  /** "13:00:00" */
+  comidaDesde?: string | null;
+  comidaHasta?: string | null;
+  /** FIJO (entrada y salida), DIA (horas al día con rango de entrada) o SEMANA (horas a la semana). */
+  horarioTipo?: HorarioTipo;
+  /** Por día: hasta qué hora se entra sin retardo ("10:00:00"). */
+  entradaHasta?: string | null;
+  minutosDia?: number | null;
+  minutosSemana?: number | null;
+  /** "08:00–17:00", "flexible 8 h/día, entra 08:00–10:00" o "flexible 46 h/semana". */
+  horario?: string;
 }
 
+export type HorarioTipo = 'FIJO' | 'DIA' | 'SEMANA';
+
+/** Turno fijo (turnoId/turno) o grupo de un rol rotativo (rolGrupoId/rol/grupo; turnoId null). */
 export interface Asignacion {
   empleadoTurnoId: number;
   empleadoId: number;
-  turnoId: number;
-  turno: string;
+  turnoId: number | null;
+  turno: string | null;
   vigenteDesde: string;
   vigenteHasta: string | null;
   vigenteHoy: boolean;
+  rolGrupoId: number | null;
+  rolId: number | null;
+  rol: string | null;
+  grupo: string | null;
 }
 
 export interface RostroEstado {
@@ -113,4 +147,44 @@ export interface Firma {
   metodoElegido: MetodoChecada | null;
   consentimientoBiometrico: boolean | null;
   hashFirma: string | null;
+}
+
+// --- Importación masiva desde Excel ---
+
+export type EstadoFilaImportacion = 'LISTA' | 'AVISO' | 'ERROR';
+
+export interface FilaImportacion {
+  fila: number;
+  estado: EstadoFilaImportacion;
+  numero: string;
+  nombre: string;
+  sucursal: string;
+  area: string;
+  puesto: string;
+  turno: string;
+  mensajes: string[];
+  /** Valores originales de la fila, por título de columna. */
+  original: Record<string, string>;
+}
+
+export interface RevisionImportacion {
+  total: number;
+  listas: number;
+  conAviso: number;
+  conError: number;
+  filas: FilaImportacion[];
+}
+
+export interface ResultadoImportacion {
+  agregados: number;
+  omitidas: number;
+  conTurno: number;
+  pinsAsignados: number;
+  faltaRostro: number;
+  areasCreadas: string[];
+  puestosCreados: string[];
+  empleadoIds: number[];
+  /** PDF en base64 con los PIN asignados; solo viene una vez. */
+  pinsPdf: string | null;
+  pinsPdfNombre: string | null;
 }

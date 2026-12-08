@@ -1,6 +1,7 @@
 package mx.com.checador.incidencia;
 
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import mx.com.checador.bitacora.BitacoraService;
 import mx.com.checador.common.BusinessException;
 import mx.com.checador.domain.empleado.Empleado;
@@ -31,6 +32,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class VacacionesService {
 
+    private final AlcanceService alcance;
     private final EmpleadoRepository empleadoRepository;
     private final IncidenciaRepository incidenciaRepository;
     private final VacacionesAjusteRepository ajusteRepository;
@@ -52,6 +54,7 @@ public class VacacionesService {
 
     @Transactional(readOnly = true)
     public VacacionesDto saldo(Long empleadoId) {
+        alcance.exigir(empleadoId);
         Empleado e = empleado(empleadoId);
         LocalDate hoy = hoy(e);
         int anios = aniosCumplidos(e, hoy);

@@ -32,6 +32,25 @@ public class Sucursal {
     @Column(name = "zona_horaria")
     private String zonaHoraria;
 
+    /** Registro patronal (IMSS) por defecto de su gente; null = sin capturar. */
+    @Column(name = "registro_patronal_id")
+    private Long registroPatronalId;
+
+    /** Punto de la sucursal para la zona de checado; null = sin capturar. */
+    @Column(name = "latitud")
+    private java.math.BigDecimal latitud;
+
+    @Column(name = "longitud")
+    private java.math.BigDecimal longitud;
+
+    /** Radio de la zona de checado, en metros (50 a 5000). */
+    @Column(name = "zona_radio_m", nullable = false)
+    private Integer zonaRadioM = 150;
+
+    /** APAGADA, MARCAR o BLOQUEAR. Solo aplica a celulares. */
+    @Column(name = "zona_modo", nullable = false)
+    private String zonaModo = "APAGADA";
+
     @Column(name = "activo", nullable = false)
     private Boolean activo = Boolean.TRUE;
 

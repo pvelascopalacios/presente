@@ -9,6 +9,7 @@ import '../data/api_client.dart';
 import '../face/face_analyzer.dart';
 import '../face/face_embedder.dart';
 import '../services/camara.dart';
+import '../services/estado_kiosco.dart';
 import '../services/sync_service.dart';
 import 'widgets/dos_paneles.dart';
 import 'tema.dart';
@@ -39,6 +40,10 @@ const _giroMinimo = 6.0;
 /// Si ya hay suficientes plantillas y pasa este tiempo, se termina aunque el anillo no esté completo.
 const _tiempoMaximo = Duration(seconds: 15);
 
+/// El alta necesita al servidor: la plantilla se guarda allá y de ahí baja a las demás tablets.
+const _sinRedCodigo = 'No hay conexión a internet. Para registrar tu rostro se necesita internet: '
+    'revisa el Wi-Fi o los datos y vuelve a intentarlo. Checar sí funciona sin internet.';
+
 class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
   String _codigo = '';
   Map<String, dynamic>? _info;
@@ -48,6 +53,10 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
   bool _tomando = false;
   bool _enviando = false;
   bool _terminado = false;
+  bool _verificando = false;
+
+  /// La captura quedó lista pero no se pudo mandar por falta de internet: se conserva para reintentar.
+  bool _sinRed = false;
 
   final Set<int> _marcasListas = {};
   final Set<int> _cuartosTomados = {};
@@ -69,16 +78,26 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
   }
 
   Future<void> _verificar() async {
-    if (_codigo.length != 6) return;
-    setState(() => _error = null);
+    if (_codigo.length != 6 || _verificando) return;
+    setState(() {
+      _error = null;
+      _verificando = true;
+    });
     try {
       final info = await ApiClient.instance.post('/api/kiosco/enrolamiento/verificar', {'codigo': _codigo})
           as Map<String, dynamic>;
+      EstadoKiosco.instance.conexion(true);
+      if (!mounted) return;
       setState(() => _info = info);
       FaceAnalyzer.instance.guardarCuadros = true;
       await Camara.instance.controller!.startImageStream(_alCuadro);
     } on ApiError catch (e) {
-      setState(() => _error = e.mensaje);
+      if (e.sinConexion) EstadoKiosco.instance.conexion(false);
+      if (mounted) setState(() => _error = e.sinConexion ? _sinRedCodigo : e.mensaje);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo verificar el código. Intenta de nuevo.');
+    } finally {
+      if (mounted) setState(() => _verificando = false);
     }
   }
 
@@ -183,6 +202,7 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
   Future<void> _enviar() async {
     setState(() {
       _enviando = true;
+      _sinRed = false;
       _error = null;
     });
     await Camara.instance.detenerStream();
@@ -192,12 +212,20 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
         'modelo': Config.modelo,
         'plantillas': _plantillas,
       });
+      EstadoKiosco.instance.conexion(true);
       await SyncService.instance.refrescarPlantillas();
+      if (!mounted) return;
       setState(() {
         _terminado = true;
         _marcasListas.addAll(List.generate(_marcas, (i) => i));
       });
     } on ApiError catch (e) {
+      if (e.sinConexion) {
+        // Sin internet la captura no se pierde: se queda lista y la persona solo toca Reintentar.
+        EstadoKiosco.instance.conexion(false);
+        if (mounted) setState(() => _sinRed = true);
+        return;
+      }
       // Se puede reintentar: se vuelve a empezar la captura.
       setState(() {
         _error = e.mensaje;
@@ -208,6 +236,12 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
+  }
+
+  /// Vuelve a mandar la captura que ya estaba lista (después de quedarse sin internet).
+  Future<void> _reintentar() async {
+    if (_enviando) return;
+    await _enviar();
   }
 
   void _reiniciar() {
@@ -227,12 +261,16 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
         ? 'Listo, ya puedes checar con tu cara'
         : _enviando
             ? 'Guardando…'
-            : _indicacion;
+            : _sinRed
+                ? 'Sin conexión a internet'
+                : _indicacion;
     final pista = _terminado
         ? 'Desde tu próxima checada sólo mira la cámara.'
         : _enviando
             ? ''
-            : _pista;
+            : _sinRed
+                ? 'Tu captura quedó lista. Conéctate y toca Reintentar; no tienes que repetir el giro.'
+                : _pista;
     final chico = _chico;
     return Scaffold(
       body: SafeArea(
@@ -267,6 +305,8 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
                         CustomPaint(painter: _Anillo(_marcasListas, terminado: _terminado)),
                         if (_terminado)
                           const Center(child: Icon(Icons.check_circle, size: 96, color: Tema.acento)),
+                        if (_sinRed && !_enviando)
+                          const Center(child: Icon(Icons.wifi_off_rounded, size: 88, color: Tema.aviso)),
                       ]),
                     ),
                   );
@@ -320,11 +360,21 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
                         style: TextStyle(fontSize: chico ? 13 : 14, color: Tema.textoSuave, height: 1.5),
                       ),
                     ),
-                    if (_error != null) ...[
+                    if (_sinRed) ...[
+                      const SizedBox(height: 12),
+                      const _AvisoSinRed(
+                        'No hay conexión a internet. El rostro se guarda en el servidor, así que hace falta '
+                        'internet para terminar el alta. Revisa el Wi-Fi o los datos y toca Reintentar.',
+                      ),
+                    ] else if (_error != null) ...[
                       const SizedBox(height: 12),
                       Text(_error!, style: const TextStyle(color: Tema.error, fontSize: 15)),
                     ],
                     const Spacer(),
+                    if (_sinRed) ...[
+                      const SizedBox(height: 12),
+                      BotonPrincipal(texto: _enviando ? 'Reintentando…' : 'Reintentar', alTocar: _enviando ? null : _reintentar),
+                    ],
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 56,
@@ -362,7 +412,10 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
                 const SizedBox(height: 12),
                 Text('Pide a Recursos Humanos tu código de 6 dígitos. Antes debes haber firmado el acuerdo '
                     'eligiendo reconocimiento facial.', style: Tema.subtitulo.copyWith(fontSize: _chico ? 15 : 18)),
-                if (_error != null) ...[
+                if (_error == _sinRedCodigo) ...[
+                  const SizedBox(height: 16),
+                  const _AvisoSinRed(_sinRedCodigo),
+                ] else if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: const TextStyle(color: Tema.error, fontSize: 16)),
                 ],
@@ -384,12 +437,38 @@ class _EnrolamientoScreenState extends State<EnrolamientoScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  BotonPrincipal(texto: 'Continuar', alTocar: _codigo.length == 6 ? _verificar : null),
+                  BotonPrincipal(
+                    texto: _verificando ? 'Verificando…' : 'Continuar',
+                    alTocar: _codigo.length == 6 && !_verificando ? _verificar : null,
+                  ),
                 ]),
               ),
           ),
         ),
         ),
+      );
+}
+
+/// Recuadro amarillo de "sin internet", para que no pase desapercibido como un texto chico.
+class _AvisoSinRed extends StatelessWidget {
+  const _AvisoSinRed(this.texto);
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Tema.avisoFondo,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0x80FCD34D)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.wifi_off_rounded, color: Tema.aviso, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(texto, style: const TextStyle(color: Tema.texto, fontSize: 15, height: 1.4)),
+          ),
+        ]),
       );
 }
 

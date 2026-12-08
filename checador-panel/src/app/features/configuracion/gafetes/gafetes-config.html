@@ -1,0 +1,34 @@
+<section class="tarjeta" aria-labelledby="gq-titulo">
+  <h2 id="gq-titulo" class="tarjeta-titulo">Gafete con QR</h2>
+  <p class="intro">
+    Para quien no se lleva bien con el reconocimiento facial, para cuadrillas con mucha gente o para cuando la luz no
+    ayuda: cada empleado lleva una credencial con un QR único y la muestra a la cámara.
+  </p>
+
+  @if (activo() !== null) {
+    <div class="opciones" role="radiogroup" aria-label="Checar con gafete">
+      @for (o of opciones; track o.id) {
+        <button type="button" role="radio" class="opcion" [class.opcion--elegida]="activo() === o.id"
+                [attr.aria-checked]="activo() === o.id" [disabled]="guardando()" (click)="elegir(o.id)">
+          <span class="radio" aria-hidden="true"></span>
+          <span class="opcion-texto">
+            <strong>{{ o.titulo }}</strong>
+            <span>{{ o.texto }}</span>
+          </span>
+        </button>
+      }
+    </div>
+
+    <p class="nota">
+      Cada checada con gafete guarda la <strong>foto del momento</strong>. Si la cara de la foto claramente no es la del
+      dueño del gafete, la checada se registra pero queda <strong>por revisar</strong>, igual que las dudosas por rostro.
+    </p>
+    <p class="nota">
+      Imprime las credenciales en <a routerLink="/empleados">Empleados → Credenciales</a> (10 por hoja carta). Si alguien
+      pierde la suya, en su ficha usa <strong>Reponer gafete</strong>: la anterior deja de checar en todas las tablets.
+      El celular personal sigue con rostro o PIN.
+    </p>
+  } @else {
+    <p class="nota">Cargando…</p>
+  }
+</section>

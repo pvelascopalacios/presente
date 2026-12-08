@@ -1,0 +1,83 @@
+@use '../portal';
+
+.encabezado {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.filtros {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sol-cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.texto {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--c-neutro-fondo);
+  font-size: 14px;
+  white-space: pre-line;
+}
+
+.respuesta {
+  background: #f0fdfa;
+}
+
+.quien {
+  font-weight: 600;
+}
+
+.sol-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.confirmar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.error {
+  color: var(--c-error-texto);
+}
+
+@media (max-width: 760px) {
+  .encabezado .boton-pedir {
+    width: 100%;
+    justify-content: center;
+  }
+}

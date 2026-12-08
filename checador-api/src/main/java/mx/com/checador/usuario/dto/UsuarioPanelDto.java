@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * Usuario del panel para la pantalla de administración.
- * areas/personas: lo que alcanza un jefe de área (las áreas cuyo jefe es su empleado).
+ * areas: las áreas que dirige su empleado. personas: cuántas personas activas ve según su alcance.
+ * plantilla, permisos, alcance y sucursales: lo que puede hacer y a quién ve (el administrador, todo).
  */
 public record UsuarioPanelDto(
         Long usuarioId,
@@ -24,5 +25,12 @@ public record UsuarioPanelDto(
         Instant ultimoAcceso,
         Instant creadoEn,
         Instant actualizadoEn,
-        boolean esYo) {
+        boolean esYo,
+        String plantilla,
+        List<String> permisos,
+        String alcance,
+        List<Long> sucursales,
+        List<String> sucursalesNombres,
+        boolean titular,
+        boolean titularPendiente) {
 }

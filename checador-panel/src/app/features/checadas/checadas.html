@@ -22,7 +22,7 @@
           }
         </div>
       }
-      @if (auth.corrigeDirecto()) {
+      @if (auth.puede('CHECADAS_CORREGIR')) {
         <button type="button" class="btn btn--primario" (click)="agregarDirecto()">
           <app-consola-icono nombre="nueva" [tamano]="17" /> Agregar checada que faltó
         </button>
@@ -107,10 +107,26 @@
                       @if (f.c.movil) {
                         <span class="chip chip--info">Móvil</span>
                       }
+                      @switch (gravedadUbicacion(f.c.motivoRevision)) {
+                        @case ('GRAVE') {
+                          <span class="chip chip--error" title="Ubicación falsa o salto imposible">Ubicación sospechosa</span>
+                        }
+                        @case ('AVISO') {
+                          <span class="chip chip--aviso" title="Se usó una ubicación de hace más de 15 minutos">Ubicación vieja</span>
+                        }
+                      }
+                      @if (f.c.ubicacion?.zona === 'FUERA') {
+                        <span class="chip chip--aviso" title="Checó lejos de su sucursal">Fuera de zona · {{ metrosTexto(f.c.ubicacion?.distanciaM) }}</span>
+                      } @else if (f.c.ubicacion?.zona === 'IMPRECISA') {
+                        <span class="chip" title="El GPS del celular no fue suficientemente preciso para validar la zona">GPS impreciso</span>
+                      }
                       @if (f.similitud; as s) {
                         <span [class]="'chip chip--' + s.clase">Rostro {{ s.valor }}</span>
                       } @else {
-                        <span class="chip">{{ f.c.metodo === 'PIN' ? 'PIN + foto' : f.c.metodo === 'CORRECCION' ? 'Corrección' : 'Rostro' }}</span>
+                        <span class="chip">{{ f.c.metodo === 'PIN' ? 'PIN + foto' : f.c.metodo === 'GAFETE' ? 'Gafete + foto' : f.c.metodo === 'CORRECCION' ? 'Corrección' : 'Rostro' }}</span>
+                      }
+                      @if (f.c.pruebaVida) {
+                        <span class="chip chip--ok" title="Pasó la prueba de vida: hizo el gesto que se le pidió frente a la cámara">Vida: {{ VIDA[f.c.pruebaVida] }}</span>
                       }
                       @if (f.c.sinConexion) {
                         <span class="chip" title="Se hizo sin señal y se envió después">Sin conexión</span>
@@ -152,16 +168,7 @@
               </dl>
 
               @if (d.c.ubicacion; as u) {
-                <div class="ubicacion">
-                  <svg class="ubicacion-icono" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle>
-                  </svg>
-                  <div class="ubicacion-texto">
-                    <div class="fuerte">{{ u.direccion ?? 'Ubicación de la checada' }}</div>
-                    <div class="secundario">{{ u.latitud.toFixed(5) }}, {{ u.longitud.toFixed(5) }}{{ u.precisionM != null ? ' · ±' + redondear(u.precisionM) + ' m' : '' }}</div>
-                  </div>
-                  <a class="btn btn--chico" [href]="mapaUrl(u)" target="_blank" rel="noopener">Ver mapa</a>
-                </div>
+                <app-ubicacion-checada [ubicacion]="u" [motivoRevision]="d.c.motivoRevision" />
               } @else if (d.c.movil) {
                 <div class="motivo">El celular no envió su ubicación (permiso de ubicación apagado o sin GPS).</div>
               }
@@ -202,7 +209,7 @@
                   <button type="button" class="btn btn--peligro" [disabled]="enviando()" (click)="revisar('RECHAZADA')">Rechazar</button>
                 </div>
                 <p class="nota">Rechazarla hace que deje de contar en la jornada; la checada no se borra.</p>
-              } @else if (auth.corrigeDirecto() && !d.c.anulada) {
+              } @else if (auth.puede('CHECADAS_CORREGIR') && !d.c.anulada) {
                 <div class="botones">
                   <button type="button" class="btn btn--primario" (click)="corregir(d.c)">Corregir hora</button>
                   @if (auth.esRh()) {
@@ -294,6 +301,9 @@
                   <div><dt>Similitud</dt><dd [class]="'sim-' + s.clase">{{ s.valor }} <span class="secundario">(automática desde {{ s.coincidencia }})</span></dd></div>
                 }
               </dl>
+              @if (f.c.ubicacion; as u) {
+                <app-ubicacion-checada [ubicacion]="u" [motivoRevision]="f.c.motivoRevision" />
+              }
               @if (f.c.motivoRevision) {
                 <div class="motivo">Motivo de revisión: {{ f.c.motivoRevision }}</div>
               }
@@ -366,7 +376,7 @@
     @case ('RECHAZADAS') {
       <section class="tarjeta bandeja-tarjeta" aria-labelledby="rech-titulo">
         <h2 id="rech-titulo" class="sr-only">No se registraron</h2>
-        <p class="nota">Checadas que la tablet guardó sin conexión y el servidor rechazó al enviarlas. El empleado cree que checó: regístrala como corrección o descártala.</p>
+        <p class="nota">Checadas que la tablet guardó sin conexión y el servidor rechazó al enviarlas, e intentos con rostro que no pasaron la prueba de vida (posible foto o video). Revisa la foto: regístrala como corrección o descártala.</p>
         @if (rechazadas().length === 0) {
           <div class="vacio">No hay checadas rechazadas pendientes.</div>
         }
@@ -382,8 +392,15 @@
                   <div class="rechazada-foto rechazada-foto--vacia" aria-hidden="true">Sin foto</div>
                 }
                 <div class="rechazada-texto">
-                  <div class="nombre">{{ nombreRechazada(r) }}</div>
-                  <div class="nota">{{ momentoRechazada(r) }} · {{ r.metodo === 'PIN' ? 'PIN' : 'Rostro' }} · {{ r.dispositivo }}</div>
+                  <div class="nombre">{{ nombreRechazada(r) }}
+                    @if (esPruebaVida(r)) {
+                      <span class="chip chip--error">Posible foto</span>
+                    }
+                    @if (esFueraDeZona(r)) {
+                      <span class="chip chip--aviso">Fuera de zona</span>
+                    }
+                  </div>
+                  <div class="nota">{{ momentoRechazada(r) }} · {{ r.metodo === 'PIN' ? 'PIN' : r.metodo === 'UBICACION' ? 'Celular' : r.metodo === 'GAFETE' ? 'Gafete' : 'Rostro' }} · {{ r.dispositivo }}</div>
                   <div class="rechazada-motivo">{{ r.motivo }}</div>
                 </div>
               </div>
@@ -440,6 +457,46 @@
               } @else {
                 <div class="botones">
                   <button type="button" class="btn btn--chico" (click)="aclarandoId.set(x.correccionId); aclaracion.set('')">Registrar aclaración</button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ================= Aclaraciones del portal del empleado ================= -->
+    @case ('ACLARACIONES') {
+      <section class="tarjeta bandeja-tarjeta" aria-labelledby="aclp-titulo">
+        <h2 id="aclp-titulo" class="sr-only">Aclaraciones del portal</h2>
+        <p class="nota">El empleado revisó sus días en su portal y dice que algo no cuadra. Revisa el día y contéstale; si hay que corregir una hora, hazlo en "Del día". Tu respuesta le aparece en su portal.</p>
+        @if (aclaracionesPortal().length === 0) {
+          <div class="vacio">No hay aclaraciones por contestar.</div>
+        }
+        <div class="rejilla">
+          @for (a of aclaracionesPortal(); track a.aclaracionId) {
+            <article class="correccion">
+              <div class="correccion-cabeza">
+                <span class="nombre">{{ a.nombre }} · {{ a.numeroEmpleado }}</span>
+                <span class="estado estado--aviso">Por contestar</span>
+              </div>
+              <div class="nota"><strong>{{ fechaAclaracion(a) }}</strong></div>
+              <p class="mensaje-portal">“{{ a.mensaje }}”</p>
+              @if (respondiendoId() === a.aclaracionId) {
+                <div class="campo">
+                  <label [for]="'resp-' + a.aclaracionId">Respuesta para {{ a.nombre.split(' ')[0] }}</label>
+                  <textarea [id]="'resp-' + a.aclaracionId" rows="3" maxlength="600" [value]="respuesta()"
+                            placeholder="Ya corregimos tu salida a las 18:30. Gracias por avisar."
+                            (input)="respuesta.set(leerValor($event))"></textarea>
+                </div>
+                <div class="botones">
+                  <button type="button" class="btn btn--primario btn--chico" [disabled]="enviando()" (click)="responderAclaracion(a)">Enviar respuesta</button>
+                  <button type="button" class="btn btn--chico" (click)="respondiendoId.set(null)">Cancelar</button>
+                </div>
+              } @else {
+                <div class="botones">
+                  <button type="button" class="btn btn--chico" (click)="verDiaAclaracion(a)">Ver ese día</button>
+                  <button type="button" class="btn btn--primario btn--chico" (click)="respondiendoId.set(a.aclaracionId); respuesta.set('')">Contestar</button>
                 </div>
               }
             </article>

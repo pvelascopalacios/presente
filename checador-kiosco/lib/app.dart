@@ -54,6 +54,7 @@ class _ArranqueState extends State<_Arranque> {
     await AntiSpoof.instance.cargar();
     final token = await SecureStore.token();
     EstadoKiosco.instance.aplicarInfo(await SecureStore.info());
+    EstadoKiosco.instance.aplicarZonaGuardada(await SecureStore.zona());
     if (token != null) {
       await _entrar();
     }

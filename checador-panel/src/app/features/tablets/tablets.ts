@@ -118,7 +118,10 @@ export class TabletsPagina implements OnInit {
         return {
           d,
           estado,
-          estadoTexto: ESTADO[estado].texto,
+          // Sin conexión: cuánto lleva, que es lo primero que importa al verla en rojo.
+          estadoTexto: estado === 'SIN_CONEXION' && d.ultimaConexion
+            ? `${ESTADO[estado].texto} · ${hace(d.ultimaConexion, ahora).replace(/^hace /, '')}`
+            : ESTADO[estado].texto,
           estadoClase: ESTADO[estado].clase,
           bateria: conDatos && d.bateria !== null ? `${d.bateria} %` : '—',
           bateriaBaja: conDatos && d.bateria !== null && d.bateria <= 20,

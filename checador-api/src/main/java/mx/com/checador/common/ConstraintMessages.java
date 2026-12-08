@@ -13,6 +13,10 @@ final class ConstraintMessages {
     private static final Map<String, String> MENSAJES = new LinkedHashMap<>();
 
     static {
+        MENSAJES.put("ux_empleado_nss", "Ese NSS ya lo tiene otro empleado.");
+        MENSAJES.put("ux_empleado_curp", "Esa CURP ya la tiene otro empleado.");
+        MENSAJES.put("registro_patronal_empresa_id_clave_key", "Ese registro patronal ya está dado de alta.");
+        MENSAJES.put("ux_razon_social_rfc", "Ya hay una razón social con ese RFC.");
         MENSAJES.put("ex_empleado_turno_traslape", "El empleado ya tiene un turno asignado en esas fechas.");
         MENSAJES.put("empleado_empresa_id_numero_empleado_key", "Ya existe un empleado con ese número.");
         MENSAJES.put("sucursal_empresa_id_nombre_key", "Ya existe una sucursal con ese nombre.");

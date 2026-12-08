@@ -1,6 +1,7 @@
 package mx.com.checador.checada;
 
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import mx.com.checador.bitacora.BitacoraService;
 import mx.com.checador.checada.dto.CorreccionDirectaRequest;
 import mx.com.checador.checada.dto.CorreccionDto;
@@ -11,6 +12,7 @@ import mx.com.checador.common.BusinessException;
 import mx.com.checador.domain.checada.*;
 import mx.com.checador.domain.empleado.Empleado;
 import mx.com.checador.domain.empleado.EmpleadoRepository;
+import mx.com.checador.domain.seguridad.Permiso;
 import mx.com.checador.domain.seguridad.Rol;
 import mx.com.checador.domain.seguridad.Usuario;
 import mx.com.checador.domain.seguridad.UsuarioRepository;
@@ -44,6 +46,7 @@ public class CorreccionService {
     /** Hasta cuántos días atrás se corrige directo (cubre el cierre de una nómina mensual). */
     static final int DIAS_CORRECCION_DIRECTA = 62;
 
+    private final AlcanceService alcance;
     private final ChecadaCorreccionRepository repository;
     private final ChecadaRepository checadaRepository;
     private final EmpleadoRepository empleadoRepository;
@@ -58,17 +61,17 @@ public class CorreccionService {
     public List<CorreccionDto> listar(ChecadaCorreccion.Estado estado) {
         String e = estado == null ? "" : estado.name();
         CurrentUser yo = currentUser.requerido();
-        // El jefe de área solo ve lo que él pidió.
-        return dtos(yo.rol() == Rol.JEFE_AREA ? repository.deUsuario(yo.usuarioId(), e) : repository.listar(e));
+        // Sin permiso de aprobar, un usuario con permisos solo ve lo que él pidió; con él, las de su gente.
+        if (yo.rol() == Rol.JEFE_AREA && !yo.puede(Permiso.CHECADAS_APROBAR)) {
+            return dtos(repository.deUsuario(yo.usuarioId(), e));
+        }
+        return alcance.filtrar(dtos(repository.listar(e)), CorreccionDto::empleadoId);
     }
 
     public CorreccionDto solicitar(CorreccionRequest req) {
         Empleado e = empleadoRepository.findById(req.empleadoId())
                 .orElseThrow(() -> BusinessException.badRequest("El empleado no existe."));
-        CurrentUser yo = currentUser.requerido();
-        if (yo.rol() == Rol.JEFE_AREA && !esSuJefe(yo.usuarioId(), e.getEmpleadoId())) {
-            throw BusinessException.unprocessable("Solo puedes pedir correcciones del personal a tu cargo.");
-        }
+        alcance.exigir(e.getEmpleadoId());
         ChecadaCorreccion c = new ChecadaCorreccion();
         c.setEmpresaId(TenantContext.require());
         c.setEmpleadoId(e.getEmpleadoId());
@@ -129,6 +132,7 @@ public class CorreccionService {
         if (c.getEstado() != ChecadaCorreccion.Estado.SOLICITADA) {
             throw BusinessException.conflict("Esta corrección ya fue resuelta.");
         }
+        alcance.exigir(c.getEmpleadoId());
         String comentario = req.comentario() == null ? null : req.comentario().trim();
         if (!req.aprobar() && (comentario == null || comentario.length() < 5)) {
             throw BusinessException.badRequest("Para rechazar, explica el motivo.");
@@ -181,6 +185,7 @@ public class CorreccionService {
     public CorreccionDto corregirDirecto(CorreccionDirectaRequest req) {
         Empleado e = empleadoRepository.findById(req.empleadoId())
                 .orElseThrow(() -> BusinessException.badRequest("El empleado no existe."));
+        alcance.exigir(e.getEmpleadoId());
         Long usuarioId = currentUser.requerido().usuarioId();
         String motivo = req.motivo().trim();
         Instant ts = req.fechaHora().atZone(zonas.deSucursal(e.getSucursalId())).toInstant();
@@ -252,20 +257,6 @@ public class CorreccionService {
         CorreccionDto dto = dtos(List.of(resultado != null ? resultado : origen)).get(0);
         bitacora.registrar("CORRECCION_REVERTIDA", "checada", checadaId, null, dto);
         return dto;
-    }
-
-    /** Mismo criterio que incidencias: jefe directo del empleado o jefe de su área. */
-    private boolean esSuJefe(Long usuarioId, Long empleadoId) {
-        Boolean r = jdbcTemplate.queryForObject("""
-                SELECT EXISTS (
-                    SELECT 1
-                    FROM usuario u
-                    JOIN empleado e ON e.empleado_id = ?
-                    LEFT JOIN area a ON a.area_id = e.area_id
-                    WHERE u.usuario_id = ? AND u.empleado_id IS NOT NULL
-                      AND (e.jefe_id = u.empleado_id OR a.jefe_empleado_id = u.empleado_id))
-                """, Boolean.class, empleadoId, usuarioId);
-        return Boolean.TRUE.equals(r);
     }
 
     private void validarMomento(Instant ts) {

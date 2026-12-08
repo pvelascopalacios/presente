@@ -17,7 +17,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN_RH', 'JEFE_AREA', 'CONTADOR')")
+@PreAuthorize("hasRole('CONTADOR') or hasAuthority('PERM_CHECADAS_VER')")
 public class JornadaController {
 
     private final JornadaService jornadas;

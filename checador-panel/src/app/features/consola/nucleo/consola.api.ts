@@ -133,4 +133,8 @@ export class ConsolaApi {
   restablecerRh(id: number): Promise<ApiResponse<AccesoRh>> {
     return this.api.postRaw(`/api/consola/empresas/${id}/restablecer-rh`);
   }
+
+  reasignarTitular(id: number, usuarioId: number, motivo: string): Promise<ApiResponse<EmpresaDetalle>> {
+    return this.api.postRaw(`/api/consola/empresas/${id}/titular`, { usuarioId, motivo });
+  }
 }

@@ -32,6 +32,6 @@ public record NuevaEmpresaRequest(
         @NotNull @Min(0) @Max(90) Integer diasPrueba,
         LocalDate primerCobro,
         @Size(max = 160) String nombreRh,
-        @NotBlank(message = "El correo del usuario de RH es obligatorio.") @Email(message = "El correo no es válido.")
+        @NotBlank(message = "El correo del titular de la cuenta es obligatorio.") @Email(message = "El correo no es válido.")
         @Size(max = 160) String correoRh) {
 }

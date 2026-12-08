@@ -11,11 +11,12 @@ import { AuthService } from './auth.service';
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
-  // La consola y el contador (fuera de una empresa) llevan su propio token.
+  // La consola, el contador (fuera de una empresa) y el portal del empleado llevan su propio token.
   if (
     !req.url.startsWith(environment.apiUrl + '/api/') ||
     req.url.startsWith(environment.apiUrl + '/api/consola/') ||
-    req.url.startsWith(environment.apiUrl + '/api/contador/')
+    req.url.startsWith(environment.apiUrl + '/api/contador/') ||
+    req.url.startsWith(environment.apiUrl + '/api/portal/')
   ) {
     return next(req);
   }

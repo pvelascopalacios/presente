@@ -17,7 +17,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/dispositivos")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN_RH')")
+@PreAuthorize("hasAuthority('PERM_TABLETS_ADMIN')")
 public class DispositivoController {
 
     private final DispositivoService service;

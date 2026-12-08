@@ -1,0 +1,306 @@
+@if (cargando()) {
+  <div class="cargando" aria-busy="true">Preparando tu guía…</div>
+} @else {
+  @switch (vista()) {
+    @case ('BIENVENIDA') {
+      <section class="bienvenida tarjeta" aria-labelledby="t-bienvenida">
+        <app-marca [soloIcono]="true" fondo="#14b8a6" />
+        <h1 id="t-bienvenida">Bienvenida a Presente{{ nombreEmpresa() ? ', ' + nombreEmpresa() : '' }}</h1>
+        <p class="secundario">En unos 15 minutos dejamos todo listo para que tus empleados empiecen a checar.</p>
+        <ol class="lista-pasos">
+          @for (p of PASOS; track p.clave; let i = $index) {
+            <li [class.hecho]="completo(p.clave)">
+              <span class="bolita">@if (completo(p.clave)) { ✓ } @else { {{ i + 1 }} }</span>{{ p.titulo }}
+            </li>
+          }
+        </ol>
+        <button type="button" class="btn btn--primario btn--grande" (click)="empezar()">Empezar</button>
+        <button type="button" class="enlace" (click)="despues()">Lo hago después</button>
+      </section>
+    }
+
+    @case ('LISTO') {
+      <section class="bienvenida tarjeta" aria-labelledby="t-listo">
+        <span class="listo-icono" aria-hidden="true"><app-consola-icono nombre="palomita" [tamano]="30" /></span>
+        <h1 id="t-listo">¡Todo listo para checar!</h1>
+        <p class="secundario">Tus empleados ya pueden registrar su entrada en la tablet. Lo que vayan checando lo verás en el Panel en vivo.</p>
+        <button type="button" class="btn btn--primario btn--grande" (click)="terminar()">Ir al Panel en vivo</button>
+      </section>
+    }
+
+    @default {
+      <div class="marco">
+        <nav class="lado" aria-label="Pasos de la guía">
+          <div class="lado-ceja">Primeros pasos · {{ estado()?.completos ?? 0 }} de {{ estado()?.total ?? 6 }}</div>
+          @for (p of PASOS; track p.clave; let i = $index) {
+            <button type="button" class="lado-item" [class.activo]="i === indice()" [attr.aria-current]="i === indice() ? 'step' : null" (click)="irA(i)">
+              <span class="bolita" [class.bolita--ok]="completo(p.clave)" [class.bolita--activa]="i === indice() && !completo(p.clave)">
+                @if (completo(p.clave)) { ✓ } @else { {{ i + 1 }} }
+              </span>
+              {{ p.titulo }}
+            </button>
+          }
+          <p class="lado-nota">Puedes salir cuando quieras: lo que guardes se queda.</p>
+          <a class="lado-salir" routerLink="/en-vivo">Salir de la guía</a>
+        </nav>
+
+        <section class="contenido" [attr.aria-label]="pasoActual().titulo">
+          @switch (pasoActual().clave) {
+            @case ('EMPRESA') {
+              <header>
+                <h1 class="titulo">Revisa los datos de tu empresa</h1>
+                <p class="secundario">Así aparecerán en los reportes y en los documentos que firman tus empleados.</p>
+              </header>
+              <div class="rejilla rejilla--2">
+                <div class="campo">
+                  <label for="pp-razon">Razón social</label>
+                  <input id="pp-razon" [value]="razonSocial()" (input)="razonSocial.set(leer($event))" maxlength="200" />
+                </div>
+                <div class="campo">
+                  <label for="pp-comercial">Nombre comercial <span class="opcional">opcional</span></label>
+                  <input id="pp-comercial" [value]="nombreComercial()" (input)="nombreComercial.set(leer($event))" maxlength="200" />
+                </div>
+                <div class="campo">
+                  <label for="pp-rfc">RFC</label>
+                  <input id="pp-rfc" class="mayus" [value]="rfc()" (input)="rfc.set(leer($event).toUpperCase())" maxlength="13" placeholder="PCE180101AB1" />
+                </div>
+                <div class="campo">
+                  <label for="pp-zona">Zona horaria</label>
+                  <select id="pp-zona" (change)="zona.set(leer($event))">
+                    @for (z of ZONAS; track z.id) {
+                      <option [value]="z.id" [selected]="z.id === zona()">{{ z.nombre }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+            }
+
+            @case ('SUCURSAL') {
+              <header>
+                <h1 class="titulo">¿Dónde checan tus empleados?</h1>
+                <p class="secundario">La sucursal es el lugar donde estará la tablet. Si tienes más, las agregas después en Configuración.</p>
+              </header>
+              <div class="rejilla">
+                <div class="campo">
+                  <label for="pp-suc">Nombre de la sucursal</label>
+                  <input id="pp-suc" [value]="sucursalNombre()" (input)="sucursalNombre.set(leer($event))" maxlength="120" placeholder="Matriz" />
+                </div>
+                <div class="campo">
+                  <label for="pp-dir">Dirección</label>
+                  <input id="pp-dir" [value]="direccion()" (input)="direccion.set(leer($event))" maxlength="300" placeholder="Calle, número, colonia, ciudad" />
+                </div>
+              </div>
+            }
+
+            @case ('TURNO') {
+              <header>
+                <h1 class="titulo">¿A qué hora trabaja tu gente?</h1>
+                <p class="secundario">Con esto el sistema sabe quién llegó tarde y cuántas horas trabajó. Puedes agregar más turnos después.</p>
+              </header>
+              @if (turnos().length > 0 && !agregarOtroTurno()) {
+                <div class="hechos">
+                  @for (t of turnos(); track t.turnoId) {
+                    <div class="hecho-fila">
+                      <app-consola-icono nombre="reloj" [tamano]="17" />
+                      <strong>{{ t.nombre }}</strong>
+                      <span class="secundario">{{ t.horaEntrada.slice(0, 5) }} – {{ t.horaSalida.slice(0, 5) }}</span>
+                    </div>
+                  }
+                  <button type="button" class="enlace" (click)="agregarOtroTurno.set(true)">+ Agregar otro turno</button>
+                </div>
+              } @else {
+                <div class="rejilla rejilla--3">
+                  <div class="campo">
+                    <label for="pp-tnom">Nombre del turno</label>
+                    <input id="pp-tnom" [value]="turnoNombre()" (input)="turnoNombre.set(leer($event))" maxlength="80" />
+                  </div>
+                  <div class="campo">
+                    <label for="pp-ent">Entrada</label>
+                    <input id="pp-ent" type="time" [value]="entrada()" (input)="entrada.set(leer($event))" />
+                  </div>
+                  <div class="campo">
+                    <label for="pp-sal">Salida</label>
+                    <input id="pp-sal" type="time" [value]="salida()" (input)="salida.set(leer($event))" />
+                  </div>
+                </div>
+                <fieldset class="dias">
+                  <legend>Días que trabajan</legend>
+                  @for (d of DIAS; track d.n) {
+                    <button type="button" class="dia" [class.dia--on]="dias().includes(d.n)" [attr.aria-pressed]="dias().includes(d.n)" [attr.aria-label]="d.nombre" (click)="cambiarDia(d.n)">{{ d.letra }}</button>
+                  }
+                </fieldset>
+                <div class="rejilla rejilla--2">
+                  <div class="campo">
+                    <label for="pp-tol">Tolerancia para llegar (minutos)</label>
+                    <input id="pp-tol" type="number" min="0" max="120" [value]="tolerancia()" (input)="tolerancia.set(numero($event))" />
+                  </div>
+                  <div class="campo">
+                    <label for="pp-com">Tiempo de comida (minutos)</label>
+                    <input id="pp-com" type="number" min="0" max="240" [value]="comida()" (input)="comida.set(numero($event))" />
+                  </div>
+                </div>
+                @if (jornada(); as j) {
+                  <div class="jornada" [class.jornada--excede]="j.excede" role="status">
+                    <app-consola-icono [nombre]="j.excede ? 'alerta' : 'reloj'" [tamano]="17" />
+                    <span>
+                      Jornada {{ j.tipo }} · <b>{{ horas(j.horasDia) }}</b> al día, <b>{{ horas(j.horasSemana) }}</b> a la semana ·
+                      @if (j.excede) {
+                        pasa del máximo de la ley ({{ j.maxDia }} h al día, {{ j.maxSemana }} h a la semana)
+                      } @else {
+                        dentro del máximo de la ley
+                      }
+                    </span>
+                  </div>
+                }
+              }
+            }
+
+            @case ('EMPLEADOS') {
+              <header>
+                <h1 class="titulo">Agrega a tus empleados</h1>
+                <p class="secundario">
+                  @if (cantidad('EMPLEADOS') > 0) {
+                    Ya tienes <b>{{ cantidad('EMPLEADOS') }}</b> {{ cantidad('EMPLEADOS') === 1 ? 'empleado' : 'empleados' }}. Puedes agregar más cuando quieras.
+                  } @else {
+                    Si son muchos, súbelos con la plantilla de Excel. Si son pocos, agrégalos uno por uno.
+                  }
+                </p>
+              </header>
+              <div class="opciones">
+                <a class="opcion" routerLink="/empleados/importar">
+                  <span class="opcion-icono"><app-consola-icono nombre="tabla" [tamano]="22" /></span>
+                  <strong>Importar desde Excel</strong>
+                  <span class="secundario">Descarga la plantilla, llénala y súbela. Ideal para más de 5 personas.</span>
+                </a>
+                <a class="opcion" routerLink="/empleados">
+                  <span class="opcion-icono"><app-consola-icono nombre="persona" [tamano]="22" /></span>
+                  <strong>Agregar uno por uno</strong>
+                  <span class="secundario">Con el botón "Nuevo empleado" de la lista.</span>
+                </a>
+              </div>
+              <p class="secundario">Cuando termines, regresa a esta guía desde el Panel en vivo.</p>
+            }
+
+            @case ('EQUIPO') {
+              <header>
+                <h1 class="titulo">Vincula la tablet de la entrada</h1>
+                <p class="secundario">Instala la app <b>Presente</b> en la tablet y escribe el código que te damos aquí.</p>
+              </header>
+              @if (completo('EQUIPO') && !codigo()) {
+                <div class="hechos">
+                  <div class="hecho-fila">
+                    <app-consola-icono nombre="tableta" [tamano]="17" />
+                    <strong>{{ cantidad('EQUIPO') }} {{ cantidad('EQUIPO') === 1 ? 'equipo vinculado' : 'equipos vinculados' }}</strong>
+                  </div>
+                  <a class="enlace" routerLink="/tablets">Ver tablets y celulares</a>
+                </div>
+              } @else if (codigo(); as c) {
+                <div class="codigo">
+                  <span class="secundario">Código para {{ c.dispositivo.nombre || c.dispositivo.codigo }}</span>
+                  <strong class="codigo-valor">{{ c.codigoVinculacion }}</strong>
+                  <span class="secundario">Vence a las {{ expiraTexto(c.expira) }}. Si se vence, genera otro en Tablets y celulares.</span>
+                </div>
+                <ol class="instrucciones">
+                  <li>Abre la app Presente en la tablet.</li>
+                  <li>Toca <b>Vincular este equipo</b> y escribe el código.</li>
+                  <li>Cuando la tablet muestre la cámara, toca <b>Ya lo vinculé</b>.</li>
+                </ol>
+              } @else {
+                <div class="rejilla rejilla--3">
+                  <div class="campo">
+                    <label for="pp-eqn">Nombre</label>
+                    <input id="pp-eqn" [value]="equipoNombre()" (input)="equipoNombre.set(leer($event))" maxlength="80" />
+                  </div>
+                  <div class="campo">
+                    <label for="pp-eqc">Clave</label>
+                    <input id="pp-eqc" class="mayus" [value]="equipoClave()" (input)="equipoClave.set(leer($event).toUpperCase())" maxlength="20" />
+                  </div>
+                  <div class="campo">
+                    <label for="pp-eqs">Sucursal</label>
+                    <select id="pp-eqs" (change)="equipoSucursalId.set(+leer($event))">
+                      @for (s of sucursales(); track s.sucursalId) {
+                        <option [value]="s.sucursalId" [selected]="s.sucursalId === equipoSucursalId()">{{ s.nombre }}</option>
+                      }
+                    </select>
+                  </div>
+                </div>
+                <p class="secundario">¿Van a checar en un celular compartido o en su propio celular? Eso se configura en Tablets y celulares.</p>
+              }
+            }
+
+            @case ('ACUERDO') {
+              <header>
+                <h1 class="titulo">Acuerdo y aviso de privacidad</h1>
+                <p class="secundario">La ley pide que cada empleado acepte el registro electrónico de su jornada y conozca el aviso de privacidad. Los firma en la tablet la primera vez que checa.</p>
+              </header>
+              <div class="opciones">
+                <a class="opcion" routerLink="/configuracion" [queryParams]="{ seccion: 'acuerdo' }">
+                  <span class="opcion-icono"><app-consola-icono nombre="reporte" [tamano]="22" /></span>
+                  <strong>Acuerdo de registro de jornada</strong>
+                  <span class="secundario">Pega el texto que revisó tu abogado y publícalo.</span>
+                </a>
+                <a class="opcion" routerLink="/configuracion" [queryParams]="{ seccion: 'aviso' }">
+                  <span class="opcion-icono"><app-consola-icono nombre="escudo" [tamano]="22" /></span>
+                  <strong>Aviso de privacidad</strong>
+                  <span class="secundario">Usa la plantilla con tus datos o pon la liga a tu aviso.</span>
+                </a>
+              </div>
+              <p class="secundario">
+                @if (cantidad('ACUERDO') === 1) {
+                  Ya tienes uno de los dos publicados.
+                }
+                Cuando los publiques, regresa a esta guía desde el Panel en vivo.
+              </p>
+            }
+          }
+
+          @if (error(); as err) {
+            <p class="error" role="alert">{{ err }}</p>
+          }
+
+          <footer class="pie">
+            <button type="button" class="enlace" [disabled]="indice() === 0" (click)="atras()">‹ Atrás</button>
+            <div class="pie-botones">
+              @switch (pasoActual().clave) {
+                @case ('EMPRESA') {
+                  <button type="button" class="enlace" (click)="irAlSiguiente()">Saltar por ahora</button>
+                  <button type="button" class="btn btn--primario" [disabled]="guardando()" (click)="guardarEmpresa()">{{ guardando() ? 'Guardando…' : 'Guardar y seguir' }}</button>
+                }
+                @case ('SUCURSAL') {
+                  <button type="button" class="enlace" (click)="irAlSiguiente()">Saltar por ahora</button>
+                  <button type="button" class="btn btn--primario" [disabled]="guardando()" (click)="guardarSucursal()">{{ guardando() ? 'Guardando…' : 'Guardar y seguir' }}</button>
+                }
+                @case ('TURNO') {
+                  @if (turnos().length > 0 && !agregarOtroTurno()) {
+                    <button type="button" class="btn btn--primario" (click)="irAlSiguiente()">Seguir</button>
+                  } @else {
+                    @if (turnos().length > 0) {
+                      <button type="button" class="enlace" (click)="agregarOtroTurno.set(false)">Cancelar</button>
+                    } @else {
+                      <button type="button" class="enlace" (click)="irAlSiguiente()">Saltar por ahora</button>
+                    }
+                    <button type="button" class="btn btn--primario" [disabled]="guardando()" (click)="guardarTurno()">{{ guardando() ? 'Guardando…' : 'Guardar y seguir' }}</button>
+                  }
+                }
+                @case ('EQUIPO') {
+                  @if (completo('EQUIPO') && !codigo()) {
+                    <button type="button" class="btn btn--primario" (click)="irAlSiguiente()">Seguir</button>
+                  } @else if (codigo()) {
+                    <button type="button" class="enlace" (click)="irAlSiguiente()">Lo vinculo después</button>
+                    <button type="button" class="btn btn--primario" (click)="revisarEquipo()">Ya lo vinculé</button>
+                  } @else {
+                    <button type="button" class="enlace" (click)="irAlSiguiente()">Saltar por ahora</button>
+                    <button type="button" class="btn btn--primario" [disabled]="guardando()" (click)="crearEquipo()">{{ guardando() ? 'Generando…' : 'Generar código' }}</button>
+                  }
+                }
+                @default {
+                  <button type="button" class="btn btn--primario" (click)="revisarYSeguir()">{{ completo(pasoActual().clave) ? 'Seguir' : 'Ya quedó, seguir' }}</button>
+                }
+              }
+            </div>
+          </footer>
+        </section>
+      </div>
+    }
+  }
+}

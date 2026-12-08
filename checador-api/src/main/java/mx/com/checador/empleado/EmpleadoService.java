@@ -1,6 +1,9 @@
 package mx.com.checador.empleado;
 
+import mx.com.checador.fiscal.FiscalDtos;
+import mx.com.checador.fiscal.FiscalService;
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import mx.com.checador.biometria.RostroService;
 import mx.com.checador.bitacora.BitacoraService;
 import mx.com.checador.common.BusinessException;
@@ -29,6 +32,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class EmpleadoService {
 
+    private final FiscalService fiscal;
+    private final AlcanceService alcance;
     private final EmpleadoRepository repository;
     private final SucursalRepository sucursalRepository;
     private final AreaRepository areaRepository;
@@ -42,9 +47,9 @@ public class EmpleadoService {
     @Transactional(readOnly = true)
     public List<EmpleadoDto> buscar(String q, Long sucursalId, Boolean activo) {
         String filtro = q == null ? "" : q.trim();
-        List<Empleado> empleados = repository.buscar(filtro, sucursalId == null ? 0L : sucursalId).stream()
+        List<Empleado> empleados = alcance.filtrar(repository.buscar(filtro, sucursalId == null ? 0L : sucursalId).stream()
                 .filter(e -> activo == null || activo.equals(e.getActivo()))
-                .toList();
+                .toList(), Empleado::getEmpleadoId);
         Nombres n = nombres();
         return empleados.stream().map(e -> dto(e, n)).toList();
     }
@@ -55,18 +60,22 @@ public class EmpleadoService {
     }
 
     public EmpleadoDto crear(EmpleadoAltaRequest req) {
+        validarSucursalPropia(req.empleado().sucursalId());
         Empleado e = new Empleado();
         e.setEmpresaId(TenantContext.require());
         aplicar(e, req.empleado());
         e.setPinHash(passwordEncoder.encode(req.pin()));
         e = repository.saveAndFlush(e);
-        EmpleadoDto dto = obtenerDto(e.getEmpleadoId());
+        EmpleadoDto dto = dto(e, nombres());
         bitacora.registrar("ALTA", "empleado", e.getEmpleadoId(), null, dto);
         return dto;
     }
 
     public EmpleadoDto actualizar(Long id, EmpleadoRequest req) {
         Empleado e = obtener(id);
+        if (!req.sucursalId().equals(e.getSucursalId())) {
+            validarSucursalPropia(req.sucursalId());
+        }
         EmpleadoDto antes = dto(e, nombres());
         aplicar(e, req);
         repository.saveAndFlush(e);
@@ -110,8 +119,11 @@ public class EmpleadoService {
                 SELECT foto_s3_key FROM checada WHERE empleado_id = ? AND foto_s3_key IS NOT NULL
                 UNION
                 SELECT foto_s3_key FROM checada_rechazada WHERE empleado_id = ? AND foto_s3_key IS NOT NULL
-                """, String.class, id, id);
+                UNION
+                SELECT foto_credencial_key FROM empleado WHERE empleado_id = ? AND foto_credencial_key IS NOT NULL
+                """, String.class, id, id, id);
         fotoStorage.borrar(llaves);
+        jdbcTemplate.update("UPDATE empleado SET foto_credencial_key = NULL WHERE empleado_id = ?", id);
         e.setFotosDepuradasEn(ahora);
         repository.saveAndFlush(e);
         bitacora.registrar("FOTOS_DEPURADAS", "empleado", id, null, Map.of("fotos", llaves.size()));
@@ -140,7 +152,22 @@ public class EmpleadoService {
     }
 
     private Empleado obtener(Long id) {
-        return repository.findById(id).orElseThrow(() -> BusinessException.notFound("El empleado no existe."));
+        Empleado e = repository.findById(id).orElseThrow(() -> BusinessException.notFound("El empleado no existe."));
+        alcance.exigir(e.getEmpleadoId());
+        return e;
+    }
+
+    /** Quien no ve a toda la empresa solo da de alta (o pasa) personas a sus sucursales. */
+    private void validarSucursalPropia(Long sucursalId) {
+        alcance.sucursalesParaAlta().ifPresent(lista -> {
+            if (lista.isEmpty()) {
+                throw BusinessException.forbidden(
+                        "Para dar de alta personas necesitas ver toda la empresa o sucursales completas. Pídeselo a RH.");
+            }
+            if (!lista.contains(sucursalId)) {
+                throw BusinessException.forbidden("Esa sucursal no es de las que tienes a tu cargo.");
+            }
+        });
     }
 
     private void aplicar(Empleado e, EmpleadoRequest r) {
@@ -173,12 +200,17 @@ public class EmpleadoService {
         e.setPuestoId(r.puestoId());
         e.setJefeId(r.jefeId());
         e.setMetodoChecada(r.metodoChecada() == null ? MetodoChecada.FACIAL : r.metodoChecada());
+        fiscal.validarRegistro(r.registroPatronalId());
+        e.setRegistroPatronalId(r.registroPatronalId());
+        e.setNss(FiscalService.nss(r.nss()));
+        e.setCurp(FiscalService.curp(r.curp()));
+        e.setRfc(FiscalService.rfcPersona(r.rfc()));
     }
 
     // --- nombres de catálogos para el DTO (pocos registros por empresa) ---
 
     private record Nombres(Map<Long, String> sucursales, Map<Long, String> areas, Map<Long, String> puestos,
-                           Map<Long, String> empleados) {
+                           Map<Long, String> empleados, Map<Long, FiscalDtos.DatosFiscales> fiscales) {
     }
 
     private Nombres nombres() {
@@ -186,7 +218,8 @@ public class EmpleadoService {
                 sucursalRepository.findAll().stream().collect(Collectors.toMap(Sucursal::getSucursalId, Sucursal::getNombre)),
                 areaRepository.findAll().stream().collect(Collectors.toMap(Area::getAreaId, Area::getNombre)),
                 puestoRepository.findAll().stream().collect(Collectors.toMap(Puesto::getPuestoId, Puesto::getNombre)),
-                repository.findAll().stream().collect(Collectors.toMap(Empleado::getEmpleadoId, Empleado::getNombreCompleto)));
+                repository.findAll().stream().collect(Collectors.toMap(Empleado::getEmpleadoId, Empleado::getNombreCompleto)),
+                fiscal.todos());
     }
 
     private static EmpleadoDto dto(Empleado e, Nombres n) {
@@ -198,7 +231,13 @@ public class EmpleadoService {
                 e.getPuestoId(), e.getPuestoId() == null ? null : n.puestos().get(e.getPuestoId()),
                 e.getJefeId(), e.getJefeId() == null ? null : n.empleados().get(e.getJefeId()),
                 e.getMetodoChecada(), e.getPinHash() != null, e.getActivo(),
-                conservarHasta(e), puedeDepurar(e), e.getFotosDepuradasEn());
+                conservarHasta(e), puedeDepurar(e), e.getFotosDepuradasEn(),
+                e.getRegistroPatronalId(), f(n, e).registroPatronal(), f(n, e).razonSocial(), f(n, e).rfcPatron(),
+                e.getNss(), e.getCurp(), e.getRfc());
+    }
+
+    private static FiscalDtos.DatosFiscales f(Nombres n, Empleado e) {
+        return n.fiscales().getOrDefault(e.getEmpleadoId(), FiscalDtos.DatosFiscales.VACIO);
     }
 
     /** Art. 804 LFT: los controles de asistencia se conservan hasta un año después de la baja. */

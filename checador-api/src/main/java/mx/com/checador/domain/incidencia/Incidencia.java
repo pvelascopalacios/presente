@@ -51,8 +51,15 @@ public class Incidencia {
     @Column(name = "estado", nullable = false)
     private Estado estado;
 
-    @Column(name = "solicitado_por", nullable = false)
+    /** Usuario del panel que la pidió; null cuando la pidió el empleado desde su portal. */
+    @Column(name = "solicitado_por")
     private Long solicitadoPor;
+
+    @Column(name = "solicitado_por_empleado", nullable = false)
+    private Boolean solicitadoPorEmpleado = false;
+
+    @Column(name = "cancelado_por_empleado", nullable = false)
+    private Boolean canceladoPorEmpleado = false;
 
     @Column(name = "resuelto_por")
     private Long resueltoPor;

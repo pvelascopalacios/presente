@@ -1,6 +1,7 @@
 package mx.com.checador.jornada;
 
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import mx.com.checador.domain.empleado.Empleado;
 import mx.com.checador.domain.empleado.EmpleadoRepository;
 import mx.com.checador.domain.horario.Turno;
@@ -28,9 +29,10 @@ public class PanelService {
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
     /** Orden en la lista: primero los que requieren atención. */
-    private static final List<String> ORDEN = List.of("SIN_LLEGAR", "DENTRO", "POR_LLEGAR", "SALIO",
+    private static final List<String> ORDEN = List.of("SIN_LLEGAR", "DENTRO", "COMIENDO", "POR_LLEGAR", "SALIO",
             "INCIDENCIA", "DESCANSO", "FESTIVO", "SIN_TURNO");
 
+    private final AlcanceService alcance;
     private final EmpleadoRepository empleadoRepository;
     private final JornadaService jornadas;
     private final AlertaService alertas;
@@ -46,7 +48,8 @@ public class PanelService {
 
         List<EnVivoEmpleadoDto> lista = new ArrayList<>();
         int dentro = 0, salieron = 0, porLlegar = 0, sinLlegar = 0, conIncidencia = 0, retardos = 0;
-        for (Empleado e : empleadoRepository.activos(sucursalId == null ? 0L : sucursalId)) {
+        for (Empleado e : alcance.filtrar(empleadoRepository.activos(sucursalId == null ? 0L : sucursalId),
+                Empleado::getEmpleadoId)) {
             JornadaService.Dia d = jornadas.dia(e, ahora.atZone(zonas.deSucursal(e.getSucursalId())).toLocalDate());
             JornadaCalculator.Resultado r = jornadas.calcular(e, d, ahora);
             // Un turno nocturno que empezó ayer y sigue abierto también cuenta como "dentro".
@@ -58,6 +61,10 @@ public class PanelService {
             if (estaDentro) {
                 estado = "DENTRO";
                 dentro++;
+            } else if (r != null && r.comiendo()) {
+                // Salió a comer: sigue en su jornada (cuenta con los de dentro).
+                estado = "COMIENDO";
+                dentro++;
             } else if (r != null && r.entrada() != null) {
                 estado = "SALIO";
                 salieron++;
@@ -67,8 +74,9 @@ public class PanelService {
                 conIncidencia++;
             } else if (d.laborable()) {
                 Turno t = d.turno();
-                LocalDateTime limite = d.fecha().atTime(t.getHoraEntrada()).plusMinutes(t.getToleranciaMin());
-                if (LocalDateTime.ofInstant(ahora, d.zona()).isAfter(limite)) {
+                // Por semana no hay hora de llegada: se queda en "por llegar" todo el día.
+                LocalTime limiteEntrada = t.limiteEntrada();
+                if (limiteEntrada != null && LocalDateTime.ofInstant(ahora, d.zona()).isAfter(d.fecha().atTime(limiteEntrada))) {
                     estado = "SIN_LLEGAR";
                     sinLlegar++;
                 } else {
@@ -86,11 +94,12 @@ public class PanelService {
             Turno t = d.turno();
             lista.add(new EnVivoEmpleadoDto(e.getEmpleadoId(), e.getNumeroEmpleado(), e.getNombreCompleto(), estado,
                     incidencia,
-                    t == null ? null : HORA.format(t.getHoraEntrada()) + "–" + HORA.format(t.getHoraSalida()),
+                    t == null ? null : t.horario(),
                     r == null || r.entrada() == null ? null : HORA.format(r.entrada().atZone(d.zona())),
                     r == null || r.salida() == null || r.dentro() ? null : HORA.format(r.salida().atZone(d.zona())),
                     r == null ? 0 : r.trabajados(), retardo, extraSemana, lft.getExtraMaxSemanal(),
-                    tope == 0 ? 0 : (int) Math.round(extraSemana * 100.0 / tope)));
+                    tope == 0 ? 0 : (int) Math.round(extraSemana * 100.0 / tope),
+                    r == null ? 0 : r.extra()));
         }
         lista.sort(Comparator.comparingInt((EnVivoEmpleadoDto x) -> ORDEN.indexOf(x.estado()))
                 .thenComparing(EnVivoEmpleadoDto::nombre));

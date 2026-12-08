@@ -1,0 +1,28 @@
+RAZONES SOCIALES, REGISTROS PATRONALES Y NSS/CURP/RFC (FASE 3, PARTE 2)
+=======================================================================
+
+1. Copia todo encima de D:\Proyecto checado\Presente respetando las carpetas.
+   Va encima de roles-rotativos.zip.
+
+2. API (checador-api)
+   - Migración nueva: V22__razones_sociales.sql (Flyway la aplica al arrancar).
+     · Crea razones sociales y registros patronales. La razón social de cada empresa queda como "Principal".
+     · Sucursal: registro patronal por defecto. Empleado: registro propio (opcional), NSS, CURP y RFC.
+     · Vista v_empleado_fiscal (el registro que le toca a cada quien). Usa security_invoker: PostgreSQL 15 o más
+       (el docker-compose ya trae la 16).
+   - mvn compile (aquí no pude compilar: Maven Central está bloqueado; revisé la sintaxis).
+
+3. Cómo probar
+   a) Configuración → Razones sociales e IMSS → "+ Registro patronal" en la principal (ej. Y5410000101).
+   b) Configuración → Sucursales, áreas y puestos → Editar una sucursal → Registro patronal IMSS.
+   c) Empleados → editar uno → Seguridad social: NSS (prueba uno mal escrito: no te deja), CURP, RFC.
+      Su ficha muestra razón social y registro (propio o de su sucursal).
+   d) Reportes → elige razón social o registro patronal → Concentrado para nómina: solo esa gente,
+      encabezado con razón social, RFC y registro, y columnas NSS, CURP, RFC.
+      Con "Un archivo por registro patronal" baja un .zip.
+   e) Reporte a tu medida → filtro "Patrón" y columnas nuevas (grupo Patrón y NSS/CURP/RFC).
+   f) Carga masiva: la plantilla nueva trae NSS, CURP, RFC y Registro patronal.
+
+4. Lo que no cambia
+   - Si no capturas nada, todo funciona como antes.
+   - La app del kiosco no se tocó.

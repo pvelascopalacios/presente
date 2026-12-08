@@ -1,0 +1,133 @@
+@use '../portal';
+
+.angosta {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.volver {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.paso {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 700 16px var(--f-titulo);
+
+  span {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #ccfbf1;
+    color: #0f766e;
+    font-size: 13px;
+  }
+}
+
+.tipos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.tipo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--c-borde);
+  border-radius: 12px;
+  background: var(--c-superficie);
+  color: var(--c-texto);
+  font: 500 14px var(--f-texto);
+  text-align: left;
+  cursor: pointer;
+
+  small {
+    color: var(--c-texto-suave);
+    font-size: 12px;
+  }
+
+  &:hover {
+    border-color: #5eead4;
+  }
+
+  &.elegido {
+    border-color: #14b8a6;
+    background: #f0fdfa;
+    box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.15);
+  }
+}
+
+.fechas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.calculo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f0fdfa;
+  color: #115e59;
+  font-size: 13px;
+
+  b {
+    font-size: 15px;
+  }
+
+  &--mal {
+    background: var(--c-aviso-fondo);
+    color: var(--c-aviso-texto);
+  }
+}
+
+.opcional {
+  font-weight: 400;
+  color: var(--c-texto-suave);
+}
+
+textarea {
+  resize: vertical;
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.esqueleto {
+  height: 240px;
+}
+
+@media (max-width: 760px) {
+  .tipos {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .acciones {
+    flex-direction: column-reverse;
+
+    .btn {
+      justify-content: center;
+    }
+  }
+}

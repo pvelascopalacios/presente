@@ -15,6 +15,8 @@ import mx.com.checador.domain.seguridad.UsuarioRepository;
 import mx.com.checador.security.JwtService;
 import mx.com.checador.security.LoginProperties;
 import mx.com.checador.tenant.TenantSession;
+import mx.com.checador.security.AccesoUsuario;
+import mx.com.checador.security.AccesoUsuarioRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -54,6 +56,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final LoginProperties loginProps;
     private final TenantSession tenantSession;
+    private final AccesoUsuarioRepository accesos;
     private final BitacoraService bitacora;
 
     @Transactional(noRollbackFor = BusinessException.class)
@@ -250,12 +253,19 @@ public class AuthService {
         rt.setUserAgent(userAgent == null ? null : userAgent.substring(0, Math.min(userAgent.length(), 300)));
         refreshTokenRepository.save(rt);
 
+        // Permisos y alcance del usuario con permisos; el administrador y el contador no los usan.
+        AccesoUsuario acceso = u.getRol() == Rol.JEFE_AREA
+                ? accesos.buscar(u.getUsuarioId()).orElse(null)
+                : null;
+        List<String> permisos = acceso == null ? List.of() : acceso.nombresPermisos();
         return new SesionDto(
-                jwtService.emitirAcceso(u, ahora),
+                jwtService.emitirAcceso(u, ahora, permisos),
                 jwtService.emitirRefresh(u, jti, ahora, expira),
                 jwtService.accessSegundos(),
                 new UsuarioSesionDto(u.getUsuarioId(), u.getEmpresaId(), u.getEmpleadoId(), u.getCorreo(), u.getRol(),
-                        Boolean.TRUE.equals(u.getDebeCambiarPassword())));
+                        Boolean.TRUE.equals(u.getDebeCambiarPassword()),
+                        acceso == null ? null : acceso.plantilla(), permisos,
+                        acceso == null ? AccesoUsuario.TODO : acceso.alcance()));
     }
 
     /** Hash de relleno para que un correo inexistente tarde lo mismo que uno real. */

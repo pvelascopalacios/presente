@@ -6,7 +6,9 @@ import java.time.Instant;
 
 /**
  * Respuesta a la tablet.
- * puntualidad: A_TIEMPO, RETARDO, SALIDA_ANTICIPADA, DESCANSO, SIN_TURNO o SIN_EVALUAR.
+ * puntualidad: A_TIEMPO, RETARDO, SALIDA_ANTICIPADA, DESCANSO, SIN_TURNO, SIN_EVALUAR,
+ * COMIDA_SALIDA (minutos = duración de la comida), COMIDA_REGRESO (minutos = lo que duró) o
+ * COMIDA_TARDE (minutos = lo que se pasó).
  * duplicada = la tablet reenvió una checada ya registrada (o el empleado checó dos veces seguidas).
  */
 public record ChecadaResultadoDto(

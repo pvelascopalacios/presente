@@ -64,6 +64,10 @@ public class Checada {
     @Column(name = "score_rostro", precision = 5, scale = 4)
     private BigDecimal scoreRostro;
 
+    /** Gesto de la prueba de vida que pasó al checar (PARPADEO, GIRO, SONRISA). null: no se pidió. */
+    @Column(name = "prueba_vida")
+    private String pruebaVida;
+
     @Column(name = "foto_s3_key")
     private String fotoS3Key;
 

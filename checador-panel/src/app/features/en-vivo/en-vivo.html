@@ -14,11 +14,38 @@
           }
         </select>
       }
+      @if (guiaPendiente() && guiaOculta()) {
+        <button type="button" class="guia-chip" (click)="ocultarGuia(false)" title="Mostrar la guía de primeros pasos">
+          Primeros pasos {{ guiaEstado()?.completos }}/{{ guiaEstado()?.total }}
+        </button>
+      }
       <button type="button" class="boton-icono" (click)="cargar()" [disabled]="cargando()" aria-label="Actualizar" title="Actualizar">
         <app-consola-icono nombre="recargar" [tamano]="17" [class.girando]="cargando()" />
       </button>
     </div>
   </header>
+
+  @if (guiaPendiente() && !guiaOculta()) {
+    @if (guiaEstado(); as g) {
+      <section class="guia" aria-labelledby="guia-titulo">
+        <div class="guia-anillo" [style.--pct]="guiaPct()" aria-hidden="true">
+          <span>{{ g.completos }}/{{ g.total }}</span>
+        </div>
+        <div class="guia-texto">
+          <h2 id="guia-titulo">
+            Te {{ g.total - g.completos === 1 ? 'falta 1 paso' : 'faltan ' + (g.total - g.completos) + ' pasos' }} para empezar a checar
+          </h2>
+          @if (guiaSiguiente(); as sig) {
+            <p>Siguiente: <b>{{ sig.siguiente }}</b></p>
+          }
+        </div>
+        <div class="guia-botones">
+          <a class="btn btn--primario" routerLink="/primeros-pasos" [queryParams]="{ paso: guiaSiguiente()?.clave?.toLowerCase() }">Continuar</a>
+          <button type="button" class="guia-ocultar" (click)="ocultarGuia(true)">Ocultar</button>
+        </div>
+      </section>
+    }
+  }
 
   <!-- Cómo va el día -->
   <section class="tarjeta dia" aria-labelledby="dia-titulo">
@@ -101,12 +128,12 @@
             </thead>
             <tbody>
               @for (f of filas(); track f.id) {
-                <tr [class.clicable]="auth.esRh()" (click)="abrirFicha(f)">
+                <tr [class.clicable]="veFichas()" (click)="abrirFicha(f)">
                   <td data-col="Empleado">
                     <div class="persona">
                       <span [class]="'avatar-vivo avatar-vivo--' + f.estadoClase" aria-hidden="true">{{ f.iniciales }}</span>
                       <div class="persona-texto">
-                        @if (auth.esRh()) {
+                        @if (veFichas()) {
                           <a class="nombre" [routerLink]="['/empleados', f.id]" (click)="$event.stopPropagation()">{{ f.nombre }}</a>
                         } @else {
                           <span class="nombre">{{ f.nombre }}</span>
@@ -141,7 +168,7 @@
           </table>
         </div>
         <p class="pie">
-          {{ auth.esRh() ? 'Toca un renglón para abrir la ficha. ' : '' }}Primero quien requiere atención.
+          {{ veFichas() ? 'Toca un renglón para abrir la ficha. ' : '' }}Primero quien requiere atención.
         </p>
       }
     </section>
@@ -179,7 +206,7 @@
       </section>
 
       <!-- Tablets y celulares -->
-      @if (auth.esRh()) {
+      @if (auth.puede('TABLETS_ADMIN')) {
         <section class="tarjeta" aria-labelledby="eq-titulo">
           <div class="lateral-cabeza">
             <h2 id="eq-titulo" class="tarjeta-titulo">Tablets y celulares</h2>

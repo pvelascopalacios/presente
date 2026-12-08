@@ -1,5 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { GafeteApi } from '../../core/data/gafete.api';
 import { EmpleadoApi } from '../../core/data/empleado.api';
 import { Empleado, Firma } from '../../core/models/empleado.models';
 import { AvisoService } from '../../core/ui/aviso.service';
@@ -24,7 +26,9 @@ const TONOS = ['t1', 't2', 't3', 't4', 't5'];
 export class EmpleadosPagina implements OnInit {
   private readonly api = inject(EmpleadoApi);
   private readonly avisos = inject(AvisoService);
+  private readonly gafetes = inject(GafeteApi);
   private readonly router = inject(Router);
+  protected readonly auth = inject(AuthService);
 
   protected readonly empleados = signal<Empleado[]>([]);
   protected readonly firmas = signal<Firma[]>([]);
@@ -42,6 +46,22 @@ export class EmpleadosPagina implements OnInit {
   protected readonly areas = computed(() =>
     [...new Set(this.empleados().map((e) => e.area).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'es')),
   );
+
+  /** Credenciales: de los activos que se ven con los filtros actuales. */
+  protected readonly paraCredencial = computed(() => this.filas().filter((f) => f.e.activo).map((f) => f.e.empleadoId));
+  protected readonly imprimiendo = signal(false);
+
+  protected async credenciales(): Promise<void> {
+    this.imprimiendo.set(true);
+    try {
+      await this.gafetes.credenciales(this.paraCredencial(), null);
+      this.avisos.ok('Credenciales descargadas. Imprime al 100 % (tamaño real) y recorta por las guías.');
+    } catch (e) {
+      this.avisos.error(e);
+    } finally {
+      this.imprimiendo.set(false);
+    }
+  }
 
   protected readonly filas = computed(() => {
     const q = this.busqueda().trim().toLowerCase();

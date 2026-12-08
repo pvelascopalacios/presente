@@ -877,3 +877,44 @@
   flex-wrap: wrap;
 }
 
+
+// ---- Titular de la cuenta
+
+.titular-pend {
+  display: block;
+  font-size: 12px;
+}
+
+.enlace-titular {
+  display: block;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-info);
+  font: 600 12px var(--f-texto);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+}
+
+.error-form {
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  background: var(--c-error-fondo);
+  color: var(--c-error-texto);
+  font-size: 13px;
+}
+
+.historial-titular {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  background: var(--c-superficie-2);
+  font-size: 12px;
+  color: var(--c-texto-suave);
+}

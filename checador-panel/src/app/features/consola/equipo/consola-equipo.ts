@@ -18,9 +18,9 @@ const ROLES: RolConsola[] = ['DUENO', 'COBRANZA', 'SOPORTE', 'VENTAS'];
 
 /** Etiquetas de permisos por rol (misma regla que ConsolaPermisos en la API). */
 const PERMISOS_ROL: Record<RolConsola, string[]> = {
-  DUENO: ['Ver empresas', 'Alta de empresas', 'Pagos y planes', 'Equipos', 'Suspender', 'Acceso RH', 'Contadoras', 'Usuarios'],
+  DUENO: ['Ver empresas', 'Alta de empresas', 'Pagos y planes', 'Equipos', 'Suspender', 'Acceso del titular', 'Contadoras', 'Usuarios'],
   COBRANZA: ['Ver empresas', 'Pagos y planes', 'Equipos rentados o propios', 'Suspender'],
-  SOPORTE: ['Ver empresas', 'Acceso de RH', 'Contadoras'],
+  SOPORTE: ['Ver empresas', 'Acceso del titular', 'Contadoras'],
   VENTAS: ['Ver empresas', 'Alta de empresas'],
 };
 
@@ -33,7 +33,7 @@ const MATRIZ: { accion: string; roles: RolConsola[] }[] = [
   { accion: 'Planes y pagos', roles: ['DUENO', 'COBRANZA'] },
   { accion: 'Equipos rentados o propios', roles: ['DUENO', 'COBRANZA'] },
   { accion: 'Suspender o reactivar', roles: ['DUENO', 'COBRANZA'] },
-  { accion: 'Restablecer acceso de RH', roles: ['DUENO', 'SOPORTE'] },
+  { accion: 'Restablecer acceso del titular', roles: ['DUENO', 'SOPORTE'] },
   { accion: 'Contadoras', roles: ['DUENO', 'SOPORTE'] },
   { accion: 'Usuarios de la consola', roles: ['DUENO'] },
 ];

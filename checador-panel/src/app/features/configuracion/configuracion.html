@@ -97,6 +97,11 @@
             </section>
           }
 
+          <!-- ================= Razones sociales e IMSS ================= -->
+          @case ('FISCAL') {
+            <app-razones-sociales />
+          }
+
           <!-- ================= Catálogos ================= -->
           @case ('CATALOGOS') {
     <div class="catalogos">
@@ -243,6 +248,18 @@
             <app-aviso-privacidad />
           }
 
+          @case ('EXTRA') {
+            <app-horas-extra-config />
+          }
+
+          @case ('GAFETE') {
+            <app-gafetes-config />
+          }
+
+          @case ('VIDA') {
+            <app-prueba-vida />
+          }
+
           <!-- ================= Recalcular ================= -->
           @case ('RECALCULO') {
             <section class="tarjeta seccion-tarjeta recalculo" aria-labelledby="tit-rec">
@@ -298,6 +315,17 @@
           </select>
           <span class="nota">Define a qué hora local se registran las checadas de esta sucursal.</span>
         </div>
+        <div class="campo">
+          <label for="mc-rp">Registro patronal IMSS <span class="opcional">(opcional)</span></label>
+          <select id="mc-rp" formControlName="registroPatronalId">
+            <option [ngValue]="0">Sin capturar</option>
+            @for (r of registros(); track r.id) {
+              <option [ngValue]="r.id">{{ r.texto }}</option>
+            }
+          </select>
+          <span class="nota">Su gente toma este registro, salvo quien tenga uno propio en su ficha. Se dan de alta en Razones sociales e IMSS.</span>
+        </div>
+        <app-zona-checado [sucursalId]="e.id" [apertura]="aperturaZona()" [(zona)]="zonaSucursal" [(invalida)]="zonaInvalida" />
       }
 
       @if (e.tipo === 'AREA') {

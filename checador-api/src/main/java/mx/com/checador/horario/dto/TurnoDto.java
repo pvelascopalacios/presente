@@ -19,5 +19,17 @@ public record TurnoDto(
         int maxMinutosDia,
         BigDecimal horasSemana,
         List<Integer> diasLaborables,
-        Boolean activo) {
+        Boolean activo,
+        /** FIJA o CHECADA. */
+        String comidaModo,
+        Short comidaToleranciaMin,
+        LocalTime comidaDesde,
+        LocalTime comidaHasta,
+        /** FIJO, DIA o SEMANA. */
+        String horarioTipo,
+        LocalTime entradaHasta,
+        Short minutosDia,
+        Short minutosSemana,
+        /** "08:00–17:00" o "flexible 8 h/día, entra 08:00–10:00" o "flexible 46 h/semana". */
+        String horario) {
 }

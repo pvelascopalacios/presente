@@ -14,5 +14,7 @@ public record UbicacionRequest(
         @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double longitud,
         @DecimalMin("0.0") @DecimalMax("100000.0") Double precisionM,
         OffsetDateTime tsUbicacion,
-        @Size(max = 300) String direccion) {
+        @Size(max = 300) String direccion,
+        /** Android: la ubicación viene de una app que la inventa. Null en versiones anteriores de la app o en iPhone. */
+        Boolean simulada) {
 }

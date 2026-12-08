@@ -29,5 +29,15 @@ public record SemanaDto(
         BigDecimal horasExtra,
         int porcentajeTopeExtra,
         LimitesLftDto limites,
-        List<JornadaDiaDto> dias) {
+        List<JornadaDiaDto> dias,
+        /** Lo que va a nómina, al doble y al triple (con aprobación de extra: solo lo aprobado). */
+        int minutosExtraPagarDobles,
+        int minutosExtraPagarTriples,
+        /** Con aprobación de extra: lo que espera revisión y lo que no se autorizó. */
+        int minutosExtraPorAprobar,
+        int minutosExtraNoAutorizada,
+        /** Turno flexible por semana: meta de minutos de la semana (null en los demás). */
+        Integer minutosMetaSemana,
+        /** Lo que le falta (o le faltó) para la meta; solo informativo, no descuenta nada. */
+        int minutosFaltantes) {
 }

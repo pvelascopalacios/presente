@@ -1,11 +1,13 @@
 package mx.com.checador.incidencia;
 
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import mx.com.checador.bitacora.BitacoraService;
 import mx.com.checador.common.BusinessException;
 import mx.com.checador.domain.empleado.Empleado;
 import mx.com.checador.domain.empleado.EmpleadoRepository;
 import mx.com.checador.domain.incidencia.*;
+import mx.com.checador.domain.seguridad.Permiso;
 import mx.com.checador.domain.seguridad.Rol;
 import mx.com.checador.incidencia.dto.IncidenciaDto;
 import mx.com.checador.incidencia.dto.IncidenciaRequest;
@@ -37,6 +39,7 @@ public class IncidenciaService {
 
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    private final AlcanceService alcance;
     private final IncidenciaRepository repository;
     private final TipoIncidenciaRepository tipoRepository;
     private final EmpleadoRepository empleadoRepository;
@@ -49,13 +52,16 @@ public class IncidenciaService {
 
     @Transactional(readOnly = true)
     public List<IncidenciaDto> listar(Incidencia.Estado estado, LocalDate desde, LocalDate hasta, Long empleadoId) {
-        return dtos(repository.listar(estado == null ? "" : estado.name(), desde, hasta,
-                empleadoId == null ? 0L : empleadoId));
+        alcance.exigir(empleadoId);
+        return alcance.filtrar(dtos(repository.listar(estado == null ? "" : estado.name(), desde, hasta,
+                empleadoId == null ? 0L : empleadoId)), IncidenciaDto::empleadoId);
     }
 
     @Transactional(readOnly = true)
     public IncidenciaDto obtener(Long id) {
-        return dtos(List.of(incidencia(id))).get(0);
+        Incidencia i = incidencia(id);
+        alcance.exigir(i.getEmpleadoId());
+        return dtos(List.of(i)).get(0);
     }
 
     /** Para el formulario: cuántos días laborables cubre un periodo según el turno del empleado. */
@@ -76,9 +82,7 @@ public class IncidenciaService {
         if (!Boolean.TRUE.equals(e.getActivo())) {
             throw BusinessException.unprocessable("El empleado está dado de baja.");
         }
-        if (yo.rol() == Rol.JEFE_AREA && !esSuJefe(yo.usuarioId(), e.getEmpleadoId())) {
-            throw BusinessException.unprocessable("Solo puedes solicitar incidencias para el personal a tu cargo.");
-        }
+        alcance.exigir(e.getEmpleadoId());
         TipoIncidencia tipo = tipoRepository.findById(req.tipoIncidenciaId())
                 .filter(t -> Boolean.TRUE.equals(t.getActivo()))
                 .orElseThrow(() -> BusinessException.badRequest("El tipo de incidencia no existe o está inactivo."));
@@ -118,7 +122,8 @@ public class IncidenciaService {
         i.setFolio(folio);
         i.setMotivo(req.motivo().trim());
         i.setSolicitadoPor(yo.usuarioId());
-        boolean directa = yo.rol() == Rol.ADMIN_RH;
+        // Quien puede aprobar la registra ya aprobada; los demás la mandan a revisión.
+        boolean directa = yo.puede(Permiso.INCIDENCIAS_APROBAR);
         if (directa) {
             i.setEstado(Incidencia.Estado.APROBADA);
             i.setResueltoPor(yo.usuarioId());
@@ -137,6 +142,7 @@ public class IncidenciaService {
 
     public IncidenciaDto resolver(Long id, boolean aprobar, String comentario) {
         Incidencia i = incidencia(id);
+        alcance.exigir(i.getEmpleadoId());
         if (i.getEstado() != Incidencia.Estado.SOLICITADA) {
             throw BusinessException.conflict("Esta incidencia ya fue resuelta.");
         }
@@ -172,7 +178,8 @@ public class IncidenciaService {
         if (i.getEstado() != Incidencia.Estado.SOLICITADA && i.getEstado() != Incidencia.Estado.APROBADA) {
             throw BusinessException.conflict("Esta incidencia ya está " + i.getEstado().name().toLowerCase() + ".");
         }
-        if (yo.rol() == Rol.JEFE_AREA
+        alcance.exigir(i.getEmpleadoId());
+        if (!yo.puede(Permiso.INCIDENCIAS_APROBAR)
                 && (i.getEstado() != Incidencia.Estado.SOLICITADA || !yo.usuarioId().equals(i.getSolicitadoPor()))) {
             throw BusinessException.unprocessable("Solo puedes cancelar solicitudes tuyas que aún no se resuelven.");
         }
@@ -196,6 +203,83 @@ public class IncidenciaService {
         return dto;
     }
 
+    /**
+     * El empleado la pide desde su portal: queda SOLICITADA para que RH la apruebe o rechace.
+     * Mismas reglas que una solicitud del panel (fechas, traslapes, saldo de vacaciones, folio).
+     */
+    public IncidenciaDto crearDesdePortal(Long empleadoId, Long tipoIncidenciaId, LocalDate ini, LocalDate fin,
+                                          String folio, String comentario) {
+        Empleado e = empleadoRepository.findById(empleadoId)
+                .orElseThrow(() -> BusinessException.badRequest("El empleado no existe."));
+        if (!Boolean.TRUE.equals(e.getActivo())) {
+            throw BusinessException.unprocessable("Tu acceso ya no está activo.");
+        }
+        TipoIncidencia tipo = tipoRepository.findById(tipoIncidenciaId)
+                .filter(t -> Boolean.TRUE.equals(t.getActivo()))
+                .orElseThrow(() -> BusinessException.badRequest("Ese tipo de solicitud ya no está disponible."));
+        if (fin.isBefore(ini)) {
+            throw BusinessException.badRequest("La fecha final no puede ser anterior a la inicial.");
+        }
+        if (ChronoUnit.DAYS.between(ini, fin) >= 366) {
+            throw BusinessException.badRequest("Una solicitud no puede durar más de un año.");
+        }
+        if (ini.isBefore(e.getFechaIngreso())) {
+            throw BusinessException.unprocessable("Las fechas son anteriores a tu fecha de ingreso.");
+        }
+        String f = folio == null || folio.isBlank() ? null : folio.trim();
+        if (Boolean.TRUE.equals(tipo.getRequiereFolio()) && f == null) {
+            throw BusinessException.badRequest("Para " + tipo.getNombre().toLowerCase() + " escribe el folio.");
+        }
+        validarSinTraslape(e.getEmpleadoId(), ini, fin, 0L);
+        int dias = jornadas.diasLaborables(e, ini, fin);
+        if (dias == 0) {
+            throw BusinessException.unprocessable("En esas fechas no tienes días de trabajo.");
+        }
+        if (Boolean.TRUE.equals(tipo.getDescuentaVacaciones())) {
+            validarSaldo(e, dias, 0L);
+        }
+        String motivo = comentario == null || comentario.trim().length() < 5
+                ? "Solicitado desde el portal del empleado" + (comentario == null || comentario.isBlank() ? "" : ": " + comentario.trim())
+                : comentario.trim();
+
+        Incidencia i = new Incidencia();
+        i.setEmpresaId(TenantContext.require());
+        i.setEmpleadoId(e.getEmpleadoId());
+        i.setTipoIncidenciaId(tipo.getTipoIncidenciaId());
+        i.setFechaInicio(ini);
+        i.setFechaFin(fin);
+        i.setDiasLaborables((short) dias);
+        i.setFolio(f);
+        i.setMotivo(motivo);
+        i.setSolicitadoPor(null);
+        i.setSolicitadoPorEmpleado(true);
+        i.setEstado(Incidencia.Estado.SOLICITADA);
+        i = repository.saveAndFlush(i);
+        IncidenciaDto dto = dtos(List.of(i)).get(0);
+        bitacora.registrar(null, "SOLICITUD_PORTAL", "incidencia", i.getIncidenciaId(), null, dto);
+        return dto;
+    }
+
+    /** El empleado cancela una solicitud suya que todavía no se resuelve. */
+    public IncidenciaDto cancelarDesdePortal(Long empleadoId, Long id) {
+        Incidencia i = incidencia(id);
+        if (!i.getEmpleadoId().equals(empleadoId)) {
+            throw BusinessException.notFound("La solicitud no existe.");
+        }
+        if (i.getEstado() != Incidencia.Estado.SOLICITADA) {
+            throw BusinessException.conflict("Esta solicitud ya fue resuelta; pídele a RH si necesitas cambiarla.");
+        }
+        IncidenciaDto antes = dtos(List.of(i)).get(0);
+        i.setEstado(Incidencia.Estado.CANCELADA);
+        i.setCanceladoPorEmpleado(true);
+        i.setCanceladoEn(Instant.now());
+        i.setMotivoCancelacion("Cancelada por el empleado desde su portal");
+        i = repository.saveAndFlush(i);
+        IncidenciaDto dto = dtos(List.of(i)).get(0);
+        bitacora.registrar(null, "CANCELACION_PORTAL", "incidencia", id, antes, dto);
+        return dto;
+    }
+
     // ------------------------------------------------------------------
 
     private void validarSinTraslape(Long empleadoId, LocalDate ini, LocalDate fin, long excepto) {
@@ -215,20 +299,6 @@ public class IncidenciaService {
             throw BusinessException.unprocessable("Solo tiene " + Math.max(disponibles, 0)
                     + " días de vacaciones disponibles y esta incidencia usa " + dias + ".");
         }
-    }
-
-    /** ¿El usuario (jefe) es jefe directo del empleado o jefe de su área? */
-    private boolean esSuJefe(Long usuarioId, Long empleadoId) {
-        Boolean r = jdbcTemplate.queryForObject("""
-                SELECT EXISTS (
-                    SELECT 1
-                    FROM usuario u
-                    JOIN empleado e ON e.empleado_id = ?
-                    LEFT JOIN area a ON a.area_id = e.area_id
-                    WHERE u.usuario_id = ? AND u.empleado_id IS NOT NULL
-                      AND (e.jefe_id = u.empleado_id OR a.jefe_empleado_id = u.empleado_id))
-                """, Boolean.class, empleadoId, usuarioId);
-        return Boolean.TRUE.equals(r);
     }
 
     private Incidencia incidencia(Long id) {
@@ -257,6 +327,6 @@ public class IncidenciaService {
                 t != null && Boolean.TRUE.equals(t.getConGoce()),
                 i.getFechaInicio(), i.getFechaFin(), i.getDiasLaborables(), i.getFolio(), i.getMotivo(),
                 i.getEstado().name(), i.getCreadoEn(), i.getResueltoEn(), i.getComentarioResolucion(),
-                i.getCanceladoEn(), i.getMotivoCancelacion());
+                i.getCanceladoEn(), i.getMotivoCancelacion(), Boolean.TRUE.equals(i.getSolicitadoPorEmpleado()));
     }
 }

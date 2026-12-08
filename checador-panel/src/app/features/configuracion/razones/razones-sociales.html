@@ -1,0 +1,119 @@
+<section class="tarjeta seccion-tarjeta" aria-labelledby="tit-fis">
+  <div class="cabeza">
+    <div>
+      <h2 id="tit-fis" class="seccion-titulo">Razones sociales e IMSS</h2>
+      <p class="nota">Quién paga a tu gente (su RFC) y con qué registro patronal la tiene dada de alta en el IMSS. Todo es opcional: sirve para separar los reportes de nómina.</p>
+    </div>
+    <button type="button" class="btn btn--primario" (click)="nuevaRazon()">+ Razón social</button>
+  </div>
+
+  @if (sinRegistros() && !cargando()) {
+    <div class="banda">Agrega el registro patronal de tu Tarjeta de Identificación Patronal (TIP) y después asígnalo a tus sucursales en <b>Sucursales, áreas y puestos</b>.</div>
+  }
+
+  @if (cargando() && lista().length === 0) {
+    <div class="esq" aria-hidden="true"></div>
+  }
+
+  <div class="razones">
+    @for (r of visibles(); track r.razonSocialId) {
+      <article class="razon" [class.razon--inactiva]="!r.activo">
+        <div class="razon-cabeza">
+          <div class="razon-texto">
+            <strong>{{ r.nombre }}</strong>
+            <span class="secundario">{{ r.rfc ? 'RFC ' + r.rfc : 'Sin RFC' }} · {{ plural(r.personas, 'persona', 'personas') }}</span>
+          </div>
+          @if (r.principal) {
+            <span class="estado estado--ok">Principal</span>
+          } @else if (!r.activo) {
+            <span class="estado estado--neutro">Inactiva</span>
+          }
+          <button type="button" class="enlace" (click)="editarRazon(r)">Editar</button>
+        </div>
+        <ul class="registros">
+          @for (x of r.registros; track x.registroPatronalId) {
+            <li class="registro" [class.registro--inactivo]="!x.activo">
+              <span class="clave">{{ x.clave }}</span>
+              <span class="secundario reg-detalle">
+                {{ x.sucursales.length > 0 ? x.sucursales.join(', ') : 'Ninguna sucursal' }}{{ x.descripcion ? ' · ' + x.descripcion : '' }}
+              </span>
+              <span class="secundario">{{ x.activo ? plural(x.personas, 'persona', 'personas') : 'Inactivo' }}</span>
+              <button type="button" class="enlace" (click)="editarRegistro(x)">Editar</button>
+            </li>
+          } @empty {
+            <li class="registro registro--vacio secundario">Sin registros patronales.</li>
+          }
+        </ul>
+        @if (r.activo) {
+          <button type="button" class="btn btn--chico agregar" (click)="nuevoRegistro(r)">+ Registro patronal</button>
+        }
+      </article>
+    }
+  </div>
+
+  @if (inactivas() > 0) {
+    <label class="check"><input type="checkbox" [checked]="verInactivas()" (change)="verInactivas.set(!verInactivas())"> Ver inactivas ({{ inactivas() }})</label>
+  }
+</section>
+
+<app-panel-lateral [titulo]="titulo()" ancho="440px" [abierto]="edicion() !== null" (cerrado)="cerrar()">
+  @if (edicion(); as e) {
+    <form class="formulario" (submit)="$event.preventDefault(); guardar()" novalidate>
+      @if (e.tipo === 'RS') {
+        <div class="campo">
+          <label for="rs-nombre">Razón social</label>
+          <input id="rs-nombre" maxlength="200" placeholder="Servicios Espiga S.C." [value]="nombre()" (input)="nombre.set(valor($event))">
+        </div>
+        <div class="campo">
+          <label for="rs-rfc">RFC <span class="opcional">(opcional)</span></label>
+          <input id="rs-rfc" maxlength="13" class="mono" placeholder="SES210805KL2" [value]="rfc()" (input)="rfc.set(valor($event))"
+                 [attr.aria-invalid]="!rfcOk()">
+          @if (!rfcOk()) {
+            <span class="campo-error">12 caracteres para empresa, 13 para persona física.</span>
+          }
+        </div>
+        @if (actual()?.principal) {
+          <p class="nota">Es la razón social de la empresa: al cambiarla aquí también cambia en Datos de la empresa.</p>
+        }
+      } @else {
+        <div class="campo">
+          <label for="rp-razon">Razón social</label>
+          <select id="rp-razon" (change)="elegirRazon($event)">
+            @for (r of lista(); track r.razonSocialId) {
+              @if (r.activo) {
+                <option [value]="r.razonSocialId" [selected]="razonDelRegistro() === r.razonSocialId">{{ r.nombre }}</option>
+              }
+            }
+          </select>
+        </div>
+        <div class="campo">
+          <label for="rp-clave">Registro patronal</label>
+          <input id="rp-clave" maxlength="11" class="mono" placeholder="Y5412345105" [value]="clave()" (input)="clave.set(valor($event))"
+                 [attr.aria-invalid]="clave() !== '' && !claveOk()">
+          @if (clave() !== '' && !claveOk()) {
+            <span class="campo-error">Una letra y 10 números, como viene en tu Tarjeta de Identificación Patronal.</span>
+          }
+        </div>
+        <div class="campo">
+          <label for="rp-desc">Descripción <span class="opcional">(opcional)</span></label>
+          <input id="rp-desc" maxlength="120" placeholder="Oficinas Oaxaca" [value]="descripcion()" (input)="descripcion.set(valor($event))">
+        </div>
+      }
+
+      @if (error()) {
+        <div class="banda banda--error" role="alert">{{ error() }}</div>
+      }
+
+      <div class="acciones">
+        @if (actual(); as a) {
+          @if (!a.principal) {
+            <button type="button" class="btn" [class.btn--peligro]="a.activo" (click)="cambiarEstado()">{{ a.activo ? 'Desactivar' : 'Reactivar' }}</button>
+          }
+        }
+        <span class="espacio"></span>
+        <button type="button" class="btn" (click)="cerrar()">Cancelar</button>
+        <button type="submit" class="btn btn--primario" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+      </div>
+    </form>
+  }
+</app-panel-lateral>

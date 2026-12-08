@@ -7,8 +7,10 @@ import '../../data/api_client.dart';
 import '../../data/plantillas_store.dart';
 import '../../face/face_analyzer.dart';
 import '../../face/matcher.dart';
+import '../../face/prueba_vida.dart';
 import '../../services/camara.dart';
 import '../../services/checada_service.dart';
+import '../../services/gafete_checada.dart';
 import '../../services/estado_kiosco.dart';
 import '../../services/sync_service.dart';
 import '../pin_screen.dart';
@@ -35,10 +37,18 @@ class _CapturaRostroScreenState extends State<CapturaRostroScreen> {
   CamaraError? _error;
   bool _procesando = false;
   bool _capturando = false;
+
+  /// Prueba de vida en curso: mientras exista, los cuadros del video van a ella.
+  SesionPruebaVida? _sesionVida;
   bool _saliendo = false;
   int _cuadrosEstables = 0;
   String _indicacion = 'Mira a la cámara';
-  String _detalle = 'Pon tu cara dentro del óvalo';
+  String _detalle = _detalleInicio;
+  int _cuadroQr = 0;
+
+  /// Cuadrilla con gafetes: también se puede mostrar el gafete (el celular personal no).
+  static String get _detalleInicio =>
+      GafeteChecada.instance.disponible ? 'Pon tu cara en el óvalo, o muestra tu gafete' : 'Pon tu cara dentro del óvalo';
   bool _rostroVisto = false;
   Timer? _sinExito;
   bool _sugerirPin = false;
@@ -87,17 +97,30 @@ class _CapturaRostroScreenState extends State<CapturaRostroScreen> {
     final c = _camara;
     if (c == null) return;
     FaceAnalyzer.instance.alimentarVista(imagen, c);
+    final vida = _sesionVida;
+    if (vida != null) {
+      unawaited(vida.alimentar(imagen, c));
+      return;
+    }
     if (_procesando || _capturando) return;
     _procesando = true;
     try {
       final entrada = FaceAnalyzer.instance.aInputImage(imagen, c);
       if (entrada == null) return;
+      if (GafeteChecada.instance.disponible && (_cuadroQr++).isEven) {
+        final qr = await FaceAnalyzer.instance.leerGafete(entrada);
+        if (qr != null) {
+          _capturando = true;
+          unawaited(_checarGafete(qr));
+          return;
+        }
+      }
       final caras = await FaceAnalyzer.instance.detectarRapido(entrada);
       final ancho = imagen.width < imagen.height ? imagen.width : imagen.height;
       String? aviso;
       if (caras.isEmpty) {
         _cuadrosEstables = 0;
-        _mostrar('Mira a la cámara', 'Pon tu cara dentro del óvalo', visto: false);
+        _mostrar('Mira a la cámara', _detalleInicio, visto: false);
         return;
       }
       if (caras.length > 1) {
@@ -141,7 +164,7 @@ class _CapturaRostroScreenState extends State<CapturaRostroScreen> {
   Future<void> _reconocer() async {
     var reanudar = true;
     try {
-      final analisis = await FaceAnalyzer.instance.analizarUltimoCuadro();
+      var analisis = await FaceAnalyzer.instance.analizarUltimoCuadro();
       if (analisis == null) return;
       final e = EstadoKiosco.instance;
       final candidatos = e.personal
@@ -154,7 +177,7 @@ class _CapturaRostroScreenState extends State<CapturaRostroScreen> {
         setState(() => _sugerirPin = true);
         return;
       }
-      final m = FaceMatcher.mejor(analisis.vector, candidatos);
+      var m = FaceMatcher.mejor(analisis.vector, candidatos);
       if (m == null || m.similitud < e.umbralDudoso) {
         // En cuadrilla puede ser alguien que se registró hoy: se bajan los rostros de nuevo.
         if (e.cuadrilla) unawaited(SyncService.instance.refrescarPlantillas());
@@ -171,7 +194,45 @@ class _CapturaRostroScreenState extends State<CapturaRostroScreen> {
         );
         return;
       }
-      final r = await ChecadaService.instance.conRostro(m, analisis);
+      // Prueba de vida: un gesto al azar para descartar fotos y videos.
+      String? gesto;
+      if (PruebaVida.requerida(m.similitud, analisis.suplantacion)) {
+        final reto = PruebaVida.alAzar();
+        final sesion = SesionPruebaVida(reto);
+        _sesionVida = sesion;
+        // Igual que la tablet: saluda por nombre (en cuadrilla, así cada quien sabe que es su turno).
+        final nombre = m.empleado.nombre.trim().split(RegExp(r'\s+')).first;
+        _mostrar(nombre.isEmpty ? reto.indicacion : 'Hola, $nombre. ${reto.indicacion}',
+            'Para confirmar que eres tú y no una foto', visto: true);
+        var resultado = await sesion.esperar();
+        _sesionVida = null;
+        if (resultado == ResultadoReto.cumplido) {
+          final despues = await FaceAnalyzer.instance.analizarUltimoCuadro();
+          final m2 = despues == null ? null : FaceMatcher.mejor(despues.vector, candidatos);
+          if (despues == null || m2 == null || m2.empleado.empleadoId != m.empleado.empleadoId
+              || m2.similitud < e.umbralDudoso) {
+            resultado = ResultadoReto.otraCara;
+          } else {
+            analisis = despues;
+            m = m2;
+            gesto = reto.clave;
+          }
+        }
+        if (gesto == null) {
+          final motivo = resultado == ResultadoReto.otraCara ? 'OTRA_CARA' : 'SIN_GESTO';
+          unawaited(ChecadaService.instance.intentoVida(m, analisis, reto.clave, motivo));
+          reanudar = false;
+          await _pin(
+            numero: m.empleado.numeroEmpleado,
+            nombre: m.empleado.nombre,
+            aviso: 'No pudimos confirmar que eres tú y no una foto. Checa con tu PIN (quedará por revisar) '
+                'o regresa para intentarlo de nuevo.',
+            trasPruebaVida: true,
+          );
+          return;
+        }
+      }
+      final r = await ChecadaService.instance.conRostro(m, analisis, pruebaVida: gesto);
       reanudar = false;
       await Camara.instance.detenerStream();
       if (!mounted) return;
@@ -184,6 +245,7 @@ class _CapturaRostroScreenState extends State<CapturaRostroScreen> {
     } catch (_) {
       _mostrar('Algo salió mal', 'Intenta de nuevo o usa tu PIN', visto: true);
     } finally {
+      _sesionVida = null;
       _capturando = false;
       _cuadrosEstables = 0;
       if (reanudar && mounted) {
@@ -194,17 +256,43 @@ class _CapturaRostroScreenState extends State<CapturaRostroScreen> {
     }
   }
 
+  /// Gafete frente a la cámara (solo cuadrilla): se registra con la foto de este momento y la ubicación.
+  Future<void> _checarGafete(String qr) async {
+    var reanudar = true;
+    try {
+      _mostrar('Gafete leído', 'Registrando tu checada…', visto: true);
+      final r = await GafeteChecada.instance.checar(qr);
+      reanudar = false;
+      await Camara.instance.detenerStream();
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ResultadoScreen(resultado: r)));
+    } on AvisoGafete catch (a) {
+      _mostrar(a.indicacion, a.detalle, visto: true);
+    } on StateError catch (err) {
+      _mostrar(err.message, 'Intenta de nuevo', visto: true);
+    } catch (_) {
+      _mostrar('Algo salió mal', 'Intenta de nuevo o usa tu PIN', visto: true);
+    } finally {
+      _capturando = false;
+      _cuadrosEstables = 0;
+      if (reanudar && mounted) {
+        await Future.delayed(const Duration(milliseconds: 1500));
+        await _reanudar();
+      }
+    }
+  }
+
   /// PIN: en el celular personal ya va con el número del dueño; en cuadrilla, con el de la persona que
   /// se pareció (o vacío para que escriba su número). La pantalla de PIN toma la foto y registra; el
   /// resultado regresa directo a la pantalla principal del celular.
-  Future<void> _pin({String? numero, String? nombre, String? aviso}) async {
+  Future<void> _pin({String? numero, String? nombre, String? aviso, bool trasPruebaVida = false}) async {
     _capturando = true;
     await Camara.instance.detenerStream();
     if (!mounted) return;
     final e = EstadoKiosco.instance;
     final pantalla = e.personal
-        ? PinScreen(numero: e.numeroEmpleado, nombre: e.empleado, aviso: aviso)
-        : PinScreen(numero: numero, nombre: nombre, aviso: aviso);
+        ? PinScreen(numero: e.numeroEmpleado, nombre: e.empleado, aviso: aviso, trasPruebaVida: trasPruebaVida)
+        : PinScreen(numero: numero, nombre: nombre, aviso: aviso, trasPruebaVida: trasPruebaVida);
     await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => pantalla));
   }
 
@@ -223,8 +311,8 @@ class _CapturaRostroScreenState extends State<CapturaRostroScreen> {
             Row(children: [
               IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close), tooltip: 'Cancelar'),
               const SizedBox(width: 4),
-              const Expanded(
-                child: Text('Checar con mi rostro', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              Expanded(
+                child: Text(GafeteChecada.instance.disponible ? 'Checar con rostro o gafete' : 'Checar con mi rostro', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
               ),
             ]),
             const SizedBox(height: 8),
@@ -244,6 +332,8 @@ class _CapturaRostroScreenState extends State<CapturaRostroScreen> {
                         alto: alto,
                         visto: _rostroVisto,
                         reconociendo: _indicacion == 'No te muevas…',
+                        // Prueba de vida en curso: ámbar mientras hace el gesto, igual que la tablet.
+                        gesto: _sesionVida != null,
                       ),
                     ),
                     // Indicación en una píldora oscura, igual que en la tablet.

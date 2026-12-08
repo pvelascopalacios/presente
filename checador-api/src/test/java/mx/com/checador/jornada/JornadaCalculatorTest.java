@@ -105,6 +105,145 @@ class JornadaCalculatorTest {
 
     // ------------------------------------------------------------------
 
+    // ----- Comida checada -----
+
+    @Test
+    void comidaChecadaLargaAnotaElExceso() {
+        var r = calcular(conComidaChecada(), LUNES, false, false, entrada(LUNES, "07:56"), salida(LUNES, "14:02"),
+                entrada(LUNES, "15:14"), salida(LUNES, "17:03"));
+        assertThat(r.comida()).isEqualTo(72);
+        assertThat(r.trabajados()).isEqualTo(475);
+        assertThat(r.comidaExceso()).isEqualTo(12);
+        assertThat(r.salidaAnticipada()).isZero();
+        assertThat(LocalTime.ofInstant(r.comidaInicio(), MX)).isEqualTo(LocalTime.of(14, 2));
+        assertThat(LocalTime.ofInstant(r.comidaFin(), MX)).isEqualTo(LocalTime.of(15, 14));
+    }
+
+    @Test
+    void comidaDentroDeLaToleranciaNoEsExceso() {
+        var r = calcular(conComidaChecada(), LUNES, false, false, entrada(LUNES, "08:00"), salida(LUNES, "14:00"),
+                entrada(LUNES, "15:05"), salida(LUNES, "17:00"));
+        assertThat(r.comidaExceso()).isZero();
+    }
+
+    @Test
+    void sinChecarLaComidaSeDescuentaFijaYSeMarca() {
+        var r = calcular(conComidaChecada(), LUNES, false, false, entrada(LUNES, "08:00"), salida(LUNES, "17:00"));
+        assertThat(r.trabajados()).isEqualTo(480);
+        assertThat(r.comidaNoChecada()).isTrue();
+    }
+
+    @Test
+    void mientrasComeLaJornadaSigueEnCurso() {
+        var r = JornadaCalculator.calcular(new JornadaCalculator.Entrada(LUNES, MX, conComidaChecada(), false, false,
+                false, List.of(entrada(LUNES, "08:00"), salida(LUNES, "14:02")),
+                LUNES.atTime(14, 30).atZone(MX).toInstant(), PROPS));
+        assertThat(r.estado()).isEqualTo(EstadoJornada.EN_CURSO);
+        assertThat(r.comiendo()).isTrue();
+        assertThat(r.salidaAnticipada()).isZero();
+        assertThat(r.salida()).isNull();
+    }
+
+    @Test
+    void siSaleAComerYNoRegresaEsSuSalida() {
+        var r = calcular(conComidaChecada(), LUNES, false, false, entrada(LUNES, "08:00"), salida(LUNES, "14:02"));
+        assertThat(r.estado()).isEqualTo(EstadoJornada.COMPLETA);
+        assertThat(r.salidaAnticipada()).isEqualTo(178);
+        assertThat(r.comidaNoChecada()).isFalse();
+    }
+
+    // ------------------------------------------------------------------ turno flexible
+
+    @Test
+    void flexiblePorDiaNoEsRetardoDentroDelRango() {
+        var r = calcular(porDia(), LUNES, false, false, entrada(LUNES, "09:42"), salida(LUNES, "18:42"));
+        assertThat(r.retardo()).isZero();
+        assertThat(r.trabajados()).isEqualTo(480);
+        assertThat(r.extra()).isZero();
+        assertThat(r.salidaAnticipada()).isZero();
+    }
+
+    @Test
+    void flexiblePorDiaEsRetardoDespuesDelRango() {
+        var r = calcular(porDia(), LUNES, false, false, entrada(LUNES, "10:25"), salida(LUNES, "19:25"));
+        assertThat(r.retardo()).isEqualTo(25);
+    }
+
+    @Test
+    void flexiblePorDiaExtraAlPasarLasHorasDelDia() {
+        var r = calcular(porDia(), LUNES, false, false, entrada(LUNES, "08:15"), salida(LUNES, "19:15"));
+        assertThat(r.ordinarios()).isEqualTo(480);
+        assertThat(r.extra()).isEqualTo(120);
+    }
+
+    @Test
+    void flexiblePorDiaSalidaAnticipadaEsLoQueLeFaltoDelDia() {
+        var r = calcular(porDia(), LUNES, false, false, entrada(LUNES, "09:00"), salida(LUNES, "16:30"));
+        assertThat(r.trabajados()).isEqualTo(390);   // 7:30 menos 1 h de comida
+        assertThat(r.salidaAnticipada()).isEqualTo(90);
+    }
+
+    @Test
+    void flexiblePorSemanaSinRetardosNiSalidaAnticipada() {
+        var r = calcularSemana(porSemana(), LUNES, 0, entrada(LUNES, "11:30"), salida(LUNES, "15:00"));
+        assertThat(r.retardo()).isZero();
+        assertThat(r.salidaAnticipada()).isZero();
+        assertThat(r.extra()).isZero();
+    }
+
+    @Test
+    void flexiblePorSemanaLaExtraEmpiezaAlPasarLaMeta() {
+        // Lleva 42 h de 46; el viernes trabaja 11:15 → 4 h ordinarias y 7:15 extra.
+        var r = calcularSemana(porSemana(), LUNES.plusDays(4), 42 * 60,
+                entrada(LUNES.plusDays(4), "09:05"), salida(LUNES.plusDays(4), "21:20"));
+        assertThat(r.trabajados()).isEqualTo(675);
+        assertThat(r.ordinarios()).isEqualTo(240);
+        assertThat(r.extra()).isEqualTo(435);
+    }
+
+    @Test
+    void flexiblePorSemanaYaPasadaLaMetaTodoEsExtra() {
+        var r = calcularSemana(porSemana(), LUNES.plusDays(5), 47 * 60,
+                entrada(LUNES.plusDays(5), "10:00"), salida(LUNES.plusDays(5), "12:10"));
+        assertThat(r.ordinarios()).isZero();
+        assertThat(r.extra()).isEqualTo(130);
+    }
+
+    @Test
+    void flexiblePorSemanaDiaLaborableSinChecadasSigueSiendoFalta() {
+        var r = calcularSemana(porSemana(), LUNES, 0);
+        assertThat(r.estado()).isEqualTo(EstadoJornada.FALTA);
+    }
+
+    private static Turno porDia() {
+        Turno t = turno("08:00", "19:00", 60, 0);
+        t.setHorarioTipo("DIA");
+        t.setEntradaHasta(LocalTime.of(10, 0));
+        t.setMinutosDia((short) 480);
+        return t;
+    }
+
+    private static Turno porSemana() {
+        Turno t = turno("06:00", "22:00", 60, 0);
+        t.setHorarioTipo("SEMANA");
+        t.setMinutosSemana((short) (46 * 60));
+        return t;
+    }
+
+    private static JornadaCalculator.Resultado calcularSemana(Turno t, LocalDate fecha, int previos, Checada... checadas) {
+        return JornadaCalculator.calcular(new JornadaCalculator.Entrada(fecha, MX, t, false, false, false,
+                new ArrayList<>(List.of(checadas)), DESPUES.plusSeconds(7 * 86400L), PROPS, previos));
+    }
+
+    private static Turno conComidaChecada() {
+        Turno t = diurno();
+        t.setComidaModo("CHECADA");
+        t.setComidaDesde(LocalTime.of(13, 0));
+        t.setComidaHasta(LocalTime.of(16, 0));
+        t.setComidaToleranciaMin((short) 10);
+        return t;
+    }
+
     private static JornadaCalculator.Resultado calcular(Turno t, LocalDate fecha, boolean descanso, boolean festivo,
                                                         Checada... checadas) {
         return JornadaCalculator.calcular(new JornadaCalculator.Entrada(fecha, MX, t, descanso, festivo, false,

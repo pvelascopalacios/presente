@@ -6,7 +6,7 @@
     </div>
     @if (pestana() === 'TURNOS') {
       <button type="button" class="btn btn--primario" (click)="nuevo()"><app-consola-icono nombre="nueva" [tamano]="17" /> Nuevo turno</button>
-    } @else {
+    } @else if (pestana() === 'FESTIVOS') {
       <button type="button" class="btn btn--primario" (click)="abrirFestivo()"><app-consola-icono nombre="nueva" [tamano]="17" /> Agregar día festivo</button>
     }
   </header>
@@ -14,6 +14,9 @@
   <nav class="pestanas" role="tablist" aria-label="Turnos y festivos">
     <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'TURNOS'" (click)="pestana.set('TURNOS')">
       Turnos <span class="pestana-n">{{ activos() }}</span>
+    </button>
+    <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'ROLES'" (click)="pestana.set('ROLES')">
+      Roles rotativos
     </button>
     <button type="button" role="tab" class="pestana" [attr.aria-selected]="pestana() === 'FESTIVOS'" (click)="pestana.set('FESTIVOS')">
       Festivos {{ anio() }} <span class="pestana-n" [class.pestana-n--aviso]="faltanOficiales()">{{ conteoFestivos().total }}</span>
@@ -44,8 +47,8 @@
               @if (!f.t.activo) {
                 <span class="estado estado--neutro">Inactivo</span>
               } @else {
-                <span [class]="'tipo tipo--' + f.tono">
-                  <app-consola-icono [nombre]="f.tono === 'nocturna' ? 'luna' : f.tono === 'mixta' ? 'reloj' : 'sol'" [tamano]="13" /> {{ f.tipo }}
+                <span [class]="'tipo tipo--' + (f.flexible ? 'flexible' : f.tono)">
+                  <app-consola-icono [nombre]="f.flexible ? 'reloj' : f.tono === 'nocturna' ? 'luna' : f.tono === 'mixta' ? 'reloj' : 'sol'" [tamano]="13" /> {{ f.tipo }}
                 </span>
               }
             </div>
@@ -97,6 +100,8 @@
         </button>
       </div>
     }
+  } @else if (pestana() === 'ROLES') {
+    <app-roles-rotativos [turnos]="turnos()" />
   } @else {
     <div class="festivos-vista">
       <div class="festivos-lado">
@@ -169,6 +174,58 @@
         }
       </div>
 
+      <fieldset class="comida">
+        <legend>Tipo de horario</legend>
+        <div class="horario-tipos" role="radiogroup" aria-label="Tipo de horario">
+          @for (o of TIPOS_HORARIO; track o.id) {
+            <button type="button" role="radio" class="comida-modo" [class.comida-modo--elegido]="form.controls.horarioTipo.value === o.id"
+                    [attr.aria-checked]="form.controls.horarioTipo.value === o.id" (click)="elegirHorario(o.id)">
+              <strong>{{ o.titulo }}</strong>
+              <span>{{ o.texto }}</span>
+            </button>
+          }
+        </div>
+      </fieldset>
+
+      @if (form.controls.horarioTipo.value === 'DIA') {
+      <div class="rejilla-2">
+        <div class="campo">
+          <label for="t-hdia">Horas al día</label>
+          <input id="t-hdia" type="number" min="1" max="16" step="0.5" formControlName="horasDia">
+        </div>
+        <div class="campo">
+          <label for="t-com-d">Comida (min)</label>
+          <input id="t-com-d" type="number" min="0" max="240" step="5" formControlName="comidaMin">
+        </div>
+        <div class="campo">
+          <label for="t-edes">Entrada desde</label>
+          <input id="t-edes" type="time" formControlName="horaEntrada">
+        </div>
+        <div class="campo">
+          <label for="t-ehas">hasta</label>
+          <input id="t-ehas" type="time" formControlName="entradaHasta">
+        </div>
+      </div>
+      <div class="nota">
+        Entra cuando quiera dentro del rango; después de las {{ form.controls.entradaHasta.value }} es retardo. Si se va
+        antes de completar sus {{ form.controls.horasDia.value }} h, se marca la salida anticipada; lo que pase de ahí es extra.
+      </div>
+      } @else if (form.controls.horarioTipo.value === 'SEMANA') {
+      <div class="rejilla-2">
+        <div class="campo">
+          <label for="t-hsem">Horas a la semana</label>
+          <input id="t-hsem" type="number" min="1" max="72" step="0.5" formControlName="horasSemana">
+        </div>
+        <div class="campo">
+          <label for="t-com-s">Comida (min)</label>
+          <input id="t-com-s" type="number" min="0" max="240" step="5" formControlName="comidaMin">
+        </div>
+      </div>
+      <div class="nota">
+        Sin hora de entrada ni retardos. Checa entrada y salida igual; la extra empieza cuando la semana pasa de
+        {{ form.controls.horasSemana.value }} h y queda en el día en que ocurrió. Si no checa en un día laborable, es falta.
+      </div>
+      } @else {
       <div class="rejilla-2">
         <div class="campo">
           <label for="t-ent">Entrada</label>
@@ -187,7 +244,49 @@
           <input id="t-tol" type="number" min="0" max="120" step="1" formControlName="toleranciaMin" [attr.aria-invalid]="tieneError('toleranciaMin')">
         </div>
       </div>
-      @if (vista()?.cruza) {
+      }
+      <fieldset class="comida">
+        <legend>Comida</legend>
+        <div class="comida-modos" role="radiogroup" aria-label="Cómo se maneja la comida">
+          <button type="button" role="radio" class="comida-modo" [class.comida-modo--elegido]="form.controls.comidaModo.value === 'FIJA'"
+                  [attr.aria-checked]="form.controls.comidaModo.value === 'FIJA'" (click)="elegirComida('FIJA')">
+            <strong>Se descuenta fija</strong>
+            <span>No se checa; se restan los minutos de comida.</span>
+          </button>
+          <button type="button" role="radio" class="comida-modo" [class.comida-modo--elegido]="form.controls.comidaModo.value === 'CHECADA'"
+                  [attr.aria-checked]="form.controls.comidaModo.value === 'CHECADA'" [disabled]="vista()?.cruza || vista()?.es24"
+                  (click)="elegirComida('CHECADA')">
+            <strong>Se checa salida y regreso</strong>
+            <span>Cuenta el tiempo real de comida.</span>
+          </button>
+        </div>
+        @if (form.controls.comidaModo.value === 'CHECADA') {
+          <div class="rejilla-2">
+            <div class="campo">
+              <label for="t-cdes">Se sale a comer desde</label>
+              <input id="t-cdes" type="time" formControlName="comidaDesde">
+            </div>
+            <div class="campo">
+              <label for="t-chas">hasta</label>
+              <input id="t-chas" type="time" formControlName="comidaHasta">
+            </div>
+            <div class="campo">
+              <label for="t-ctol">Tolerancia al regresar (min)</label>
+              <input id="t-ctol" type="number" min="0" max="60" step="1" formControlName="comidaToleranciaMin">
+            </div>
+          </div>
+          <div class="nota">
+            Una salida en ese rango, antes de la hora de salida del turno, es la salida a comer; la siguiente entrada es el regreso.
+            Si se pasa de {{ form.controls.comidaMin.value }} min más la tolerancia, queda marcada como comida larga.
+          </div>
+        } @else if (vista()?.cruza || vista()?.es24) {
+          <div class="nota">La comida checada todavía no está disponible para turnos que terminan al día siguiente.</div>
+        }
+      </fieldset>
+
+      @if (vista()?.es24) {
+        <div class="nota">Turno de 24 horas: sale a la misma hora del día siguiente. Úsalo en un rol rotativo (por ejemplo 24×48).</div>
+      } @else if (vista()?.cruza) {
         <div class="nota">La salida es al día siguiente (turno que cruza la medianoche).</div>
       }
 
@@ -201,6 +300,7 @@
       </fieldset>
 
       @if (vista(); as v) {
+        @if (!v.porSemana) {
         <div class="tipo-jornada" [class]="'tipo-jornada tipo-jornada--' + v.tipo.toLowerCase()" role="status">
           <span class="tipo-icono" aria-hidden="true">{{ v.tipoIcono }}</span>
           <div>
@@ -208,6 +308,7 @@
             <span>Se calcula con el horario (art. 60 LFT). Lo que pase de ahí cuenta como tiempo extra.</span>
           </div>
         </div>
+        }
         @if (v.sobraDia > 0) {
           <div class="banda banda--aviso">Este turno tiene {{ v.jornadaDia }} de trabajo y la jornada {{ v.tipoEtiqueta.toLowerCase() }} permite {{ v.maxDia }}: {{ v.sobraDia }} min por día saldrán como tiempo extra. Acorta la salida o la jornada si no es lo que quieres.</div>
         }
@@ -219,7 +320,9 @@
             <strong [class.ok]="!v.excede" [class.mal]="v.excede">{{ v.vigente }} h · {{ v.excede ? 'lo rebasa' : 'cumple' }}</strong>
           </div>
         </div>
-        @if (v.comidaInvalida) {
+        @if (v.rangoInvalido) {
+          <div class="banda banda--error">La hora final del rango de entrada debe ser después de la inicial.</div>
+        } @else if (v.comidaInvalida) {
           <div class="banda banda--error">La comida es igual o mayor que el tiempo entre entrada y salida.</div>
         } @else if (v.excede) {
           <div class="banda banda--error">Este turno pasa del máximo legal de {{ v.vigente }} h a la semana. Quita un día o acorta el horario.</div>

@@ -1,0 +1,98 @@
+<section class="extra" aria-labelledby="ex-titulo">
+  <div class="cabecera">
+    <h2 id="ex-titulo" class="sr-only">Horas extra por aprobar</h2>
+    <div class="segmentos" role="tablist" aria-label="Por aprobar o revisadas">
+      <button type="button" role="tab" class="segmento" [attr.aria-selected]="vista() === 'PENDIENTES'" (click)="cambiarVista('PENDIENTES')">Por aprobar</button>
+      <button type="button" role="tab" class="segmento" [attr.aria-selected]="vista() === 'REVISADAS'" (click)="cambiarVista('REVISADAS')">Revisadas</button>
+    </div>
+    @if (vista() === 'PENDIENTES' && dias().length > 0) {
+      <span class="resumen">{{ dias().length }} {{ dias().length === 1 ? 'día' : 'días' }} · {{ duracion(totalPendiente()) }} pendientes</span>
+      @if (aprueba()) {
+        <button type="button" class="btn btn--primario btn--chico" [disabled]="guardando() || seleccion().size === 0" (click)="aprobarSeleccion()">
+          Aprobar {{ seleccion().size > 0 ? seleccion().size : '' }} {{ seleccion().size === 1 ? 'seleccionado' : 'seleccionados' }}
+        </button>
+      }
+    }
+  </div>
+
+  @if (cargando()) {
+    <p class="vacio">Cargando…</p>
+  } @else if (dias().length === 0) {
+    <p class="vacio">
+      {{ vista() === 'PENDIENTES' ? 'No hay horas extra por aprobar en los últimos 45 días.' : 'Todavía no hay horas extra revisadas en los últimos 45 días.' }}
+    </p>
+  } @else {
+    @if (vista() === 'PENDIENTES' && aprueba()) {
+      <label class="todos">
+        <input type="checkbox" [checked]="todosElegidos()" (change)="alternarTodos()"> Elegir todos
+      </label>
+    }
+    <ul class="lista">
+      @for (d of dias(); track clave(d)) {
+        <li class="fila" [class.fila--abierta]="abierta()?.clave === clave(d)">
+          <div class="fila-principal">
+            @if (vista() === 'PENDIENTES' && aprueba()) {
+              <input type="checkbox" class="marca" [checked]="seleccion().has(clave(d))" (change)="alternar(d)"
+                     [attr.aria-label]="'Elegir ' + d.nombre + ' ' + fecha(d.fecha)">
+            }
+            <div class="quien">
+              <strong>{{ d.nombre }}</strong>
+              <span class="detalle">
+                {{ fecha(d.fecha) }}@if (d.turno) { · turno {{ d.turno }} }@if (d.entrada) { · {{ d.entrada }}–{{ d.salida ?? '…' }} }
+              </span>
+              @if (d.minutosAntes) {
+                <span class="detalle detalle--aviso">Se había revisado sobre {{ duracion(d.minutosAntes) }}; una corrección lo cambió.</span>
+              }
+              @if (vista() === 'REVISADAS') {
+                <span class="detalle">
+                  {{ d.revisadoPor ?? '—' }}@if (d.motivo) { · «{{ d.motivo }}» }
+                </span>
+              }
+            </div>
+            <span class="tiempo">{{ duracion(d.minutosExtra) }}</span>
+          </div>
+
+          @if (vista() === 'REVISADAS') {
+            <span [class]="'estado estado--' + etiqueta(d).clase">{{ etiqueta(d).texto }}</span>
+          } @else if (aprueba()) {
+            @if (abierta()?.clave === clave(d)) {
+              <div class="decision">
+                @if (abierta()?.accion === 'PARTE') {
+                  <div class="parte">
+                    <span>Aprobar</span>
+                    <input type="number" min="0" max="23" [value]="horas()" (input)="horas.set(+leer($event))" aria-label="Horas"> h
+                    <input type="number" min="0" max="59" step="5" [value]="minutos()" (input)="minutos.set(+leer($event))" aria-label="Minutos"> min
+                    <span>de {{ duracion(d.minutosExtra) }}</span>
+                  </div>
+                } @else {
+                  <p class="aviso-no">No pasa a nómina. Queda registrada como no autorizada, con tu nombre y el motivo.</p>
+                }
+                <input type="text" maxlength="300" class="motivo" placeholder="Motivo: no se le pidió quedarse"
+                       [value]="motivo()" (input)="motivo.set(leer($event))" aria-label="Motivo">
+                @if (error()) {
+                  <span class="campo-error" role="alert">{{ error() }}</span>
+                }
+                <div class="acciones">
+                  <button type="button" class="btn btn--chico" (click)="cerrar()">Cancelar</button>
+                  <button type="button" class="btn btn--primario btn--chico" [disabled]="guardando()" (click)="confirmar(d)">
+                    {{ abierta()?.accion === 'PARTE' ? 'Aprobar parte' : 'No autorizar' }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div class="acciones">
+                <button type="button" class="btn btn--chico" [disabled]="guardando()" (click)="aprobar(d)">Aprobar</button>
+                <button type="button" class="btn btn--chico" [disabled]="guardando()" (click)="abrir(d, 'PARTE')">Aprobar parte</button>
+                <button type="button" class="btn btn--chico" [disabled]="guardando()" (click)="abrir(d, 'NO')">No autorizar</button>
+              </div>
+            }
+          }
+        </li>
+      }
+    </ul>
+    <p class="nota">
+      A nómina solo pasa lo aprobado. Al aprobar parte, se toma primero lo que va al doble. Las horas de entrada y salida
+      del registro no cambian.
+    </p>
+  }
+</section>

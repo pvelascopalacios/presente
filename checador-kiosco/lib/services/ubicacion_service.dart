@@ -16,6 +16,9 @@ class EstadoUbicacion {
   final double? precisionM;
   final String? direccion;
   final DateTime? tomadaEn;
+  /// Android avisa si la ubicación viene de una app que la inventa (opciones de desarrollador).
+  /// En iPhone siempre es false: no hay forma confiable de saberlo.
+  final bool simulada;
   final ProblemaUbicacion problema;
   final bool buscando;
 
@@ -25,6 +28,7 @@ class EstadoUbicacion {
     this.precisionM,
     this.direccion,
     this.tomadaEn,
+    this.simulada = false,
     this.problema = ProblemaUbicacion.ninguno,
     this.buscando = false,
   });
@@ -32,7 +36,13 @@ class EstadoUbicacion {
   bool get tiene => latitud != null && longitud != null;
 
   EstadoUbicacion buscandoAhora() => EstadoUbicacion(
-      latitud: latitud, longitud: longitud, precisionM: precisionM, direccion: direccion, tomadaEn: tomadaEn, buscando: true);
+      latitud: latitud,
+      longitud: longitud,
+      precisionM: precisionM,
+      direccion: direccion,
+      tomadaEn: tomadaEn,
+      simulada: simulada,
+      buscando: true);
 }
 
 /// Ubicación del celular **solo al momento de checar** (modo personal). Nunca corre en segundo plano
@@ -62,6 +72,8 @@ class UbicacionService {
       if (e.precisionM != null) 'precisionM': double.parse(e.precisionM!.toStringAsFixed(1)),
       'tsUbicacion': e.tomadaEn!.toUtc().toIso8601String(),
       if (e.direccion != null) 'direccion': e.direccion,
+      // RH lo revisa; el empleado no ve ningún aviso.
+      'simulada': e.simulada,
     };
   }
 
@@ -93,6 +105,7 @@ class UbicacionService {
       longitud: p.longitude,
       precisionM: p.accuracy,
       tomadaEn: p.timestamp,
+      simulada: p.isMocked,
     );
     estado.value = base;
     // La dirección la da el propio celular (requiere datos); si no hay, se queda en coordenadas.
@@ -102,6 +115,7 @@ class UbicacionService {
       longitud: base.longitud,
       precisionM: base.precisionM,
       tomadaEn: base.tomadaEn,
+      simulada: base.simulada,
       direccion: direccion,
     );
   }

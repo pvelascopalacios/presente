@@ -8,21 +8,24 @@ import { PendientesService } from '../../core/data/pendientes.service';
 import { Checada, ChecadaRechazada, Correccion, EmpleadoResumen, UbicacionChecada, UmbralesRostro } from '../../core/models/panel.models';
 import { AvisoService } from '../../core/ui/aviso.service';
 import { fechaLarga, hoyIso, sumarDias } from '../../core/ui/formato';
+import { gravedadUbicacion, metrosTexto, UbicacionChecadaVista } from '../../shared/ubicacion-checada/ubicacion-checada';
 import { ConsolaIcono } from '../consola/nucleo/consola-icono';
 import { CorreccionDialogo } from './correccion-dialogo/correccion-dialogo';
 import { CorregirHora } from './corregir-hora/corregir-hora';
+import { Aclaracion, PortalRhApi } from '../../core/data/portal-rh.api';
 import { PrivacidadApi } from '../../core/data/privacidad.api';
 import { Desacuerdo } from '../../core/models/privacidad.models';
 
 type Filtro = 'TODAS' | 'PIN' | 'MOVIL' | 'ANULADAS';
 /** Bandejas de trabajo de la pantalla (cada una con su contador). */
-type Bandeja = 'DIA' | 'REVISAR' | 'CORRECCIONES' | 'RECHAZADAS' | 'DESACUERDOS' | 'MIAS';
+type Bandeja = 'DIA' | 'REVISAR' | 'CORRECCIONES' | 'RECHAZADAS' | 'DESACUERDOS' | 'ACLARACIONES' | 'MIAS';
 const BANDEJAS_URL: Record<string, Bandeja> = {
   dia: 'DIA',
   revisar: 'REVISAR',
   correcciones: 'CORRECCIONES',
   'no-registradas': 'RECHAZADAS',
   desacuerdos: 'DESACUERDOS',
+  aclaraciones: 'ACLARACIONES',
   solicitudes: 'MIAS',
 };
 
@@ -87,7 +90,14 @@ function similitudDe(score: number | null, u: UmbralesRostro | null): Similitud 
   };
 }
 
-const METODO: Record<Checada['metodo'], string> = { FACIAL: 'Rostro', PIN: 'PIN + foto', CORRECCION: 'Corrección' };
+const METODO: Record<Checada['metodo'], string> = { FACIAL: 'Rostro', PIN: 'PIN + foto', GAFETE: 'Gafete + foto', CORRECCION: 'Corrección' };
+
+/** Gesto de la prueba de vida, como se muestra en la lista. */
+const VIDA: Record<'PARPADEO' | 'GIRO' | 'SONRISA', string> = {
+  PARPADEO: 'parpadeo',
+  GIRO: 'giro',
+  SONRISA: 'sonrisa',
+};
 
 const REVISION: Record<Checada['estadoRevision'], { texto: string; clase: string }> = {
   AUTOMATICA: { texto: 'Automática', clase: 'ok' },
@@ -98,7 +108,7 @@ const REVISION: Record<Checada['estadoRevision'], { texto: string; clase: string
 
 @Component({
   selector: 'app-checadas',
-  imports: [CorreccionDialogo, CorregirHora, ConsolaIcono],
+  imports: [CorreccionDialogo, CorregirHora, ConsolaIcono, UbicacionChecadaVista],
   templateUrl: './checadas.html',
   styleUrl: './checadas.scss',
 })
@@ -126,10 +136,21 @@ export class ChecadasPagina implements OnInit {
   protected readonly misSolicitudes = signal<Correccion[]>([]);
   /** RH: correcciones con las que el trabajador no estuvo de acuerdo en la tablet. */
   protected readonly desacuerdos = signal<Desacuerdo[]>([]);
+  /** Aclaraciones que mandan los empleados desde su portal. */
+  protected readonly aclaracionesPortal = signal<Aclaracion[]>([]);
+  protected readonly respondiendoId = signal<number | null>(null);
+  protected readonly respuesta = signal('');
   protected readonly aclarandoId = signal<number | null>(null);
   protected readonly aclaracion = signal('');
   private readonly privacidadApi = inject(PrivacidadApi);
-  protected readonly esJefe = computed(() => this.auth.rol() === 'JEFE_AREA');
+  private readonly portalRhApi = inject(PortalRhApi);
+  /** Usuario con permisos que pide correcciones (no las aplica directo). */
+  protected readonly esJefe = computed(
+    () => this.auth.rol() === 'JEFE_AREA' && this.auth.puede('CHECADAS_PEDIR') && !this.auth.puede('CHECADAS_CORREGIR'),
+  );
+  /** Puede aprobar las correcciones que piden otros. */
+  protected readonly aprueba = computed(() => !this.auth.esContador() && this.auth.puede('CHECADAS_APROBAR'));
+  protected readonly contestaAclaraciones = computed(() => !this.auth.esContador() && this.auth.puede('ACLARACIONES_CONTESTAR'));
   /** Checadas sin conexión que el servidor rechazó al sincronizar y RH no ha atendido. */
   protected readonly rechazadas = signal<ChecadaRechazada[]>([]);
   protected readonly descartandoId = signal<number | null>(null);
@@ -189,10 +210,11 @@ export class ChecadasPagina implements OnInit {
     const lista: { id: Bandeja; texto: string; n: number; tono: 'neutro' | 'aviso' | 'error'; ver: boolean }[] = [
       { id: 'DIA', texto: 'Del día', n: this.delDia().length, tono: 'neutro', ver: true },
       { id: 'REVISAR', texto: 'Por revisar', n: this.porRevisar().length, tono: 'aviso', ver: rh },
-      { id: 'CORRECCIONES', texto: 'Correcciones', n: this.correcciones().length, tono: 'aviso', ver: rh },
+      { id: 'CORRECCIONES', texto: 'Correcciones', n: this.correcciones().length, tono: 'aviso', ver: this.aprueba() },
       { id: 'RECHAZADAS', texto: 'No se registraron', n: this.rechazadas().length, tono: 'error', ver: rh },
       { id: 'DESACUERDOS', texto: 'Desacuerdos', n: this.desacuerdos().length, tono: 'error', ver: rh },
-      { id: 'MIAS', texto: 'Mis solicitudes', n: this.misSolicitudes().filter((c) => c.estado === 'SOLICITADA').length, tono: 'aviso', ver: this.esJefe() },
+      { id: 'ACLARACIONES', texto: 'Aclaraciones del portal', n: this.aclaracionesPortal().length, tono: 'aviso', ver: this.contestaAclaraciones() },
+      { id: 'MIAS', texto: 'Mis solicitudes', n: this.misSolicitudes().filter((c) => c.estado === 'SOLICITADA').length, tono: 'aviso', ver: this.auth.rol() === 'JEFE_AREA' && this.auth.puede('CHECADAS_PEDIR') },
     ];
     return lista.filter((b) => b.ver);
   });
@@ -359,17 +381,24 @@ export class ChecadasPagina implements OnInit {
     this.cargando.set(true);
     try {
       const rh = this.auth.esRh();
-      const jefe = this.esJefe();
-      const [dia, cola, corr, rech, mias, desac] = await Promise.all([
+      const jefe = this.auth.rol() === 'JEFE_AREA' && this.auth.puede('CHECADAS_PEDIR');
+      const aprueba = this.aprueba();
+      const [dia, cola, corr, rech, mias, desac, acl] = await Promise.all([
         this.api.checadasDelDia(this.fecha()),
         rh ? this.api.checadasPorRevisar() : Promise.resolve<Checada[]>([]),
-        rh ? this.api.correcciones('SOLICITADA') : Promise.resolve<Correccion[]>([]),
+        aprueba ? this.api.correcciones('SOLICITADA') : Promise.resolve<Correccion[]>([]),
         rh ? this.api.checadasRechazadas().catch(() => []) : Promise.resolve<ChecadaRechazada[]>([]),
         jefe ? this.api.correcciones().catch(() => []) : Promise.resolve<Correccion[]>([]),
         rh ? this.privacidadApi.desacuerdos().catch(() => []) : Promise.resolve<Desacuerdo[]>([]),
+        this.contestaAclaraciones()
+          ? this.portalRhApi.aclaraciones('PENDIENTE').catch(() => [])
+          : Promise.resolve<Aclaracion[]>([]),
       ]);
       this.desacuerdos.set(desac);
-      this.misSolicitudes.set(mias.slice(0, 15));
+      this.aclaracionesPortal.set(acl);
+      // Con permiso de aprobar, el servidor manda las de toda su gente: aquí solo las que pidió él.
+      const yo = this.auth.usuario()?.correo ?? '';
+      this.misSolicitudes.set(mias.filter((c) => !aprueba || c.solicitadoPor === yo).slice(0, 15));
       this.delDia.set(dia);
       this.porRevisar.set(cola);
       this.correcciones.set(corr);
@@ -532,6 +561,37 @@ export class ChecadasPagina implements OnInit {
     }
   }
 
+  /** Contesta la aclaración de un empleado; la ve en Solicitudes de su portal. */
+  protected async responderAclaracion(a: Aclaracion): Promise<void> {
+    const texto = this.respuesta().trim();
+    if (texto.length < 2) {
+      this.avisos.info('Escribe la respuesta para el empleado.');
+      return;
+    }
+    this.enviando.set(true);
+    try {
+      const r = await this.portalRhApi.responder(a.aclaracionId, texto);
+      this.avisos.ok(mensajeDe(r, 'Respuesta enviada.'));
+      this.respondiendoId.set(null);
+      this.respuesta.set('');
+      await this.cargar();
+    } catch (e) {
+      this.avisos.error(e);
+    } finally {
+      this.enviando.set(false);
+    }
+  }
+
+  /** Abre el día de la aclaración en "Del día" para revisar sus checadas. */
+  protected verDiaAclaracion(a: Aclaracion): void {
+    this.elegirBandeja('DIA');
+    this.cambiarFecha(a.fecha);
+  }
+
+  protected fechaAclaracion(a: Aclaracion): string {
+    return fechaLarga(a.fecha);
+  }
+
   /** Texto de una corrección en las listas. */
   protected descripcion(c: Correccion): string {
     const tipo = c.tipoChecada === 'ENTRADA' ? 'entrada' : 'salida';
@@ -565,6 +625,17 @@ export class ChecadasPagina implements OnInit {
   }
 
   // ---------- Checadas sin conexión rechazadas ----------
+
+  protected readonly VIDA = VIDA;
+
+  /** Intento que no pasó la prueba de vida (no es una checada sin conexión rechazada). */
+  protected esPruebaVida(r: ChecadaRechazada): boolean {
+    return r.motivo.startsWith('No pasó la prueba de vida');
+  }
+
+  protected esFueraDeZona(r: ChecadaRechazada): boolean {
+    return r.motivo.startsWith('Intentó checar fuera de la zona');
+  }
 
   protected nombreRechazada(r: ChecadaRechazada): string {
     if (r.empleado) {
@@ -617,6 +688,9 @@ export class ChecadasPagina implements OnInit {
       this.enviando.set(false);
     }
   }
+
+  protected readonly gravedadUbicacion = gravedadUbicacion;
+  protected readonly metrosTexto = metrosTexto;
 
   /** Abre la ubicación de una checada móvil en el mapa (pestaña nueva). */
   protected mapaUrl(u: UbicacionChecada): string {

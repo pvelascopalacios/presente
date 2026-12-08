@@ -30,6 +30,7 @@ import java.util.List;
 public class KioscoController {
 
     private final KioscoService service;
+    private final mx.com.checador.gafete.GafeteService gafetesService;
     private final KioscoRostroService rostros;
     private final ChecadaRechazadaService rechazos;
     private final mx.com.checador.checada.EnteradoService enterados;
@@ -70,6 +71,30 @@ public class KioscoController {
         }
     }
 
+    /** multipart: "datos" (JSON, ChecadaGafeteRequest) + "foto" (JPEG del momento en que se leyó el gafete). */
+    @PostMapping(value = "/checadas/gafete", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<ChecadaResultadoDto>> checarGafete(@AuthenticationPrincipal DispositivoPrincipal d,
+            @Valid @RequestPart("datos") mx.com.checador.kiosco.dto.ChecadaGafeteRequest datos,
+            @RequestPart(value = "foto", required = false) MultipartFile foto) {
+        byte[] jpeg = bytes(foto);
+        try {
+            ChecadaResultadoDto r = service.checarConGafete(d, datos, jpeg);
+            return ApiResponses.ok(List.of(mensaje(r)), r);
+        } catch (BusinessException ex) {
+            if (datos.sinConexion() && seDescarta(ex)) {
+                guardarRechazo(() -> rechazos.registrar(d, "GAFETE", datos.offlineUuid(), null, null, datos.tsDispositivo(), ex, jpeg));
+            }
+            throw ex;
+        }
+    }
+
+    /** Huella de los gafetes vigentes de la sucursal (la tablet identifica el gafete aunque no haya red). */
+    @GetMapping("/gafetes")
+    public ResponseEntity<ApiResponse<List<mx.com.checador.gafete.GafeteService.ParaKiosco>>> gafetes(
+            @AuthenticationPrincipal DispositivoPrincipal d) {
+        return ApiResponses.ok(d.personal() ? List.of() : gafetesService.paraKiosco(d.sucursalId()));
+    }
+
     /** multipart: "datos" (JSON, ChecadaFacialRequest) + "foto" (JPEG del momento del reconocimiento). */
     @PostMapping(value = "/checadas/rostro", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<ChecadaResultadoDto>> checarRostro(@AuthenticationPrincipal DispositivoPrincipal d,
@@ -88,6 +113,38 @@ public class KioscoController {
             }
             throw ex;
         }
+    }
+
+    /**
+     * Intento con rostro que no pasó la prueba de vida (posible foto o video). No registra checada:
+     * se guarda con la foto en "No se registraron" para que RH lo revise. multipart: "datos" + "foto".
+     */
+    @PostMapping(value = "/intentos-vida", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<Void>> intentoVida(@AuthenticationPrincipal DispositivoPrincipal d,
+                                                         @Valid @RequestPart("datos") IntentoVidaRequest datos,
+                                                         @RequestPart(value = "foto", required = false) MultipartFile foto) {
+        String gesto = switch (datos.reto()) {
+            case "PARPADEO" -> "parpadear";
+            case "GIRO" -> "voltear la cabeza";
+            default -> "sonreír";
+        };
+        String detalle = "OTRA_CARA".equals(datos.motivo())
+                ? "la cara cambió mientras hacía el gesto"
+                : "no hizo el gesto a tiempo";
+        BusinessException causa = BusinessException.unprocessable(String.format(java.util.Locale.ROOT,
+                "No pasó la prueba de vida (posible foto o video): se pidió %s y %s. Parecido %.2f.",
+                gesto, detalle, datos.similitud()));
+        rechazos.registrar(d, "FACIAL", datos.offlineUuid(), datos.empleadoId(), null, datos.tsDispositivo(), causa,
+                bytes(foto));
+        return ApiResponses.ok(List.of("Intento registrado."));
+    }
+
+    /** El celular no dejó checar por estar fuera de la zona de la sucursal: queda en "No se registraron". */
+    @PostMapping("/intentos-zona")
+    public ResponseEntity<ApiResponse<Void>> intentoZona(@AuthenticationPrincipal DispositivoPrincipal d,
+                                                         @Valid @RequestBody mx.com.checador.kiosco.dto.IntentoZonaRequest req) {
+        service.intentoFueraDeZona(d, req);
+        return ApiResponses.ok(List.of("Intento registrado."));
     }
 
     @GetMapping("/configuracion")

@@ -20,5 +20,10 @@ public record EmpleadoRequest(
         Long areaId,
         Long puestoId,
         Long jefeId,
-        MetodoChecada metodoChecada) {
+        MetodoChecada metodoChecada,
+        /** Registro patronal propio; vacío = el de su sucursal. */
+        Long registroPatronalId,
+        @Size(max = 20) String nss,
+        @Size(max = 20) String curp,
+        @Size(max = 20) String rfc) {
 }

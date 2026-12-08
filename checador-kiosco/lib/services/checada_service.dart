@@ -40,8 +40,10 @@ class ChecadaService {
   static const rutaRostro = '/api/kiosco/checadas/rostro';
   final _uuid = const Uuid();
 
-  Future<ResultadoChecada> conRostro(Coincidencia c, Analisis a) {
+  /// [pruebaVida]: gesto que pasó (PARPADEO, GIRO, SONRISA), o null si no se pidió.
+  Future<ResultadoChecada> conRostro(Coincidencia c, Analisis a, {String? pruebaVida}) {
     final datos = <String, dynamic>{
+      if (pruebaVida != null) 'pruebaVida': pruebaVida,
       'empleadoId': c.empleado.empleadoId,
       'similitud': double.parse(c.similitud.toStringAsFixed(4)),
       if (a.suplantacion != null) 'suplantacion': double.parse(a.suplantacion!.toStringAsFixed(4)),
@@ -54,8 +56,68 @@ class ChecadaService {
     return _enviar(rutaRostro, datos, a.evidencia, c.empleado.nombre);
   }
 
-  Future<ResultadoChecada> conPin(String numero, String pin, String nombre, File foto) {
-    return _enviar(rutaPin, {'numeroEmpleado': numero, 'pin': pin}, foto, nombre);
+  static const rutaGafete = '/api/kiosco/checadas/gafete';
+
+  /// Checada mostrando el gafete. [similitud]: parecido de la cara de la foto con el dueño (null si no se vio
+  /// una cara o no tiene rostro registrado). Sin red se guarda en la cola como las demás.
+  Future<ResultadoChecada> conGafete(String qr, String nombre, File foto, {double? similitud}) {
+    return _enviar(rutaGafete, {
+      'qr': qr,
+      if (similitud != null) 'similitud': double.parse(similitud.toStringAsFixed(4)),
+    }, foto, nombre);
+  }
+
+  /// [trasPruebaVida]: checa con PIN porque no pasó la prueba de vida con su rostro (queda por revisar).
+  Future<ResultadoChecada> conPin(String numero, String pin, String nombre, File foto, {bool trasPruebaVida = false}) {
+    return _enviar(rutaPin, {'numeroEmpleado': numero, 'pin': pin, if (trasPruebaVida) 'trasPruebaVida': true}, foto, nombre);
+  }
+
+  static const rutaIntentoVida = '/api/kiosco/intentos-vida';
+
+  /// Avisa al servidor de un intento que no pasó la prueba de vida (posible foto o video), con la foto.
+  /// No es checada: RH lo ve en "No se registraron". Sin red se guarda en la cola y se manda después.
+  Future<void> intentoVida(Coincidencia c, Analisis a, String reto, String motivo) async {
+    final datos = <String, dynamic>{
+      'empleadoId': c.empleado.empleadoId,
+      'similitud': double.parse(c.similitud.toStringAsFixed(4)),
+      'reto': reto,
+      'motivo': motivo,
+      'offlineUuid': _uuid.v4(),
+      'tsDispositivo': DateTime.now().toUtc().toIso8601String(),
+    };
+    try {
+      await ApiClient.instance.postChecada(rutaIntentoVida, datos, a.evidencia);
+    } on ApiError catch (e) {
+      if (!e.sinConexion && e.status != 503) return; // otro error: no vale la pena reintentar
+      await ColaDb.instance.encolar(rutaIntentoVida, datos, a.evidencia);
+      EstadoKiosco.instance.cola(await ColaDb.instance.cuantas());
+    } catch (_) {
+      // Nunca debe estorbar a la persona que está checando.
+    }
+  }
+
+  static const rutaIntentoZona = '/api/kiosco/intentos-zona';
+
+  /// El celular no dejó checar por estar fuera de la zona: RH lo ve en "No se registraron".
+  /// Solo si hay red (no hay foto que encolar); nunca estorba a quien intenta checar.
+  Future<void> intentoZona(EstadoUbicacion u) async {
+    if (!u.tiene) return;
+    final e = EstadoKiosco.instance;
+    try {
+      await ApiClient.instance.post(rutaIntentoZona, {
+        'offlineUuid': _uuid.v4(),
+        if (e.personal && e.empleadoId != null) 'empleadoId': e.empleadoId,
+        'tsDispositivo': DateTime.now().toUtc().toIso8601String(),
+        'ubicacion': {
+          'latitud': double.parse(u.latitud!.toStringAsFixed(6)),
+          'longitud': double.parse(u.longitud!.toStringAsFixed(6)),
+          if (u.precisionM != null) 'precisionM': double.parse(u.precisionM!.toStringAsFixed(1)),
+          if (u.tomadaEn != null) 'tsUbicacion': u.tomadaEn!.toUtc().toIso8601String(),
+          if (u.direccion != null) 'direccion': u.direccion,
+          'simulada': u.simulada,
+        },
+      });
+    } catch (_) {}
   }
 
   Future<ResultadoChecada> _enviar(String ruta, Map<String, dynamic> base, File foto, String nombre) async {
@@ -77,8 +139,13 @@ class ChecadaService {
       final data = await ApiClient.instance.postChecada(ruta, datos, foto) as Map<String, dynamic>;
       EstadoKiosco.instance.conexion(true);
       final tipo = data['tipo'] as String;
+      final p = data['puntualidad'] as String?;
+      final comida = p == 'COMIDA_SALIDA' ? 'Salida a comer'
+          : p == 'COMIDA_REGRESO' || p == 'COMIDA_TARDE' ? 'Regreso de comida'
+          : null;
       final mensaje = data['duplicada'] == true
-          ? 'Tu ${tipo == 'ENTRADA' ? 'entrada' : 'salida'} ya estaba registrada'
+          ? 'Tu ${comida?.toLowerCase() ?? (tipo == 'ENTRADA' ? 'entrada' : 'salida')} ya estaba registrada'
+          : comida != null ? '$comida registrada'
           : '${tipo == 'ENTRADA' ? 'Entrada' : 'Salida'} registrada';
       EstadoKiosco.instance.agregarReciente(
           ChecadaReciente(data['empleado'] as String? ?? nombre, tipo, data['horaLocal'] as String, _estado(data)));
@@ -106,6 +173,12 @@ class ChecadaService {
         return m > 0 ? 'Salida anticipada ${duracion(m)}' : 'Salida anticipada';
       case 'A_TIEMPO':
         return 'A tiempo';
+      case 'COMIDA_SALIDA':
+        return 'Salió a comer';
+      case 'COMIDA_REGRESO':
+        return 'Regresó de comer';
+      case 'COMIDA_TARDE':
+        return 'Comida +${duracion((d['minutos'] as num?)?.toInt() ?? 0)}';
       default:
         return d['requiereRevision'] == true ? 'Por revisar' : 'Registrada';
     }

@@ -78,4 +78,12 @@ public class Dispositivo {
     @Generated(event = {EventType.INSERT, EventType.UPDATE})
     @Column(name = "actualizado_en", insertable = false, updatable = false)
     private Instant actualizadoEn;
+
+    /** Cuándo volvió a reportar tras más de 5 minutos sin conexión. */
+    @Column(name = "conectado_desde")
+    private Instant conectadoDesde;
+
+    /** Cuándo bajó la batería de 15 %; null cuando ya pasó de 30 %. */
+    @Column(name = "bateria_baja_desde")
+    private Instant bateriaBajaDesde;
 }

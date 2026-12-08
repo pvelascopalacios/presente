@@ -1,0 +1,54 @@
+<div class="pagina">
+  <div class="encabezado">
+    <div>
+      <h1 class="titulo-pagina">Vacaciones</h1>
+      <p class="secundario">Según la Ley Federal del Trabajo y tu antigüedad.</p>
+    </div>
+    <a class="btn boton-pedir" routerLink="../pedir" [queryParams]="{ vacaciones: 1 }">+ Pedir vacaciones</a>
+  </div>
+
+  @if (error()) {
+    <div class="card" role="alert">{{ error() }}</div>
+  }
+
+  @if (datos(); as v) {
+    <section class="card saldo">
+      <div class="saldo-num">
+        <span class="card-ceja">Disponibles</span>
+        <b>{{ v.disponibles }}</b>
+        <span>{{ v.disponibles === 1 ? 'día' : 'días' }}</span>
+      </div>
+      <div class="saldo-detalle">
+        <div class="barra" aria-hidden="true">
+          <span class="b-tomados" [style.width.%]="barra().tomados"></span>
+          <span class="b-tramite" [style.width.%]="barra().tramite"></span>
+          <span class="b-libres" [style.width.%]="barra().libres"></span>
+        </div>
+        <ul class="leyenda">
+          <li><i class="b-libres"></i>{{ v.disponibles }} disponibles</li>
+          <li><i class="b-tramite"></i>{{ v.enTramite }} en revisión</li>
+          <li><i class="b-tomados"></i>{{ v.tomados }} tomados</li>
+        </ul>
+        <p class="secundario">
+          Llevas {{ v.aniosCumplidos }} {{ v.aniosCumplidos === 1 ? 'año cumplido' : 'años cumplidos' }} y has ganado {{ v.ganados }} días en total.
+          El {{ fechaLarga(v.proximoAniversario) }} ganas {{ v.diasProximoPeriodo }} días más.
+        </p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="h2">Las que has pedido</h2>
+      @for (i of v.vacaciones; track i.incidenciaId) {
+        <div class="fila">
+          <div class="sol">
+            <b>{{ rango(i) }}</b>
+            <span class="secundario">{{ i.diasLaborables }} {{ i.diasLaborables === 1 ? 'día' : 'días' }}</span>
+          </div>
+          <span class="pill pill--{{ estado(i).tono }}">{{ estado(i).texto }}</span>
+        </div>
+      } @empty {
+        <p class="vacio">Aún no has pedido vacaciones.</p>
+      }
+    </section>
+  }
+</div>

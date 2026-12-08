@@ -20,8 +20,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SucursalService {
 
+    private final mx.com.checador.fiscal.FiscalService fiscal;
     private final SucursalRepository repository;
     private final BitacoraService bitacora;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Transactional(readOnly = true)
     public List<SucursalDto> listar() {
@@ -58,11 +60,34 @@ public class SucursalService {
         return dto;
     }
 
+    /** La checada desde celular más reciente hecha en esta sucursal (para tomar de ahí el punto de la zona). */
+    @Transactional(readOnly = true)
+    public java.util.Optional<mx.com.checador.catalogo.dto.UltimaUbicacionDto> ultimaUbicacion(Long id) {
+        obtener(id);
+        return jdbc.query("""
+                SELECT u.latitud, u.longitud, u.precision_m, u.direccion, c.ts_checada,
+                       concat_ws(' ', e.nombre, e.apellido_paterno) AS empleado
+                FROM checada c
+                JOIN checada_ubicacion u ON u.empresa_id = c.empresa_id AND u.checada_id = c.checada_id
+                JOIN empleado e ON e.empresa_id = c.empresa_id AND e.empleado_id = c.empleado_id
+                WHERE c.sucursal_id = ? AND coalesce(u.simulada, false) = false
+                ORDER BY (u.precision_m IS NULL), c.ts_checada DESC
+                LIMIT 1
+                """, (rs, i) -> {
+            java.math.BigDecimal p = rs.getBigDecimal("precision_m");
+            return new mx.com.checador.catalogo.dto.UltimaUbicacionDto(rs.getDouble("latitud"), rs.getDouble("longitud"),
+                    p == null ? null : p.doubleValue(), rs.getString("direccion"), rs.getString("empleado"),
+                    rs.getTimestamp("ts_checada").toInstant());
+        }, id).stream().findFirst();
+    }
+
     private Sucursal obtener(Long id) {
         return repository.findById(id).orElseThrow(() -> BusinessException.notFound("La sucursal no existe."));
     }
 
-    private static void aplicar(Sucursal s, SucursalRequest req) {
+    private void aplicar(Sucursal s, SucursalRequest req) {
+        fiscal.validarRegistro(req.registroPatronalId());
+        s.setRegistroPatronalId(req.registroPatronalId());
         s.setNombre(req.nombre().trim());
         s.setDireccion(blancoANull(req.direccion()));
         String zona = blancoANull(req.zonaHoraria());
@@ -74,6 +99,27 @@ public class SucursalService {
             }
         }
         s.setZonaHoraria(zona);
+        if (req.zona() != null) {
+            aplicarZona(s, req.zona());
+        }
+    }
+
+    private static void aplicarZona(Sucursal s, mx.com.checador.catalogo.dto.ZonaChecadoDto z) {
+        if ((z.latitud() == null) != (z.longitud() == null)) {
+            throw BusinessException.badRequest("Captura latitud y longitud juntas, o deja las dos vacías.");
+        }
+        if (z.latitud() != null && z.latitud() == 0 && z.longitud() == 0) {
+            throw BusinessException.badRequest("La ubicación 0, 0 no es válida: está en el mar.");
+        }
+        if (!"APAGADA".equals(z.modo()) && z.latitud() == null) {
+            throw BusinessException.badRequest("Para revisar la zona, primero indica dónde está la sucursal.");
+        }
+        s.setLatitud(z.latitud() == null ? null
+                : java.math.BigDecimal.valueOf(z.latitud()).setScale(6, java.math.RoundingMode.HALF_UP));
+        s.setLongitud(z.longitud() == null ? null
+                : java.math.BigDecimal.valueOf(z.longitud()).setScale(6, java.math.RoundingMode.HALF_UP));
+        s.setZonaRadioM(z.radioM());
+        s.setZonaModo(z.modo());
     }
 
     static String blancoANull(String s) {

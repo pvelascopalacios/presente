@@ -1,0 +1,43 @@
+@use '../../../shared/entrada-marco/entrada-form';
+
+.numero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--c-neutro-fondo);
+  font-size: 13px;
+  color: var(--c-texto-suave);
+
+  b {
+    font: 700 18px var(--f-titulo);
+    color: var(--c-texto);
+    letter-spacing: 0.04em;
+  }
+}
+
+.reglas {
+  margin: -4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--c-texto-suave);
+
+  li::before {
+    content: '○';
+    display: inline-block;
+    width: 18px;
+  }
+
+  li.ok {
+    color: var(--c-ok-texto);
+  }
+
+  li.ok::before {
+    content: '✓';
+  }
+}

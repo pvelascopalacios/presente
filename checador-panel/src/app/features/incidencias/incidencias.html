@@ -4,9 +4,9 @@
       <div class="pagina-ceja">Vacaciones, permisos, incapacidades y faltas justificadas</div>
       <h1 class="pagina-titulo">Incidencias</h1>
     </div>
-    @if (!auth.esContador()) {
+    @if (registra()) {
       <button type="button" class="btn btn--primario" (click)="abrirPanel()">
-        <app-consola-icono nombre="nueva" [tamano]="17" /> {{ auth.esRh() ? 'Registrar incidencia' : 'Solicitar incidencia' }}
+        <app-consola-icono nombre="nueva" [tamano]="17" /> {{ aprueba() ? 'Registrar incidencia' : 'Solicitar incidencia' }}
       </button>
     }
   </header>
@@ -26,7 +26,7 @@
         <section class="tarjeta todo-bien">
           <app-consola-icono nombre="palomita" [tamano]="26" />
           <strong>Nada por aprobar</strong>
-          <span>Las solicitudes de los jefes de área aparecen aquí.</span>
+          <span>Las solicitudes de los jefes de área y las que mandan los empleados desde su portal aparecen aquí.</span>
         </section>
       } @else {
         <div class="rejilla">
@@ -36,6 +36,9 @@
                 <span class="nombre">{{ p.i.nombre }}</span>
                 <span [class]="'tipo-chip tipo-chip--' + p.tono">{{ p.i.tipo }}</span>
               </div>
+              @if (p.i.desdePortal) {
+                <span class="desde-portal">Lo pidió desde el portal</span>
+              }
               <div class="solicitud-fechas"><strong>{{ p.fechas }}</strong> <span class="secundario">· {{ p.i.diasLaborables }} {{ p.i.diasLaborables === 1 ? 'día laborable' : 'días laborables' }}</span></div>
               @if (p.saldo; as s) {
                 <div class="saldo-mini">
@@ -54,7 +57,7 @@
                 <div class="secundario">Folio {{ p.i.folio }}</div>
               }
               <p class="motivo">“{{ p.i.motivo }}”</p>
-              @if (auth.esRh()) {
+              @if (aprueba()) {
                 @if (rechazandoId() === p.i.incidenciaId) {
                   <div class="campo">
                     <label [for]="'rech-' + p.i.incidenciaId">Motivo del rechazo</label>
@@ -71,7 +74,7 @@
                   </div>
                 }
               } @else {
-                <span class="estado estado--aviso esperando">Esperando a RH</span>
+                <span class="estado estado--aviso esperando">Esperando aprobación</span>
               }
             </article>
           }
@@ -131,11 +134,14 @@
                 <span class="nombre">{{ e.i.nombre }}</span>
                 <span [class]="'tipo-chip tipo-chip--' + e.tono">{{ e.i.tipo }}</span>
                 <span [class]="'estado estado--' + e.estadoClase">{{ e.estadoTexto }}</span>
+                @if (e.i.desdePortal) {
+                  <span class="desde-portal">Desde el portal</span>
+                }
               </div>
               <div class="secundario">{{ e.fechas }} · {{ e.i.diasLaborables }} días laborables{{ e.i.folio ? ' · folio ' + e.i.folio : '' }} · “{{ e.i.motivo }}”</div>
             </div>
             <div class="botones">
-              @if (e.i.estado === 'SOLICITADA' && auth.esRh()) {
+              @if (e.i.estado === 'SOLICITADA' && aprueba()) {
                 <button type="button" class="btn btn--ok" [disabled]="enviando()" (click)="aprobar(e.i)">Aprobar</button>
                 <button type="button" class="btn" (click)="vista.set('APROBAR'); empezarRechazo(e.i)">Rechazar</button>
               } @else if (e.cancelable && !auth.esContador()) {
@@ -231,7 +237,7 @@
   <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="nueva" (keydown.escape)="cerrarPanel()">
     <form class="formulario" [formGroup]="form" (ngSubmit)="registrar()" novalidate>
       <div class="panel-cabeza">
-        <h2 id="nueva" class="panel-titulo">{{ auth.esRh() ? 'Registrar incidencia' : 'Solicitar incidencia' }}</h2>
+        <h2 id="nueva" class="panel-titulo">{{ aprueba() ? 'Registrar incidencia' : 'Solicitar incidencia' }}</h2>
         <button type="button" class="btn btn--icono" aria-label="Cerrar" (click)="cerrarPanel()">×</button>
       </div>
 
@@ -303,8 +309,8 @@
       </div>
 
       <button type="submit" class="btn btn--primario enviar" [disabled]="enviando()">{{ enviando() ? 'Guardando…' : textoBoton() }}</button>
-      @if (auth.esRh()) {
-        <p class="nota">Si la registra un jefe de área, queda como solicitud para que RH la apruebe.</p>
+      @if (aprueba()) {
+        <p class="nota">Si la registra alguien sin permiso de aprobar, queda como solicitud.</p>
       }
     </form>
 

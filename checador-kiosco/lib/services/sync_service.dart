@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../data/api_client.dart';
 import '../data/cola_db.dart';
+import '../data/gafetes_store.dart';
 import '../data/plantillas_store.dart';
 import '../config.dart';
 import 'estado_kiosco.dart';
@@ -27,6 +28,7 @@ class SyncService {
     final info = await PackageInfo.fromPlatform();
     EstadoKiosco.instance.versionApp = info.version;
     await PlantillasStore.instance.cargarLocal();
+    await GafetesStore.instance.cargarLocal();
     EstadoKiosco.instance.cola(await ColaDb.instance.cuantas());
 
     await _configuracion();
@@ -90,6 +92,19 @@ class SyncService {
     } on ApiError catch (e) {
       if (e.sinConexion) EstadoKiosco.instance.conexion(false);
     }
+    await refrescarGafetes();
+  }
+
+  /// Gafetes vigentes de la sucursal (vacío si la empresa no los usa). Se bajan junto con los rostros.
+  Future<void> refrescarGafetes() async {
+    if (EstadoKiosco.instance.personal) return;
+    try {
+      final lista = await ApiClient.instance.get('/api/kiosco/gafetes') as List<dynamic>;
+      await GafetesStore.instance.reemplazar(lista);
+    } on ApiError catch (e) {
+      // 404: servidor anterior sin gafetes. Se conserva lo que haya.
+      if (e.sinConexion) EstadoKiosco.instance.conexion(false);
+    } catch (_) {}
   }
 
   Future<void> _reportar() async {

@@ -1,0 +1,206 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <a class="volver" routerLink="/reportes"><app-consola-icono nombre="izquierda" [tamano]="15" /> Reportes</a>
+      <h1 class="pagina-titulo">Reporte a tu medida</h1>
+    </div>
+    <div class="plantilla">
+      <label for="rm-plantilla">Plantilla</label>
+      <select id="rm-plantilla" class="selector" (change)="elegirPlantilla(leer($event))">
+        <option value="" [selected]="plantillaId() === null">Sin plantilla</option>
+        @for (p of plantillas(); track p.plantillaId) {
+          <option [value]="p.plantillaId" [selected]="p.plantillaId === plantillaId()">{{ p.nombre }}</option>
+        }
+      </select>
+      @if (plantillaActual() && auth.esRh()) {
+        <button type="button" class="boton-texto peligro" [disabled]="guardando()" (click)="borrarPlantilla()">Borrar</button>
+      }
+    </div>
+  </header>
+
+  <!-- Periodo y sucursal -->
+  <section class="tarjeta periodo" aria-label="Periodo">
+    <div class="chips" role="group" aria-label="Periodos rápidos">
+      @for (p of periodos; track p.etiqueta) {
+        <button type="button" class="chip-filtro" [attr.aria-pressed]="periodoActivo() === p.etiqueta" (click)="elegirPeriodo(p.desde, p.hasta)">{{ p.etiqueta }}</button>
+      }
+    </div>
+    <div class="fechas">
+      <div class="campo">
+        <label for="rm-desde">Desde</label>
+        <input id="rm-desde" type="date" [value]="desde()" (change)="desde.set(leer($event))">
+      </div>
+      <div class="campo">
+        <label for="rm-hasta">Hasta</label>
+        <input id="rm-hasta" type="date" [value]="hasta()" (change)="hasta.set(leer($event))">
+      </div>
+      @if (sucursales().length > 1) {
+        <div class="campo">
+          <label for="rm-suc">Sucursal</label>
+          <select id="rm-suc" (change)="sucursalId.set(leer($event) ? +leer($event) : null)">
+            <option value="">Todas</option>
+            @for (s of sucursales(); track s.sucursalId) {
+              <option [value]="s.sucursalId" [selected]="s.sucursalId === sucursalId()">{{ s.nombre }}</option>
+            }
+          </select>
+        </div>
+      }
+      @if (razones().length > 1 || razones()[0]?.registros?.length) {
+        <div class="campo">
+          <label for="rm-pat">Patrón</label>
+          <select id="rm-pat" (change)="patron.set(leer($event))">
+            <option value="" [selected]="patron() === ''">Todos</option>
+            @for (r of razones(); track r.razonSocialId) {
+              <optgroup [label]="r.nombre">
+                <option [value]="'rs:' + r.razonSocialId" [selected]="patron() === 'rs:' + r.razonSocialId">Toda la razón social</option>
+                @for (x of r.registros; track x.registroPatronalId) {
+                  @if (x.activo) {
+                    <option [value]="'rp:' + x.registroPatronalId" [selected]="patron() === 'rp:' + x.registroPatronalId">Registro {{ x.clave }}</option>
+                  }
+                }
+              </optgroup>
+            }
+          </select>
+        </div>
+      }
+    </div>
+    @if (rangoInvalido()) {
+      <p class="campo-error">La fecha final no puede ser anterior a la inicial.</p>
+    }
+  </section>
+
+  <div class="armado">
+    <!-- Qué columnas -->
+    <section class="tarjeta" aria-labelledby="rm-columnas">
+      <h2 id="rm-columnas" class="tarjeta-titulo">Columnas</h2>
+      <div class="opcion">
+        <span class="opcion-etiqueta">Un renglón por</span>
+        <div class="segmento" role="group" aria-label="Un renglón por">
+          <button type="button" [attr.aria-pressed]="nivel() === 'DIA'" (click)="cambiarNivel('DIA')">Día</button>
+          <button type="button" [attr.aria-pressed]="nivel() === 'EMPLEADO'" (click)="cambiarNivel('EMPLEADO')">Empleado (totales)</button>
+        </div>
+      </div>
+      @for (g of grupos(); track g.grupo) {
+        <div class="grupo">
+          <div class="grupo-titulo">{{ g.grupo }}</div>
+          <div class="chips">
+            @for (c of g.columnas; track c.id) {
+              <button type="button" class="col-chip" [attr.aria-pressed]="elegida(c.id)" (click)="alternar(c)">
+                @if (elegida(c.id)) { ✓ } {{ c.titulo }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+      <div class="formatos">
+        <div class="opcion">
+          <span class="opcion-etiqueta">Horas como</span>
+          <div class="segmento" role="group" aria-label="Formato de horas">
+            <button type="button" [attr.aria-pressed]="formatoHoras() === 'DECIMAL'" (click)="formatoHoras.set('DECIMAL')">8.50</button>
+            <button type="button" [attr.aria-pressed]="formatoHoras() === 'HHMM'" (click)="formatoHoras.set('HHMM')">8:30</button>
+          </div>
+        </div>
+        <div class="opcion">
+          <span class="opcion-etiqueta">Separador</span>
+          <div class="segmento" role="group" aria-label="Separador">
+            <button type="button" [attr.aria-pressed]="separador() === 'COMA'" (click)="separador.set('COMA')">Coma</button>
+            <button type="button" [attr.aria-pressed]="separador() === 'PUNTO_Y_COMA'" (click)="separador.set('PUNTO_Y_COMA')">Punto y coma</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Orden y encabezados -->
+    <section class="tarjeta" aria-labelledby="rm-orden">
+      <div class="tarjeta-cabeza">
+        <h2 id="rm-orden" class="tarjeta-titulo">Orden y encabezados</h2>
+        <span class="secundario">Arrastra para mover</span>
+      </div>
+      @if (elegidas().length === 0) {
+        <p class="vacio">Elige columnas de la izquierda.</p>
+      }
+      <ol class="orden">
+        @for (c of elegidas(); track c.id; let i = $index; let ultimo = $last) {
+          <li class="orden-item" [class.orden-item--arrastrando]="arrastrando() === i" draggable="true"
+              (dragstart)="alIniciarArrastre(i, $event)" (dragover)="alPasarEncima(i, $event)" (drop)="alSoltar($event)" (dragend)="arrastrando.set(null)">
+            <span class="agarre" aria-hidden="true">⠿</span>
+            <span class="orden-n">{{ i + 1 }}</span>
+            <span class="orden-titulo">{{ titulos().get(c.id) ?? c.id }}</span>
+            <label class="sr-only" [for]="'enc-' + c.id">Encabezado de {{ titulos().get(c.id) }}</label>
+            <input class="orden-encabezado" [id]="'enc-' + c.id" [value]="c.encabezado" maxlength="40" (input)="renombrar(i, leer($event))">
+            <span class="orden-botones">
+              <button type="button" [disabled]="i === 0" (click)="mover(i, i - 1)" [attr.aria-label]="'Subir ' + titulos().get(c.id)">↑</button>
+              <button type="button" [disabled]="ultimo" (click)="mover(i, i + 1)" [attr.aria-label]="'Bajar ' + titulos().get(c.id)">↓</button>
+              <button type="button" (click)="quitar(i)" [attr.aria-label]="'Quitar ' + titulos().get(c.id)">✕</button>
+            </span>
+          </li>
+        }
+      </ol>
+      <p class="secundario">Cambia cada encabezado al nombre que pide tu sistema de nómina.</p>
+    </section>
+  </div>
+
+  <!-- Vista previa -->
+  <section class="tarjeta" aria-labelledby="rm-vista">
+    <div class="tarjeta-cabeza">
+      <h2 id="rm-vista" class="tarjeta-titulo">Vista previa · {{ fechaCorta(desde()) }} al {{ fechaCorta(hasta()) }}</h2>
+      @if (vista(); as v) {
+        <span class="secundario">
+          {{ v.total }} {{ v.total === 1 ? 'renglón' : 'renglones' }}@if (v.total > v.filas.length) { · mostrando {{ v.filas.length }} }
+          @if (cargandoVista()) { · actualizando… }
+        </span>
+      }
+    </div>
+    @if (errorVista(); as err) {
+      <p class="campo-error">{{ err }}</p>
+    } @else if (vista(); as v) {
+      @if (v.total === 0) {
+        <p class="vacio">No hay datos en este periodo.</p>
+      } @else {
+        <div class="tabla-envoltura">
+          <table class="tabla">
+            <thead>
+              <tr>
+                @for (h of v.encabezados; track $index) {
+                  <th scope="col">{{ h }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of v.filas; track $index) {
+                <tr>
+                  @for (c of f; track $index) {
+                    <td>{{ c }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else if (cargandoVista()) {
+      <p class="vacio">Armando la vista previa…</p>
+    }
+
+    <div class="pie">
+      @if (guardandoComo()) {
+        <div class="nueva">
+          <label class="sr-only" for="rm-nombre">Nombre de la plantilla</label>
+          <input id="rm-nombre" class="nueva-nombre" placeholder="Ej. Nómina CONTPAQi" maxlength="80" [value]="nombreNueva()" (input)="nombreNueva.set(leer($event))" (keydown.enter)="guardarNueva()">
+          <button type="button" class="btn" [disabled]="guardando()" (click)="guardarNueva()">Guardar</button>
+          <button type="button" class="boton-texto" (click)="guardandoComo.set(false)">Cancelar</button>
+        </div>
+      } @else {
+        <div class="pie-botones">
+          @if (plantillaActual(); as p) {
+            <button type="button" class="btn" [disabled]="guardando()" (click)="guardarCambios()">Guardar cambios en "{{ p.nombre }}"</button>
+          }
+          <button type="button" class="btn" (click)="guardandoComo.set(true)">{{ plantillaActual() ? 'Guardar como nueva' : 'Guardar como plantilla' }}</button>
+        </div>
+      }
+      <button type="button" class="btn btn--primario" [disabled]="descargando() || elegidas().length === 0 || rangoInvalido()" (click)="descargar()">
+        <app-consola-icono nombre="descargar" [tamano]="17" /> {{ descargando() ? 'Generando…' : 'Descargar CSV' }}
+      </button>
+    </div>
+  </section>
+</div>

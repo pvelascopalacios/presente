@@ -1,0 +1,109 @@
+<div class="pagina">
+  <div class="encabezado">
+    <div>
+      <h1 class="titulo-pagina">{{ saludo() }}{{ primerNombre() ? ', ' + primerNombre() : '' }}</h1>
+      <p class="secundario">{{ fechaHoy() }}</p>
+    </div>
+    <a class="btn boton-pedir" routerLink="../pedir">+ Pedir vacaciones o permiso</a>
+  </div>
+
+  @if (error()) {
+    <div class="card aviso-error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (datos(); as d) {
+    <div class="tarjetas">
+      <section class="card hoy">
+        <div class="card-ceja">Hoy</div>
+        @if (d.hoy; as h) {
+          <div class="hoy-horas">
+            <div>
+              <span class="mini">Entrada</span>
+              <b>{{ h.entrada ?? '—' }}</b>
+            </div>
+            <div>
+              <span class="mini">Salida</span>
+              <b>{{ h.salida ?? '—' }}</b>
+            </div>
+          </div>
+          <div class="hoy-pie">
+            @if (h.turno) {
+              <span class="secundario">Turno {{ h.turno }}</span>
+            }
+            <span class="pill pill--{{ etiqueta(h).tono }}">{{ etiqueta(h).texto }}</span>
+          </div>
+        } @else {
+          <p class="secundario">Hoy no tienes turno.</p>
+        }
+      </section>
+
+      <section class="card">
+        <div class="card-ceja">Esta semana</div>
+        <div class="grande">{{ horas(d.semana.minutosTrabajados) }}</div>
+        <p class="secundario">
+          {{ d.semana.retardos }} {{ d.semana.retardos === 1 ? 'retardo' : 'retardos' }}
+          · {{ horas(d.semana.minutosExtra) }} extra
+          @if (d.semana.faltas > 0) {
+            · <span class="rojo">{{ d.semana.faltas }} {{ d.semana.faltas === 1 ? 'falta' : 'faltas' }}</span>
+          }
+        </p>
+      </section>
+
+      <a class="card vacas" routerLink="../vacaciones">
+        <div class="card-ceja">Vacaciones</div>
+        <div class="grande">{{ d.vacaciones.disponibles }} <small>{{ d.vacaciones.disponibles === 1 ? 'día' : 'días' }}</small></div>
+        <p class="secundario">
+          disponibles
+          @if (d.vacaciones.enTramite > 0) {
+            · {{ d.vacaciones.enTramite }} en revisión
+          }
+        </p>
+      </a>
+    </div>
+
+    <div class="columnas">
+      <section class="card">
+        <div class="cabeza">
+          <h2>Mis días</h2>
+          <a class="ver" routerLink="../dias">Ver todo</a>
+        </div>
+        @for (dia of diasSemana(); track dia.fecha) {
+          <div class="fila">
+            <span class="dia">{{ diaCorto(dia.fecha) }}</span>
+            <span class="horas">{{ dia.entrada ?? '—' }} – {{ dia.salida ?? '—' }}</span>
+            <span class="pill pill--{{ etiqueta(dia).tono }}">{{ etiqueta(dia).texto }}</span>
+          </div>
+        } @empty {
+          <p class="vacio">Aún no hay días esta semana.</p>
+        }
+      </section>
+
+      <section class="card">
+        <div class="cabeza">
+          <h2>Mis solicitudes</h2>
+          <a class="ver" routerLink="../solicitudes">Ver todo</a>
+        </div>
+        @for (s of ultimas(); track s.tipo + s.id) {
+          <div class="fila">
+            <div class="sol">
+              <b>{{ s.titulo }}</b>
+              <span class="secundario">{{ rango(s) }}</span>
+            </div>
+            <span class="pill pill--{{ etiquetaSolicitud(s).tono }}">{{ etiquetaSolicitud(s).texto }}</span>
+          </div>
+        } @empty {
+          <p class="vacio">Todavía no has pedido nada.</p>
+        }
+      </section>
+    </div>
+  } @else if (!error()) {
+    <div class="tarjetas">
+      <div class="card esqueleto"></div>
+      <div class="card esqueleto"></div>
+      <div class="card esqueleto"></div>
+    </div>
+  }
+</div>

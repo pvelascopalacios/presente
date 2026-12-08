@@ -19,7 +19,11 @@ class Config {
   /// SFace (OpenCV Zoo, Apache-2.0) convertido a TFLite: rostro alineado 112x112 RGB (0–255) → vector de 128.
   static const modelo = 'sface-128';
   static const modeloAsset = 'assets/models/sface.tflite';
-  static const antiSpoofAsset = 'assets/models/antispoof.tflite';
+  /// MiniFASNet (anti-foto): modelo y escala del recorte alrededor del recuadro de la cara.
+  static const antiSpoofModelos = [
+    ('assets/models/antispoof_v2.tflite', 2.7),
+    ('assets/models/antispoof_v1se.tflite', 4.0),
+  ];
 
   /// Lado de la foto de evidencia que se sube (px). Mantiene la foto muy por debajo de 2 MB.
   static const fotoLado = 720;

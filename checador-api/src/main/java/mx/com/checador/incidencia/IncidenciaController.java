@@ -17,7 +17,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN_RH', 'JEFE_AREA', 'CONTADOR')")
+@PreAuthorize("hasRole('CONTADOR') or hasAuthority('PERM_INCIDENCIAS_VER')")
 public class IncidenciaController {
 
     private final IncidenciaService incidencias;
@@ -74,7 +74,7 @@ public class IncidenciaController {
 
     /** RH: queda aprobada. Jefe de área: queda solicitada para que RH la resuelva. */
     @PostMapping("/incidencias")
-    @PreAuthorize("hasAnyRole('ADMIN_RH', 'JEFE_AREA')")
+    @PreAuthorize("hasAuthority('PERM_INCIDENCIAS_REGISTRAR')")
     public ResponseEntity<ApiResponse<IncidenciaDto>> crear(@Valid @RequestBody IncidenciaRequest req) {
         IncidenciaDto dto = incidencias.crear(req);
         String msg = "APROBADA".equals(dto.estado())
@@ -84,7 +84,7 @@ public class IncidenciaController {
     }
 
     @PutMapping("/incidencias/{id}/resolver")
-    @PreAuthorize("hasRole('ADMIN_RH')")
+    @PreAuthorize("hasAuthority('PERM_INCIDENCIAS_APROBAR')")
     public ResponseEntity<ApiResponse<IncidenciaDto>> resolver(@PathVariable Long id,
                                                                @Valid @RequestBody ResolverIncidenciaRequest req) {
         IncidenciaDto dto = incidencias.resolver(id, req.aprobar(), req.comentario());
@@ -92,7 +92,7 @@ public class IncidenciaController {
     }
 
     @PostMapping("/incidencias/{id}/cancelar")
-    @PreAuthorize("hasAnyRole('ADMIN_RH', 'JEFE_AREA')")
+    @PreAuthorize("hasAuthority('PERM_INCIDENCIAS_REGISTRAR') or hasAuthority('PERM_INCIDENCIAS_APROBAR')")
     public ResponseEntity<ApiResponse<IncidenciaDto>> cancelar(@PathVariable Long id,
                                                                @Valid @RequestBody CancelarIncidenciaRequest req) {
         return ApiResponses.ok(List.of("Incidencia cancelada."), incidencias.cancelar(id, req.motivo()));
@@ -101,6 +101,7 @@ public class IncidenciaController {
     // --- Vacaciones -----------------------------------------------------
 
     @GetMapping("/empleados/{id}/vacaciones")
+    @PreAuthorize("hasRole('CONTADOR') or hasAuthority('PERM_INCIDENCIAS_VER') or hasAuthority('PERM_EMPLEADOS_VER')")
     public ResponseEntity<ApiResponse<VacacionesDto>> saldo(@PathVariable Long id) {
         return ApiResponses.ok(vacaciones.saldo(id));
     }

@@ -1,0 +1,40 @@
+<header class="barra">
+  <div class="barra-in">
+    <a class="logo" routerLink="inicio" aria-label="Inicio">
+      <app-marca fondo="#14b8a6" [soloIcono]="true" />
+      <span class="logo-texto">Mi portal</span>
+    </a>
+
+    <nav class="tabs" aria-label="Secciones">
+      @for (s of secciones; track s.ruta) {
+        <a class="tab" [routerLink]="s.ruta" routerLinkActive="activo">{{ s.texto }}</a>
+      }
+    </nav>
+
+    @if (empleado(); as e) {
+      <div class="yo">
+        <div class="yo-texto">
+          <b>{{ e.nombreCorto }}</b>
+          <span>{{ e.empresa }}</span>
+        </div>
+        <span class="avatar" aria-hidden="true">{{ iniciales() }}</span>
+        <button type="button" class="salir" (click)="salir()" title="Salir" aria-label="Salir">
+          <app-consola-icono nombre="salir" [tamano]="18" />
+        </button>
+      </div>
+    }
+  </div>
+</header>
+
+<main class="contenido">
+  <router-outlet />
+</main>
+
+<nav class="abajo" aria-label="Secciones">
+  @for (s of secciones; track s.ruta) {
+    <a class="abajo-item" [routerLink]="s.ruta" routerLinkActive="activo">
+      <app-consola-icono [nombre]="s.icono" [tamano]="22" />
+      <span>{{ s.texto }}</span>
+    </a>
+  }
+</nav>

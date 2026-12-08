@@ -22,5 +22,7 @@ public record IncidenciaDto(
         Instant resueltoEn,
         String comentarioResolucion,
         Instant canceladoEn,
-        String motivoCancelacion) {
+        String motivoCancelacion,
+        /** La pidió el propio empleado desde su portal. */
+        boolean desdePortal) {
 }

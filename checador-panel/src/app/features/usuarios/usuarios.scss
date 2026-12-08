@@ -469,6 +469,113 @@ $columnas: minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1fr) 110px 110px;
     background: var(--c-error-fondo);
     color: var(--c-error-texto);
   }
+
+  &--aviso {
+    background: var(--c-aviso-fondo);
+    color: var(--c-aviso-texto);
+  }
+
+  &--info {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    background: var(--c-info-fondo);
+    color: var(--c-info-texto);
+  }
+}
+
+// ---------- Titular de la cuenta
+
+.chip-titular {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: 1px;
+  background: var(--c-aviso-fondo);
+  color: var(--c-aviso-texto);
+
+  &--pendiente {
+    background: var(--c-neutro-fondo);
+    color: var(--c-texto-2);
+  }
+}
+
+.titular-aviso {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-left: 4px solid var(--c-aviso);
+  color: var(--c-aviso-texto);
+
+  &--espera {
+    border-left-color: var(--c-info);
+    color: var(--c-info);
+  }
+}
+
+.titular-aviso-texto {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  strong {
+    font-size: 15px;
+    color: var(--c-texto);
+  }
+
+  span {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--c-texto-suave);
+  }
+}
+
+.titular-aviso-botones {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pie--titular {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  p {
+    margin: 0;
+    flex: 1 1 320px;
+    line-height: 1.5;
+  }
+
+  app-consola-icono {
+    vertical-align: -2px;
+  }
+}
+
+.envoltura {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.lista-puntos {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--c-texto-suave);
 }
 
 .detalle-usuario {
@@ -504,3 +611,151 @@ $columnas: minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1fr) 110px 110px;
 
 /* ---------- Mi cuenta ---------- */
 
+
+.bloque-permisos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c-texto-2);
+  }
+}
+
+.plantillas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-plantilla {
+  padding: 6px 12px;
+  border: 1px solid var(--c-borde);
+  border-radius: 8px;
+  background: var(--c-superficie);
+  color: var(--c-texto);
+  font: 500 13px var(--f-texto);
+  cursor: pointer;
+
+  &.elegida {
+    border-color: #14b8a6;
+    background: #f0fdfa;
+    color: #0f766e;
+    font-weight: 600;
+  }
+}
+
+.alcances {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.alcance-op {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--c-borde);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+
+  > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &.elegida {
+    border-color: #14b8a6;
+    background: #f0fdfa;
+  }
+}
+
+.sucursales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 4px 2px;
+}
+
+.sucursal-op {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.modulo {
+  border-top: 1px solid var(--c-linea);
+  padding: 8px 0 2px;
+}
+
+.modulo-cabeza {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.permiso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.permiso-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--c-borde);
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.15s;
+  }
+
+  &:checked {
+    background: #14b8a6;
+  }
+
+  &:checked::after {
+    left: 18px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #14b8a6;
+    outline-offset: 2px;
+  }
+}

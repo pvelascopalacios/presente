@@ -26,7 +26,10 @@ class PinScreen extends StatefulWidget {
   final String? nombre;
   final String? aviso;
 
-  const PinScreen({super.key, this.numero, this.nombre, this.aviso});
+  /// Llega aquí porque no pasó la prueba de vida con su rostro: la checada queda por revisar.
+  final bool trasPruebaVida;
+
+  const PinScreen({super.key, this.numero, this.nombre, this.aviso, this.trasPruebaVida = false});
 
   @override
   State<PinScreen> createState() => _PinScreenState();
@@ -113,7 +116,8 @@ class _PinScreenState extends State<PinScreen> {
         throw _FallaChecada('No se pudo tomar la foto de evidencia. Revisa el permiso de cámara e intenta de nuevo.', '$e');
       }
       final foto = await _fotoReducida(original);
-      final r = await ChecadaService.instance.conPin(_numero, _pin, _nombre!, foto);
+      final r = await ChecadaService.instance.conPin(_numero, _pin, _nombre!, foto,
+          trasPruebaVida: widget.trasPruebaVida);
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ResultadoScreen(resultado: r)));
     } on ApiError catch (e) {

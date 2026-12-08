@@ -1,6 +1,7 @@
 package mx.com.checador.checada;
 
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import mx.com.checador.bitacora.BitacoraService;
 import mx.com.checador.checada.dto.ChecadaDto;
 import mx.com.checador.checada.dto.RevisionRequest;
@@ -35,6 +36,7 @@ public class ChecadaPanelService {
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final Duration VIGENCIA_FOTO = Duration.ofMinutes(10);
 
+    private final AlcanceService alcance;
     private final ChecadaRepository repository;
     private final ChecadaRevisionRepository revisionRepository;
     private final ChecadaCorreccionRepository correccionRepository;
@@ -54,7 +56,9 @@ public class ChecadaPanelService {
         ZoneId zona = zonas.deEmpresa(TenantContext.require());
         Instant desde = fecha.atStartOfDay(zona).toInstant();
         Instant hasta = fecha.plusDays(1).atStartOfDay(zona).toInstant();
-        return dtos(repository.enRango(desde, hasta, empleadoId == null ? 0L : empleadoId), zona);
+        alcance.exigir(empleadoId);
+        return alcance.filtrar(dtos(repository.enRango(desde, hasta, empleadoId == null ? 0L : empleadoId), zona),
+                ChecadaDto::empleadoId);
     }
 
     @Transactional(readOnly = true)
@@ -145,7 +149,8 @@ public class ChecadaPanelService {
                     c.getDispositivoId() != null && personales.contains(c.getDispositivoId()),
                     ubicaciones.get(c.getChecadaId()),
                     c.getTsServidor(),
-                    c.getTsServidor() == null ? null : HORA.format(c.getTsServidor().atZone(zona)));
+                    c.getTsServidor() == null ? null : HORA.format(c.getTsServidor().atZone(zona)),
+                    c.getPruebaVida());
         }).toList();
     }
 
@@ -161,13 +166,35 @@ public class ChecadaPanelService {
 
     private Map<Long, ChecadaDto.UbicacionDto> ubicaciones(List<Long> ids) {
         Map<Long, ChecadaDto.UbicacionDto> m = new HashMap<>();
+        // Con cada ubicación va la de la checada anterior del mismo empleado (para el salto en el mapa).
         jdbcTemplate.query("""
-                SELECT checada_id, latitud, longitud, precision_m, direccion
-                FROM checada_ubicacion WHERE checada_id = ANY (?)
+                SELECT u.checada_id, u.latitud, u.longitud, u.precision_m, u.direccion, u.simulada,
+                       u.zona, u.distancia_m, u.zona_radio_m,
+                       a.latitud AS a_latitud, a.longitud AS a_longitud, a.direccion AS a_direccion, a.ts_checada AS a_ts
+                FROM checada_ubicacion u
+                JOIN checada c ON c.empresa_id = u.empresa_id AND c.checada_id = u.checada_id
+                LEFT JOIN LATERAL (
+                    SELECT ua.latitud, ua.longitud, ua.direccion, ca.ts_checada
+                    FROM checada ca
+                    JOIN checada_ubicacion ua ON ua.empresa_id = ca.empresa_id AND ua.checada_id = ca.checada_id
+                    WHERE ca.empleado_id = c.empleado_id AND ca.ts_checada < c.ts_checada
+                    ORDER BY ca.ts_checada DESC
+                    LIMIT 1
+                ) a ON true
+                WHERE u.checada_id = ANY (?)
                 """, rs -> {
             java.math.BigDecimal p = rs.getBigDecimal("precision_m");
+            Boolean simulada = (Boolean) rs.getObject("simulada");
+            java.math.BigDecimal aLat = rs.getBigDecimal("a_latitud");
+            java.sql.Timestamp aTs = rs.getTimestamp("a_ts");
+            ChecadaDto.UbicacionAnteriorDto anterior = aLat == null || aTs == null ? null
+                    : new ChecadaDto.UbicacionAnteriorDto(aLat.doubleValue(), rs.getBigDecimal("a_longitud").doubleValue(),
+                    rs.getString("a_direccion"), aTs.toInstant());
             m.put(rs.getLong("checada_id"), new ChecadaDto.UbicacionDto(rs.getDouble("latitud"),
-                    rs.getDouble("longitud"), p == null ? null : p.doubleValue(), rs.getString("direccion")));
+                    rs.getDouble("longitud"), p == null ? null : p.doubleValue(), rs.getString("direccion"),
+                    simulada, anterior, rs.getString("zona"),
+                    rs.getBigDecimal("distancia_m") == null ? null : rs.getBigDecimal("distancia_m").doubleValue(),
+                    (Integer) rs.getObject("zona_radio_m", Integer.class)));
         }, (Object) ids.toArray(new Long[0]));
         return m;
     }

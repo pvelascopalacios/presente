@@ -6,6 +6,7 @@ import mx.com.checador.common.BusinessException;
 import mx.com.checador.domain.empleado.Empleado;
 import mx.com.checador.domain.empleado.EmpleadoRepository;
 import mx.com.checador.domain.horario.EmpleadoTurno;
+import mx.com.checador.horario.rol.RolRotativoRepository;
 import mx.com.checador.domain.horario.EmpleadoTurnoRepository;
 import mx.com.checador.domain.horario.Turno;
 import mx.com.checador.domain.horario.TurnoRepository;
@@ -37,6 +38,7 @@ public class AsignacionTurnoService {
     private final EmpleadoTurnoRepository repository;
     private final EmpleadoRepository empleadoRepository;
     private final TurnoRepository turnoRepository;
+    private final RolRotativoRepository roles;
     private final CurrentUserService currentUser;
     private final BitacoraService bitacora;
 
@@ -49,16 +51,37 @@ public class AsignacionTurnoService {
         return repository.historial(empleadoId).stream().map(a -> dto(a, turnos.get(a.getTurnoId()), hoy)).toList();
     }
 
+    /** Lo que se asigna: un turno fijo activo o un grupo activo de un rol activo. */
+    private record Destino(Long turnoId, Long rolGrupoId, String nombre) {
+    }
+
+    private Destino destino(AsignacionRequest req) {
+        if ((req.turnoId() == null) == (req.rolGrupoId() == null)) {
+            throw BusinessException.badRequest("Elige un turno fijo o un grupo de un rol rotativo.");
+        }
+        if (req.turnoId() != null) {
+            Turno t = turnoRepository.findById(req.turnoId())
+                    .orElseThrow(() -> BusinessException.badRequest("El turno no existe."));
+            if (!Boolean.TRUE.equals(t.getActivo())) {
+                throw BusinessException.unprocessable("El turno está inactivo.");
+            }
+            return new Destino(t.getTurnoId(), null, t.getNombre());
+        }
+        RolRotativoRepository.Grupo g = roles.grupo(req.rolGrupoId())
+                .orElseThrow(() -> BusinessException.badRequest("El grupo no existe."));
+        RolRotativoRepository.Rol r = roles.rol(g.rolId()).orElseThrow();
+        if (!g.activo() || !r.activo()) {
+            throw BusinessException.unprocessable("Ese rol o grupo está inactivo.");
+        }
+        return new Destino(null, g.grupoId(), r.nombre() + " · Grupo " + g.nombre());
+    }
+
     public AsignacionDto asignar(Long empleadoId, AsignacionRequest req) {
         Empleado e = empleado(empleadoId);
         if (!Boolean.TRUE.equals(e.getActivo())) {
             throw BusinessException.unprocessable("El empleado está dado de baja.");
         }
-        Turno t = turnoRepository.findById(req.turnoId())
-                .orElseThrow(() -> BusinessException.badRequest("El turno no existe."));
-        if (!Boolean.TRUE.equals(t.getActivo())) {
-            throw BusinessException.unprocessable("El turno está inactivo.");
-        }
+        Destino t = destino(req);
         if (req.vigenteHasta() != null && req.vigenteHasta().isBefore(req.vigenteDesde())) {
             throw BusinessException.badRequest("La fecha de término no puede ser anterior a la de inicio.");
         }
@@ -83,13 +106,14 @@ public class AsignacionTurnoService {
         EmpleadoTurno nueva = new EmpleadoTurno();
         nueva.setEmpresaId(e.getEmpresaId());
         nueva.setEmpleadoId(empleadoId);
-        nueva.setTurnoId(t.getTurnoId());
+        nueva.setTurnoId(t.turnoId());
+        nueva.setRolGrupoId(t.rolGrupoId());
         nueva.setVigenteDesde(req.vigenteDesde());
         nueva.setVigenteHasta(req.vigenteHasta());
         nueva.setCreadoPor(currentUser.usuarioIdOpcional().orElse(null));
         nueva = repository.saveAndFlush(nueva);
 
-        AsignacionDto dto = dto(nueva, t.getNombre(), LocalDate.now(MX));
+        AsignacionDto dto = dto(nueva, t.turnoId() == null ? null : t.nombre(), LocalDate.now(MX));
         bitacora.registrar("ALTA", "empleado_turno", nueva.getEmpleadoTurnoId(), null, dto);
         return dto;
     }
@@ -98,9 +122,20 @@ public class AsignacionTurnoService {
         return empleadoRepository.findById(id).orElseThrow(() -> BusinessException.notFound("El empleado no existe."));
     }
 
-    private static AsignacionDto dto(EmpleadoTurno a, String turno, LocalDate hoy) {
+    private AsignacionDto dto(EmpleadoTurno a, String turno, LocalDate hoy) {
         boolean vigente = !a.getVigenteDesde().isAfter(hoy) && (a.getVigenteHasta() == null || !a.getVigenteHasta().isBefore(hoy));
+        Long rolId = null;
+        String rol = null;
+        String grupo = null;
+        if (a.getRolGrupoId() != null) {
+            RolRotativoRepository.Grupo g = roles.grupo(a.getRolGrupoId()).orElse(null);
+            if (g != null) {
+                rolId = g.rolId();
+                grupo = g.nombre();
+                rol = roles.rol(g.rolId()).map(RolRotativoRepository.Rol::nombre).orElse(null);
+            }
+        }
         return new AsignacionDto(a.getEmpleadoTurnoId(), a.getEmpleadoId(), a.getTurnoId(), turno,
-                a.getVigenteDesde(), a.getVigenteHasta(), vigente);
+                a.getVigenteDesde(), a.getVigenteHasta(), vigente, a.getRolGrupoId(), rolId, rol, grupo);
     }
 }

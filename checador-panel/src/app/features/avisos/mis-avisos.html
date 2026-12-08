@@ -1,0 +1,173 @@
+<div class="pagina">
+  <header class="pagina-encabezado">
+    <div>
+      <div class="pagina-ceja">Tu cuenta</div>
+      <h1 class="pagina-titulo">Mis avisos por correo</h1>
+    </div>
+  </header>
+
+  @if (datos(); as d) {
+    <div class="columnas">
+      <section class="tarjeta" aria-labelledby="t-mios">
+        <div class="tarjeta-cabeza">
+          <div>
+            <h2 id="t-mios" class="tarjeta-titulo">Qué quiero recibir</h2>
+            <p class="sub">Llegan a <strong>{{ d.correo }}</strong> · solo de tu gente ({{ d.alcance }})</p>
+          </div>
+          <span class="estado" [class.estado--ok]="activos() > 0" [class.estado--neutro]="activos() === 0">{{ activos() === 0 ? 'Ninguno activo' : activos() + (activos() === 1 ? ' activo' : ' activos') }}</span>
+        </div>
+
+        @if (ninguno()) {
+          <p class="nota">Con tus permisos actuales no hay avisos disponibles. Pídele al administrador de tu empresa que te dé permiso de ver checadas.</p>
+        }
+
+        @if (d.resumenDia.disponible) {
+          <div class="opcion">
+            <div class="opcion-texto">
+              <span class="opcion-titulo"><app-consola-icono nombre="calendario" [tamano]="17" /> Resumen del día</span>
+              <span class="opcion-desc">Quién faltó, quién llegó tarde y quién no checó salida ayer.</span>
+              @if (d.resumenDia.activo) {
+                <div class="opcion-config">
+                  <select aria-label="Hora del resumen" [disabled]="guardando()" (change)="cambiarHora($event)">
+                    @for (h of horas; track h) {
+                      <option [value]="h" [selected]="d.resumenHora === h">{{ textoHora(h) }}</option>
+                    }
+                  </select>
+                  <select aria-label="Días del resumen" [disabled]="guardando()" (change)="cambiarDias($event)">
+                    @for (x of dias; track x.id) {
+                      <option [value]="x.id" [selected]="d.resumenDias === x.id">{{ x.texto }}</option>
+                    }
+                  </select>
+                </div>
+              }
+            </div>
+            <label class="interruptor">
+              <span class="sr-only">Resumen del día</span>
+              <input type="checkbox" role="switch" [checked]="d.resumenDia.activo" [disabled]="guardando()"
+                     (change)="cambiar('resumenDia', $event)">
+              <span class="interruptor-pista" aria-hidden="true"></span>
+            </label>
+          </div>
+        }
+
+        @if (d.extra.disponible) {
+          <div class="opcion">
+            <div class="opcion-texto">
+              <span class="opcion-titulo"><app-consola-icono nombre="alerta" [tamano]="17" /> Horas extra fuera de ley</span>
+              <span class="opcion-desc">Al momento: más horas extra de las permitidas en el día o la semana, o demasiados días con extra.</span>
+            </div>
+            <label class="interruptor">
+              <span class="sr-only">Horas extra fuera de ley</span>
+              <input type="checkbox" role="switch" [checked]="d.extra.activo" [disabled]="guardando()"
+                     (change)="cambiar('extra', $event)">
+              <span class="interruptor-pista" aria-hidden="true"></span>
+            </label>
+          </div>
+        }
+
+        @if (d.solicitudes.disponible) {
+          <div class="opcion">
+            <div class="opcion-texto">
+              <span class="opcion-titulo"><app-consola-icono nombre="mensaje" [tamano]="17" /> Solicitudes del portal</span>
+              <span class="opcion-desc">Aclaraciones, permisos y vacaciones que piden los empleados. Se juntan: un correo por hora como máximo.</span>
+            </div>
+            <label class="interruptor">
+              <span class="sr-only">Solicitudes del portal</span>
+              <input type="checkbox" role="switch" [checked]="d.solicitudes.activo" [disabled]="guardando()"
+                     (change)="cambiar('solicitudes', $event)">
+              <span class="interruptor-pista" aria-hidden="true"></span>
+            </label>
+          </div>
+        }
+
+        @if (d.semanal.disponible) {
+          <div class="opcion">
+            <div class="opcion-texto">
+              <span class="opcion-titulo"><app-consola-icono nombre="grafica" [tamano]="17" /> Resumen semanal</span>
+              <span class="opcion-desc">Lunes a las 8:00: puntualidad, retardos, faltas y horas extra de la semana contra la anterior.</span>
+            </div>
+            <label class="interruptor">
+              <span class="sr-only">Resumen semanal</span>
+              <input type="checkbox" role="switch" [checked]="d.semanal.activo" [disabled]="guardando()"
+                     (change)="cambiar('semanal', $event)">
+              <span class="interruptor-pista" aria-hidden="true"></span>
+            </label>
+          </div>
+        }
+
+        @if (d.equipos?.disponible) {
+          <div class="opcion">
+            <div class="opcion-texto">
+              <span class="opcion-titulo"><app-consola-icono nombre="tableta" [tamano]="17" /> Equipos sin conexión</span>
+              <span class="opcion-desc">Una tablet o un celular de cuadrilla de tus sucursales deja de reportar en horario de turnos, vuelve a conectarse o trae la batería baja. Apagarlos de noche no manda correo.</span>
+              @if (d.equipos?.activo) {
+                <div class="opcion-config">
+                  <span class="opcion-etiqueta" id="eq-min">Avisar después de</span>
+                  <div class="segmentos" role="radiogroup" aria-labelledby="eq-min">
+                    @for (m of minutosEquipos; track m.min) {
+                      <button type="button" role="radio" class="segmento" [class.segmento--elegido]="(d.equiposMinutos ?? 30) === m.min"
+                              [attr.aria-checked]="(d.equiposMinutos ?? 30) === m.min" [disabled]="guardando()"
+                              (click)="cambiarMinutosEquipos(m.min)">{{ m.texto }}</button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+            <label class="interruptor">
+              <span class="sr-only">Equipos sin conexión</span>
+              <input type="checkbox" role="switch" [checked]="d.equipos?.activo" [disabled]="guardando()"
+                     (change)="cambiar('equipos', $event)">
+              <span class="interruptor-pista" aria-hidden="true"></span>
+            </label>
+          </div>
+        }
+
+        @if (d.resumenDia.disponible) {
+          <div class="pie">
+            <p class="nota">Si un día no hay nada que reportar, no te llega correo.</p>
+            <button type="button" class="btn" [disabled]="probando()" (click)="prueba()">
+              <app-consola-icono nombre="enviar" [tamano]="16" /> {{ probando() ? 'Enviando…' : 'Enviarme una prueba' }}
+            </button>
+          </div>
+        }
+      </section>
+
+      <div class="lado">
+        @if (esAdmin() && empresa(); as emp) {
+          <section class="tarjeta" aria-labelledby="t-emp">
+            <div class="tarjeta-cabeza">
+              <h2 id="t-emp" class="tarjeta-titulo">Correo de la empresa</h2>
+              <span class="estado estado--neutro">Solo administrador</span>
+            </div>
+            <form class="form" (ngSubmit)="guardarEmpresa()">
+              <div class="campo">
+                <label for="av-rem">Nombre del remitente</label>
+                <input id="av-rem" name="rem" maxlength="80" [(ngModel)]="remitenteNombre" [placeholder]="emp.nombrePorDefecto">
+                <span class="ayuda">Así aparece en la bandeja. Vacío: «{{ emp.nombrePorDefecto }}».</span>
+              </div>
+              <div class="campo">
+                <label for="av-resp">Responder a</label>
+                <input id="av-resp" name="resp" type="email" maxlength="120" [(ngModel)]="responderA" placeholder="rh@tuempresa.com">
+                <span class="ayuda">Si alguien contesta un aviso, la respuesta llega aquí.</span>
+              </div>
+              <div class="form-pie">
+                <button type="submit" class="btn btn--primario" [disabled]="guardandoEmpresa()">Guardar</button>
+              </div>
+            </form>
+          </section>
+        }
+
+        <section class="tarjeta remitente" aria-label="Cómo llegan">
+          <app-consola-icono nombre="mensaje" [tamano]="20" />
+          <div>
+            <strong>Así llegan</strong>
+            <span>De: {{ d.remitente }}</span>
+            <span>Si no los ves, revisa tu carpeta de spam y marca la dirección como segura.</span>
+          </div>
+        </section>
+      </div>
+    </div>
+  } @else {
+    <div class="tarjeta vacio">Cargando…</div>
+  }
+</div>

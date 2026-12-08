@@ -1,3 +1,4 @@
+import { RolesRotativos } from './roles/roles-rotativos';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { TIPOS_JORNADA, tipoJornada } from '../../core/ley/tipo-jornada';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -6,7 +7,7 @@ import { UiApiError } from '../../core/api/api.models';
 import { ConfigApi } from '../../core/data/config.api';
 import { EmpleadoApi } from '../../core/data/empleado.api';
 import { DiaFestivo, JORNADA_MAX_POR_ANIO, TurnoRequest } from '../../core/models/config.models';
-import { Turno } from '../../core/models/empleado.models';
+import { HorarioTipo, Turno } from '../../core/models/empleado.models';
 import { Sucursal } from '../../core/models/panel.models';
 import { AvisoService } from '../../core/ui/aviso.service';
 import { hoyIso } from '../../core/ui/formato';
@@ -43,6 +44,7 @@ interface FilaTurno {
   t: Turno;
   horario: string;
   tipo: string;
+  flexible: boolean;
   /** El turno pasa del máximo diario de su tipo: lo que sobra es extra cada día. */
   pasaTope: boolean;
   dias: { n: number; l: string; nombre: string; on: boolean }[];
@@ -58,7 +60,7 @@ interface FilaTurno {
   maxSemana: string;
 }
 
-type Pestana = 'TURNOS' | 'FESTIVOS';
+type Pestana = 'TURNOS' | 'ROLES' | 'FESTIVOS';
 
 function tramosDe(entrada: string, salida: string): { izq: number; ancho: number }[] {
   const a = (Number(entrada.slice(0, 2)) * 60 + Number(entrada.slice(3, 5))) / 1440;
@@ -108,7 +110,7 @@ function fechaCorta(iso: string): string {
 
 @Component({
   selector: 'app-turnos',
-  imports: [ReactiveFormsModule, PanelLateral, ConsolaIcono],
+  imports: [ReactiveFormsModule, PanelLateral, ConsolaIcono, RolesRotativos],
   templateUrl: './turnos.html',
   styleUrl: './turnos.scss',
 })
@@ -138,18 +140,25 @@ export class TurnosPagina implements OnInit {
       .filter((t) => this.verInactivos() || t.activo)
       .map((t) => ({
         t,
-        horario: `${t.horaEntrada.slice(0, 5)}–${t.horaSalida.slice(0, 5)}${t.cruzaMedianoche ? ' (+1 día)' : ''}`,
-        tipo: TIPOS_JORNADA[t.tipoJornada]?.etiqueta ?? '',
-        pasaTope: t.minutosJornadaDia > t.maxMinutosDia,
+        horario: esFlexible(t)
+          ? (t.horario ?? 'Flexible').replace(/^flexible /, 'Flexible · ')
+          : t.horaEntrada.slice(0, 5) === t.horaSalida.slice(0, 5)
+            ? `24 h desde las ${t.horaEntrada.slice(0, 5)}`
+            : `${t.horaEntrada.slice(0, 5)}–${t.horaSalida.slice(0, 5)}${t.cruzaMedianoche ? ' (+1 día)' : ''}`,
+        tipo: esFlexible(t) ? 'Flexible' : (TIPOS_JORNADA[t.tipoJornada]?.etiqueta ?? ''),
+        flexible: esFlexible(t),
+        pasaTope: t.horarioTipo !== 'SEMANA' && t.minutosJornadaDia > t.maxMinutosDia,
         dias: DIAS.map((d) => ({ ...d, on: t.diasLaborables.includes(d.n) })),
-        comida: `${t.comidaMin ? t.comidaMin + ' min' : 'sin comida'} · ${t.toleranciaMin} min`,
+        comida: `${t.comidaMin ? (t.comidaModo === 'CHECADA' ? 'comida checada ' : '') + t.comidaMin + ' min' : 'sin comida'}`
+          + (esFlexible(t) ? '' : ` · ${t.toleranciaMin} min`),
         horas: textoHoras(Number(t.horasSemana)),
         aviso:
           this.tope.siguiente && Number(t.horasSemana) > this.tope.siguiente.horas
             ? `pasa de ${this.tope.siguiente.horas} h en ${this.tope.siguiente.desde.slice(0, 4)}`
             : null,
         personas: personas ? (personas.get(t.turnoId) ?? 0) : null,
-        tramos: tramosDe(t.horaEntrada, t.horaSalida),
+        // Por semana no hay horario: la barra queda vacía. Por día: del inicio del rango a la salida más tardía.
+        tramos: t.horarioTipo === 'SEMANA' ? [] : tramosDe(t.horaEntrada, t.horaSalida),
         tono: (t.tipoJornada ?? 'DIURNA').toLowerCase() as FilaTurno['tono'],
         pctMax: Math.min(100, Math.round((Number(t.horasSemana) / this.tope.vigente) * 100)),
         barraClase:
@@ -181,15 +190,40 @@ export class TurnosPagina implements OnInit {
     horaSalida: ['18:00', Validators.required],
     comidaMin: [60, [Validators.required, Validators.min(0), Validators.max(240)]],
     toleranciaMin: [10, [Validators.required, Validators.min(0), Validators.max(120)]],
+    comidaModo: ['FIJA' as 'FIJA' | 'CHECADA'],
+    comidaToleranciaMin: [10, [Validators.required, Validators.min(0), Validators.max(60)]],
+    comidaDesde: ['13:00'],
+    comidaHasta: ['16:00'],
+    horarioTipo: ['FIJO' as HorarioTipo],
+    entradaHasta: ['10:00'],
+    horasDia: [8, [Validators.min(1), Validators.max(16)]],
+    horasSemana: [46, [Validators.min(1), Validators.max(72)]],
   });
+
+  protected readonly TIPOS_HORARIO: { id: HorarioTipo; titulo: string; texto: string }[] = [
+    { id: 'FIJO', titulo: 'Fijo', texto: 'Entrada y salida a una hora.' },
+    { id: 'DIA', titulo: 'Por día', texto: 'Horas al día, entra dentro de un rango.' },
+    { id: 'SEMANA', titulo: 'Por semana', texto: 'Horas a la semana, sin hora fija.' },
+  ];
 
   /** Valores del formulario como signal, para la vista previa de horas. */
   private readonly valores = signal(this.form.getRawValue());
 
   protected readonly vista = computed(() => {
     const v = this.valores();
-    const ent = this.minutosDe(v.horaEntrada);
-    const sal = this.minutosDe(v.horaSalida);
+    const comida = Number(v.comidaMin) || 0;
+    const porSemana = v.horarioTipo === 'SEMANA';
+    const porDia = v.horarioTipo === 'DIA';
+    let ent = this.minutosDe(v.horaEntrada);
+    let sal = this.minutosDe(v.horaSalida);
+    if (porDia) {
+      // Salida más tardía: entra al final del rango y trabaja sus horas más la comida.
+      const hasta = this.minutosDe(v.entradaHasta);
+      sal = hasta === null ? null : (hasta + Math.round((Number(v.horasDia) || 0) * 60) + comida) % (24 * 60);
+    } else if (porSemana) {
+      ent = 6 * 60;
+      sal = 22 * 60;
+    }
     if (ent === null || sal === null) {
       return null;
     }
@@ -198,25 +232,29 @@ export class TurnosPagina implements OnInit {
     if (cruza) {
       bruto += 24 * 60;
     }
-    const minutosDia = bruto - (Number(v.comidaMin) || 0);
-    const horasSemana = (minutosDia * this.dias().length) / 60;
+    const minutosDia = porSemana ? 0 : porDia ? Math.round((Number(v.horasDia) || 0) * 60) : bruto - comida;
+    const horasSemana = porSemana ? Number(v.horasSemana) || 0 : (minutosDia * this.dias().length) / 60;
     const tipo = tipoJornada(ent, sal);
     const ley = TIPOS_JORNADA[tipo];
     const sobra = minutosDia - ley.maxMinutos;
     const { vigente, siguiente } = this.tope;
     return {
       cruza,
+      es24: bruto === 24 * 60,
       tipo,
       tipoEtiqueta: ley.etiqueta,
       tipoIcono: ley.icono,
       maxDia: textoHoras(ley.maxMinutos / 60),
+      porSemana,
+      porDia,
+      rangoInvalido: porDia && (this.minutosDe(v.entradaHasta) ?? 0) < (this.minutosDe(v.horaEntrada) ?? 0),
       sobraDia: sobra > 0 && minutosDia > 0 ? sobra : 0,
-      jornadaDia: minutosDia > 0 ? textoHoras(minutosDia / 60) : '—',
-      horasSemana: minutosDia > 0 ? textoHoras(horasSemana) : '—',
+      jornadaDia: porSemana ? 'Libre' : minutosDia > 0 ? textoHoras(minutosDia / 60) : '—',
+      horasSemana: horasSemana > 0 ? textoHoras(horasSemana) : '—',
       vigente,
       anioVigente: this.hoy.slice(0, 4),
       excede: horasSemana > vigente,
-      comidaInvalida: minutosDia <= 0,
+      comidaInvalida: !porSemana && minutosDia <= 0,
       sinDescanso: this.dias().length === 7,
       siguiente:
         siguiente && horasSemana > siguiente.horas && horasSemana <= vigente
@@ -227,7 +265,8 @@ export class TurnosPagina implements OnInit {
 
   protected readonly puedeGuardar = computed(() => {
     const v = this.vista();
-    return !!v && !v.excede && !v.comidaInvalida && !v.sinDescanso && this.dias().length > 0 && !this.guardando();
+    return !!v && !v.excede && !v.comidaInvalida && !v.rangoInvalido && !v.sinDescanso && this.dias().length > 0
+      && !this.guardando();
   });
 
   // ---------- Festivos ----------
@@ -318,7 +357,7 @@ export class TurnosPagina implements OnInit {
       const mapa = new Map<number, number>();
       for (const h of historiales) {
         const actual = h.find((a) => a.vigenteHoy);
-        if (actual) {
+        if (actual && actual.turnoId !== null) {
           mapa.set(actual.turnoId, (mapa.get(actual.turnoId) ?? 0) + 1);
         }
       }
@@ -330,7 +369,9 @@ export class TurnosPagina implements OnInit {
 
   protected nuevo(): void {
     this.editando.set(null);
-    this.form.reset({ nombre: '', horaEntrada: '09:00', horaSalida: '18:00', comidaMin: 60, toleranciaMin: 10 });
+    this.form.reset({ nombre: '', horaEntrada: '09:00', horaSalida: '18:00', comidaMin: 60, toleranciaMin: 10,
+      comidaModo: 'FIJA', comidaToleranciaMin: 10, comidaDesde: '13:00', comidaHasta: '16:00',
+      horarioTipo: 'FIJO', entradaHasta: '10:00', horasDia: 8, horasSemana: this.tope.vigente });
     this.dias.set([1, 2, 3, 4, 5]);
     this.limpiarMensajes();
     this.panelTurno.set(true);
@@ -349,11 +390,27 @@ export class TurnosPagina implements OnInit {
       horaSalida: t.horaSalida.slice(0, 5),
       comidaMin: t.comidaMin,
       toleranciaMin: t.toleranciaMin,
+      comidaModo: t.comidaModo ?? 'FIJA',
+      comidaToleranciaMin: t.comidaToleranciaMin ?? 10,
+      comidaDesde: t.comidaDesde?.slice(0, 5) ?? '13:00',
+      comidaHasta: t.comidaHasta?.slice(0, 5) ?? '16:00',
+      horarioTipo: t.horarioTipo ?? 'FIJO',
+      entradaHasta: t.entradaHasta?.slice(0, 5) ?? '10:00',
+      horasDia: t.minutosDia ? t.minutosDia / 60 : 8,
+      horasSemana: t.minutosSemana ? t.minutosSemana / 60 : this.tope.vigente,
     });
     this.dias.set([...t.diasLaborables].sort());
     this.limpiarMensajes();
     this.panelTurno.set(true);
     this.enfocarFormulario();
+  }
+
+  protected elegirHorario(tipo: HorarioTipo): void {
+    this.form.controls.horarioTipo.setValue(tipo);
+  }
+
+  protected elegirComida(modo: 'FIJA' | 'CHECADA'): void {
+    this.form.controls.comidaModo.setValue(modo);
   }
 
   protected alternarDia(n: number): void {
@@ -380,6 +437,14 @@ export class TurnosPagina implements OnInit {
       comidaMin: Number(v.comidaMin),
       toleranciaMin: Number(v.toleranciaMin),
       diasLaborables: this.dias(),
+      comidaModo: v.comidaModo,
+      comidaToleranciaMin: Number(v.comidaToleranciaMin),
+      comidaDesde: v.comidaDesde || null,
+      comidaHasta: v.comidaHasta || null,
+      horarioTipo: v.horarioTipo,
+      entradaHasta: v.horarioTipo === 'DIA' ? v.entradaHasta : null,
+      minutosDia: v.horarioTipo === 'DIA' ? Math.round(Number(v.horasDia) * 60) : null,
+      minutosSemana: v.horarioTipo === 'SEMANA' ? Math.round(Number(v.horasSemana) * 60) : null,
     };
     this.guardando.set(true);
     this.limpiarMensajes();
@@ -543,4 +608,9 @@ export class TurnosPagina implements OnInit {
     const c = this.formFestivo.controls[campo];
     return c.invalid && c.touched;
   }
+}
+
+/** Turno con horario flexible (por día o por semana). */
+function esFlexible(t: Turno): boolean {
+  return t.horarioTipo === 'DIA' || t.horarioTipo === 'SEMANA';
 }

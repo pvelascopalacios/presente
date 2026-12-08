@@ -1,0 +1,62 @@
+<app-entrada-marco tono="rh" etiqueta="Mi portal" frase="Tu asistencia, a la mano." [puntos]="puntos"
+                   pie="Solo tú ves tu información">
+  @switch (estado()) {
+    @case ('cargando') {
+      <div class="cargando-entrada" aria-label="Cargando"></div>
+    }
+    @case ('invalida') {
+      <div class="tarjeta-entrada" role="alert">
+        <h1 class="titulo">Esta liga ya no sirve</h1>
+        <p class="texto">{{ motivo() }}</p>
+        <p class="texto">Las ligas duran 3 días y se usan una sola vez. Pide a Recursos Humanos que te mande una nueva.</p>
+        <a class="btn entrar" routerLink="/mi/entrar">Ya tengo contraseña</a>
+      </div>
+    }
+    @case ('listo') {
+      @if (invitacion(); as inv) {
+        <form class="tarjeta-entrada" [formGroup]="form" (ngSubmit)="activar()" novalidate>
+          <div>
+            <h1 class="titulo">Hola, {{ primerNombre() }}</h1>
+            <p class="subtitulo">Crea tu contraseña para tu portal en {{ inv.empresa }}</p>
+          </div>
+
+          <div class="numero">
+            <span>Tu número de empleado</span>
+            <b>{{ inv.numero }}</b>
+          </div>
+
+          @if (error()) {
+            <div class="error-general" role="alert">{{ error() }}</div>
+          }
+
+          <div class="campo">
+            <label for="password">Contraseña nueva</label>
+            <app-campo-clave inputId="password" formControlName="password" autocomplete="new-password"
+                             [invalido]="invalido('password')" describedby="reglas" />
+            <app-medidor-clave [valor]="clave()" />
+          </div>
+
+          <ul class="reglas" id="reglas">
+            <li [class.ok]="reglas().largo">Al menos 8 caracteres</li>
+            <li [class.ok]="reglas().mezcla">Letras y números</li>
+            <li [class.ok]="reglas().sinNumero">Que no lleve tu número de empleado</li>
+          </ul>
+
+          <div class="campo">
+            <label for="confirmar">Escríbela otra vez</label>
+            <app-campo-clave inputId="confirmar" formControlName="confirmar" autocomplete="new-password"
+                             [invalido]="invalido('confirmar') || noCoinciden()" describedby="confirmar-error" />
+            @if (noCoinciden()) {
+              <span id="confirmar-error" class="campo-error">No es igual a la primera.</span>
+            }
+          </div>
+
+          <button type="submit" class="btn btn--primario entrar" [disabled]="enviando()">
+            {{ enviando() ? 'Guardando…' : 'Crear contraseña y entrar' }}
+          </button>
+          <p class="nota">Después entrarás con tu número y esta contraseña. Tu PIN del checador sigue igual.</p>
+        </form>
+      }
+    }
+  }
+</app-entrada-marco>

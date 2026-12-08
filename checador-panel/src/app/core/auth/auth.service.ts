@@ -1,3 +1,4 @@
+import { Permiso, PERMISOS_CONTADOR } from './permisos';
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -27,6 +28,41 @@ export class AuthService {
   /** Puede corregir horas directo (RH o el contador de la empresa). */
   readonly corrigeDirecto = computed(() => this.rol() === 'ADMIN_RH' || this.rol() === 'CONTADOR');
   readonly debeCambiarPassword = computed(() => this.usuario()?.debeCambiarPassword === true);
+  private readonly permisosSet = computed(() => new Set<Permiso>(this.usuario()?.permisos ?? []));
+
+  /** El administrador puede todo; el contador, lo de nómina; el usuario con permisos, lo que RH le dio. */
+  puede(p: Permiso): boolean {
+    switch (this.rol()) {
+      case 'ADMIN_RH':
+        return true;
+      case 'CONTADOR':
+        return PERMISOS_CONTADOR.includes(p);
+      case 'JEFE_AREA':
+        return this.permisosSet().has(p);
+      default:
+        return false;
+    }
+  }
+
+  /** La primera pantalla a la que puede entrar (para la ruta vacía y cuando no tiene permiso). */
+  inicio(): string {
+    if (this.esContador()) {
+      return 'checadas';
+    }
+    if (this.puede('CHECADAS_VER')) {
+      return 'en-vivo';
+    }
+    if (this.puede('INCIDENCIAS_VER')) {
+      return 'incidencias';
+    }
+    if (this.puede('EMPLEADOS_VER')) {
+      return 'empleados';
+    }
+    if (this.puede('REPORTES_VER')) {
+      return 'reportes';
+    }
+    return this.puede('TABLETS_ADMIN') ? 'tablets' : 'sin-permisos';
+  }
 
   private renovando: Promise<boolean> | null = null;
 

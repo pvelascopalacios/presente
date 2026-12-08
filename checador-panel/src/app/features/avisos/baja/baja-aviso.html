@@ -1,0 +1,32 @@
+<main class="baja">
+  <div class="caja">
+    <div class="marca">presente</div>
+    @if (error(); as e) {
+      <h1>No se pudo</h1>
+      <p>{{ e }}</p>
+      <a class="btn" routerLink="/login">Entrar al panel</a>
+    } @else if (datos(); as d) {
+      @if (d.confirmada) {
+        <h1>Listo</h1>
+        <p>Ya no te llegará {{ nombre(d.tipo) }} de {{ d.empresa }} a {{ d.correo }}.</p>
+        <p class="suave">Puedes volver a activarlo cuando quieras en el panel, en Mis avisos por correo.</p>
+        <a class="btn" routerLink="/avisos">Ir a Mis avisos</a>
+      } @else {
+        <h1>¿Dejar de recibirlo?</h1>
+        <p>Vas a dejar de recibir {{ nombre(d.tipo) }} de {{ d.empresa }} en {{ d.correo }}.</p>
+        <div class="acciones">
+          <button type="button" class="btn btn--primario" [disabled]="enviando()" (click)="confirmar(false)">
+            Sí, ya no lo quiero
+          </button>
+          @if (d.tipo !== 'TODOS') {
+            <button type="button" class="btn" [disabled]="enviando()" (click)="confirmar(true)">
+              Quitar todos los avisos
+            </button>
+          }
+        </div>
+      }
+    } @else {
+      <p class="suave">Cargando…</p>
+    }
+  </div>
+</main>

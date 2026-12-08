@@ -34,12 +34,14 @@ public class EmpleadoController {
         return ApiResponses.ok(service.obtenerDto(id));
     }
 
+    @PreAuthorize("hasAuthority('PERM_EMPLEADOS_EDITAR')")
     @PostMapping
     public ResponseEntity<ApiResponse<EmpleadoDto>> crear(@Valid @RequestBody EmpleadoAltaRequest req) {
         return ApiResponses.created(List.of("Empleado registrado."), service.crear(req));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('PERM_EMPLEADOS_EDITAR')")
     public ResponseEntity<ApiResponse<EmpleadoDto>> actualizar(@PathVariable Long id, @Valid @RequestBody EmpleadoRequest req) {
         return ApiResponses.ok(List.of("Datos del empleado actualizados."), service.actualizar(id, req));
     }
@@ -51,16 +53,19 @@ public class EmpleadoController {
     }
 
     @PostMapping("/{id}/baja")
+    @PreAuthorize("hasAuthority('PERM_EMPLEADOS_EDITAR')")
     public ResponseEntity<ApiResponse<EmpleadoDto>> baja(@PathVariable Long id, @Valid @RequestBody BajaRequest req) {
         return ApiResponses.ok(List.of("Empleado dado de baja."), service.darDeBaja(id, req));
     }
 
     @PostMapping("/{id}/reactivar")
+    @PreAuthorize("hasAuthority('PERM_EMPLEADOS_EDITAR')")
     public ResponseEntity<ApiResponse<EmpleadoDto>> reactivar(@PathVariable Long id) {
         return ApiResponses.ok(List.of("Empleado reactivado."), service.reactivar(id));
     }
 
     @PutMapping("/{id}/pin")
+    @PreAuthorize("hasAuthority('PERM_EMPLEADOS_BIOMETRIA')")
     public ResponseEntity<ApiResponse<Void>> cambiarPin(@PathVariable Long id, @Valid @RequestBody PinRequest req) {
         service.cambiarPin(id, req.pin());
         return ApiResponses.ok(List.of("PIN actualizado."));

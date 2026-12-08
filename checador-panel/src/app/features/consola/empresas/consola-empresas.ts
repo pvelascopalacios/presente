@@ -1,3 +1,4 @@
+import { UiApiError } from '../../../core/api/api.models';
 import { Component, computed, DestroyRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -158,6 +159,10 @@ export class ConsolaEmpresas implements OnInit {
   private readonly modalPlan = viewChild.required<Modal>('modalPlan');
   private readonly modalSuspender = viewChild.required<Modal>('modalSuspender');
   private readonly modalAcceso = viewChild.required<Modal>('modalAcceso');
+  private readonly modalTitular = viewChild.required<Modal>('modalTitular');
+  protected readonly titularNuevo = signal(0);
+  protected readonly titularMotivo = signal('');
+  protected readonly titularError = signal('');
 
   protected readonly formPago = this.fb.group({
     fecha: [hoyMas(0), Validators.required],
@@ -566,6 +571,65 @@ export class ConsolaEmpresas implements OnInit {
     }
   }
 
+  // ---- Titular de la cuenta ----
+
+  protected readonly ACCION_TITULAR: Partial<Record<string, string>> = {
+    TITULAR_TRANSFERIDO: 'Transferida por el titular',
+    TITULAR_TRANSFERENCIA_SOLICITADA: 'Transferencia solicitada',
+    TITULAR_TRANSFERENCIA_CANCELADA: 'Transferencia cancelada',
+    TITULAR_TRANSFERENCIA_RECHAZADA: 'Transferencia rechazada',
+    TITULAR_REASIGNADO_CONSOLA: 'Reasignado desde la consola',
+  };
+
+  protected abrirTitular(): void {
+    const t = this.detalle()?.titular;
+    const otros = (t?.administradores ?? []).filter((a) => a.usuarioId !== t?.usuarioId);
+    this.titularNuevo.set(otros.length === 1 ? otros[0].usuarioId : 0);
+    this.titularMotivo.set('');
+    this.titularError.set('');
+    this.modalTitular().abrir();
+  }
+
+  protected leerTexto(ev: Event): string {
+    return (ev.target as HTMLInputElement).value;
+  }
+
+  protected async reasignarTitular(): Promise<void> {
+    const e = this.sel();
+    if (!e) {
+      return;
+    }
+    if (!this.titularNuevo()) {
+      this.titularError.set('Elige al administrador que será el titular.');
+      return;
+    }
+    if (!this.titularMotivo().trim()) {
+      this.titularError.set('Escribe el motivo: queda en la bitácora.');
+      return;
+    }
+    this.trabajando.set(true);
+    try {
+      const r = await this.api.reasignarTitular(e.empresaId, this.titularNuevo(), this.titularMotivo().trim());
+      await this.recargarCon(r.data!);
+      this.modalTitular().cerrar();
+      this.avisos.ok('Titular reasignado.');
+    } catch (err) {
+      this.titularError.set(err instanceof UiApiError ? err.message : 'No se pudo reasignar.');
+    } finally {
+      this.trabajando.set(false);
+    }
+  }
+
+  /** "laura@x.mx" del JSON de la bitácora ({"titular": "...", "motivo": "..."}). */
+  protected detalleTitular(json: string): string {
+    try {
+      const o = JSON.parse(json) as Record<string, unknown>;
+      return [o['titular'] ?? o['propuesto'], o['motivo']].filter((x) => !!x).join(' · ');
+    } catch {
+      return '';
+    }
+  }
+
   // ---- Acceso de RH ----
 
   protected async restablecerRh(): Promise<void> {
@@ -573,7 +637,7 @@ export class ConsolaEmpresas implements OnInit {
     if (!e) {
       return;
     }
-    if (!confirm(`¿Generar una contraseña temporal nueva para el RH de ${e.nombre}? La actual deja de servir.`)) {
+    if (!confirm(`¿Generar una contraseña temporal nueva para el titular de ${e.nombre}? La actual deja de servir.`)) {
       return;
     }
     this.trabajando.set(true);

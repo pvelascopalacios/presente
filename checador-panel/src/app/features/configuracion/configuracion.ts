@@ -1,3 +1,9 @@
+import { FiscalApi } from '../../core/data/fiscal.api';
+import { RazonesSociales } from './razones/razones-sociales';
+import { PruebaVida } from './prueba-vida/prueba-vida';
+import { HorasExtraConfig } from './horas-extra/horas-extra-config';
+import { GafetesConfig } from './gafetes/gafetes-config';
+import { ZONA_INICIAL, ZonaChecadoEditor } from './zona-checado/zona-checado';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,7 +14,7 @@ import { EmpleadoApi } from '../../core/data/empleado.api';
 import { Acuerdo, Empresa, ZONAS_MX } from '../../core/models/config.models';
 import { Area, Empleado, Puesto } from '../../core/models/empleado.models';
 import { TipoIncidencia } from '../../core/models/jornada.models';
-import { Dispositivo, FirmaEstado, Sucursal } from '../../core/models/panel.models';
+import { Dispositivo, FirmaEstado, Sucursal, ZonaChecado } from '../../core/models/panel.models';
 import { AvisoService } from '../../core/ui/aviso.service';
 import { fechaIso, hoyIso } from '../../core/ui/formato';
 import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
@@ -24,12 +30,16 @@ interface ItemCatalogo {
   activo: boolean;
 }
 
-type Seccion = 'EMPRESA' | 'CATALOGOS' | 'INCIDENCIAS' | 'ACUERDO' | 'AVISO' | 'RECALCULO';
+type Seccion = 'EMPRESA' | 'FISCAL' | 'CATALOGOS' | 'INCIDENCIAS' | 'EXTRA' | 'GAFETE' | 'VIDA' | 'ACUERDO' | 'AVISO' | 'RECALCULO';
 
 const SECCIONES: { id: Seccion; texto: string; icono: string }[] = [
   { id: 'EMPRESA', texto: 'Datos de la empresa', icono: 'empresas' },
+  { id: 'FISCAL', texto: 'Razones sociales e IMSS', icono: 'contadores' },
   { id: 'CATALOGOS', texto: 'Sucursales, áreas y puestos', icono: 'equipo' },
   { id: 'INCIDENCIAS', texto: 'Tipos de incidencia', icono: 'calendario' },
+  { id: 'EXTRA', texto: 'Horas extra', icono: 'reloj' },
+  { id: 'GAFETE', texto: 'Gafete con QR', icono: 'gafete' },
+  { id: 'VIDA', texto: 'Prueba de vida', icono: 'escudo' },
   { id: 'ACUERDO', texto: 'Acuerdo de registro', icono: 'reporte' },
   { id: 'AVISO', texto: 'Aviso de privacidad', icono: 'escudo' },
   { id: 'RECALCULO', texto: 'Recalcular jornadas', icono: 'recargar' },
@@ -79,7 +89,7 @@ function fechaMx(iso: string): string {
 
 @Component({
   selector: 'app-configuracion',
-  imports: [ReactiveFormsModule, PanelLateral, ConsolaIcono, AvisoPrivacidadComponent],
+  imports: [ReactiveFormsModule, PanelLateral, ConsolaIcono, AvisoPrivacidadComponent, RazonesSociales, PruebaVida, ZonaChecadoEditor, HorasExtraConfig, GafetesConfig],
   templateUrl: './configuracion.html',
   styleUrl: './configuracion.scss',
 })
@@ -176,7 +186,8 @@ export class ConfiguracionPagina implements OnInit {
         nombre: s.nombre,
         activo: s.activo,
         detalle: s.activo
-          ? `${zona(s.zonaHoraria)} · ${plural(nEmp, 'empleado', 'empleados')} · ${plural(nTab, 'tablet', 'tablets')}`
+          ? `${zona(s.zonaHoraria)} · ${plural(nEmp, 'empleado', 'empleados')} · ${plural(nTab, 'tablet', 'tablets')}` +
+            (s.zona && s.zona.modo !== 'APAGADA' ? ` · zona de ${s.zona.radioM} m` : '')
           : 'Inactiva',
       };
     });
@@ -234,12 +245,36 @@ export class ConfiguracionPagina implements OnInit {
   });
   protected readonly guardandoCat = signal(false);
   protected readonly errorCat = signal<string | null>(null);
+  private readonly fiscalApi = inject(FiscalApi);
   protected readonly formCat = this.fb.group({
     nombre: ['', [Validators.required, Validators.maxLength(120)]],
     direccion: ['', Validators.maxLength(300)],
     zonaHoraria: [''],
     jefeEmpleadoId: [0],
+    registroPatronalId: [0],
   });
+
+  /** Zona de checado de la sucursal que se edita (se guarda junto con la sucursal). */
+  protected readonly zonaSucursal = signal<ZonaChecado>(ZONA_INICIAL);
+  protected readonly zonaInvalida = signal(false);
+  /** Cambia en cada apertura del panel para que el editor de zona tome el valor nuevo. */
+  protected readonly aperturaZona = signal(0);
+
+  /** Registros patronales activos, para elegir el de cada sucursal. */
+  protected readonly registros = signal<{ id: number; texto: string }[]>([]);
+
+  private async cargarRegistros(): Promise<void> {
+    try {
+      const l = await this.fiscalApi.listar();
+      this.registros.set(
+        l.filter((r) => r.activo).flatMap((r) =>
+          r.registros.filter((x) => x.activo).map((x) => ({ id: x.registroPatronalId, texto: `${x.clave} · ${r.nombre}` })),
+        ),
+      );
+    } catch {
+      this.registros.set([]);
+    }
+  }
 
   // ---------- Tipos de incidencia ----------
   protected readonly panelTipo = signal(false);
@@ -413,7 +448,7 @@ export class ConfiguracionPagina implements OnInit {
     this.agregando.set(tipo);
     try {
       if (tipo === 'SUCURSAL') {
-        const r = await this.api.guardarSucursal(null, { nombre, direccion: null, zonaHoraria: null });
+        const r = await this.api.guardarSucursal(null, { nombre, direccion: null, zonaHoraria: null, registroPatronalId: null });
         this.sucursales.update((l) => [...l, r.data!]);
         this.avisos.ok(mensajeDe(r, 'Sucursal registrada.'));
       } else if (tipo === 'AREA') {
@@ -437,7 +472,12 @@ export class ConfiguracionPagina implements OnInit {
     this.errorCat.set(null);
     if (tipo === 'SUCURSAL') {
       const s = this.sucursales().find((x) => x.sucursalId === id)!;
-      this.formCat.reset({ nombre: s.nombre, direccion: s.direccion ?? '', zonaHoraria: s.zonaHoraria ?? '', jefeEmpleadoId: 0 });
+      this.formCat.reset({ nombre: s.nombre, direccion: s.direccion ?? '', zonaHoraria: s.zonaHoraria ?? '', jefeEmpleadoId: 0,
+        registroPatronalId: s.registroPatronalId ?? 0 });
+      this.zonaSucursal.set(s.zona ?? ZONA_INICIAL);
+      this.zonaInvalida.set(false);
+      this.aperturaZona.update((n) => n + 1);
+      void this.cargarRegistros();
       this.edicion.set({ tipo, id, activo: s.activo });
     } else if (tipo === 'AREA') {
       const a = this.areas().find((x) => x.areaId === id)!;
@@ -464,6 +504,10 @@ export class ConfiguracionPagina implements OnInit {
       this.formCat.markAllAsTouched();
       return;
     }
+    if (e.tipo === 'SUCURSAL' && this.zonaInvalida()) {
+      this.errorCat.set('Revisa la ubicación de la zona de checado.');
+      return;
+    }
     const v = this.formCat.getRawValue();
     this.guardandoCat.set(true);
     this.errorCat.set(null);
@@ -473,6 +517,8 @@ export class ConfiguracionPagina implements OnInit {
           nombre: v.nombre.trim(),
           direccion: v.direccion.trim() || null,
           zonaHoraria: v.zonaHoraria || null,
+          registroPatronalId: Number(v.registroPatronalId) || null,
+          zona: this.zonaSucursal(),
         });
         this.sucursales.update((l) => l.map((x) => (x.sucursalId === e.id ? r.data! : x)));
         this.avisos.ok(mensajeDe(r, 'Sucursal actualizada.'));

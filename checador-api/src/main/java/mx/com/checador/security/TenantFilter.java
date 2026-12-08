@@ -34,6 +34,13 @@ public class TenantFilter extends OncePerRequestFilter {
                                 "{\"ok\":false,\"messages\":[\"Esta sesión no sirve para el panel de una empresa.\"]}");
                         return;
                     }
+                } else if (JwtService.esEmpleado(jat.getToken())
+                        && !request.getRequestURI().startsWith("/api/portal/")) {
+                    // El token del portal del empleado no sirve para nada del panel.
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"ok\":false,\"messages\":[\"Esta sesión es del portal del empleado.\"]}");
+                    return;
                 } else {
                     TenantContext.set(JwtService.empresaId(jat.getToken()));
                 }

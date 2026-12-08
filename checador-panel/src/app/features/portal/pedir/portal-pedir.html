@@ -1,0 +1,87 @@
+<div class="pagina angosta">
+  <div>
+    <a class="volver" routerLink="../inicio">‹ Inicio</a>
+    <h1 class="titulo-pagina">Pedir vacaciones o permiso</h1>
+    <p class="secundario">Recursos Humanos lo revisa y te contesta aquí mismo.</p>
+  </div>
+
+  @if (cargado()) {
+    <section class="card bloque">
+      <h2 class="paso"><span>1</span> ¿Qué necesitas?</h2>
+      <div class="tipos" role="radiogroup" aria-label="Tipo de solicitud">
+        @for (t of tipos(); track t.tipoIncidenciaId) {
+          <button type="button" class="tipo" role="radio" [attr.aria-checked]="tipoId() === t.tipoIncidenciaId"
+                  [class.elegido]="tipoId() === t.tipoIncidenciaId" (click)="elegir(t)">
+            <b>{{ t.nombre }}</b>
+            @if (t.descuentaVacaciones && disponibles() !== null) {
+              <small>Tienes {{ disponibles() }} {{ disponibles() === 1 ? 'día' : 'días' }}</small>
+            } @else if (t.requiereFolio) {
+              <small>Pide folio</small>
+            }
+          </button>
+        } @empty {
+          <p class="vacio">Tu empresa aún no tiene tipos de permiso disponibles. Pregunta a Recursos Humanos.</p>
+        }
+      </div>
+    </section>
+
+    <section class="card bloque">
+      <h2 class="paso"><span>2</span> ¿Qué días?</h2>
+      <div class="fechas">
+        <div class="campo">
+          <label for="desde">Desde</label>
+          <input id="desde" type="date" [min]="minimo" [ngModel]="desde()" (ngModelChange)="cambiarDesde($event)">
+        </div>
+        <div class="campo">
+          <label for="hasta">Hasta</label>
+          <input id="hasta" type="date" [min]="desde()" [ngModel]="hasta()" (ngModelChange)="cambiarHasta($event)">
+        </div>
+      </div>
+      @if (rangoTexto()) {
+        <div class="calculo" [class.calculo--mal]="excede() || laborables() === 0" aria-live="polite">
+          @if (calculando()) {
+            Calculando…
+          } @else if (laborables() !== null) {
+            <b>{{ laborables() }} {{ laborables() === 1 ? 'día de trabajo' : 'días de trabajo' }}</b>
+            <span>{{ rangoTexto() }}</span>
+            @if (laborables() === 0) {
+              <span>En esas fechas no te toca trabajar.</span>
+            } @else if (excede()) {
+              <span>Es más de lo que tienes disponible ({{ disponibles() }}). RH decidirá si lo aprueba.</span>
+            } @else if (tipo()?.descuentaVacaciones) {
+              <span>Te quedarían {{ (disponibles() ?? 0) - (laborables() ?? 0) }} días.</span>
+            }
+          }
+        </div>
+      }
+    </section>
+
+    <section class="card bloque">
+      <h2 class="paso"><span>3</span> Detalles</h2>
+      @if (tipo()?.requiereFolio) {
+        <div class="campo">
+          <label for="folio">Folio</label>
+          <input id="folio" type="text" maxlength="40" [(ngModel)]="folio" placeholder="Ejemplo: incapacidad del IMSS">
+        </div>
+      }
+      <div class="campo">
+        <label for="comentario">Comentario para RH <span class="opcional">(opcional)</span></label>
+        <textarea id="comentario" rows="3" maxlength="500" [(ngModel)]="comentario"
+                  placeholder="Ejemplo: Viaje familiar, ya lo platiqué con mi jefe."></textarea>
+      </div>
+    </section>
+
+    @if (error()) {
+      <div class="error-general" role="alert">{{ error() }}</div>
+    }
+
+    <div class="acciones">
+      <a class="btn" routerLink="../inicio">Cancelar</a>
+      <button type="button" class="btn boton-pedir" (click)="enviar()" [disabled]="enviando() || !tipo()">
+        {{ enviando() ? 'Enviando…' : 'Mandar solicitud' }}
+      </button>
+    </div>
+  } @else {
+    <div class="card esqueleto"></div>
+  }
+</div>

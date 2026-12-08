@@ -26,7 +26,14 @@ record ResumenSemana(
         int extraDobles,
         int extraTriples,
         int extraFueraDeLey,
-        int descansoTrabajado) {
+        int descansoTrabajado,
+        // Lo que va a nómina (con aprobación de extra, solo lo aprobado; sin ella, igual que extra).
+        // Al aprobar parte, primero se llena lo que va al doble y luego lo del triple.
+        int pagable,
+        int pagableDobles,
+        int pagableTriples,
+        int porAprobar,
+        int noAutorizada) {
 
     private static final Set<EstadoJornada> TRABAJADOS = Set.of(EstadoJornada.COMPLETA, EstadoJornada.EN_CURSO,
             EstadoJornada.SIN_SALIDA, EstadoJornada.DESCANSO_TRABAJADO, EstadoJornada.FESTIVO_TRABAJADO,
@@ -38,6 +45,7 @@ record ResumenSemana(
 
     static ResumenSemana de(LocalDate lunes, List<JornadaDia> dias, LftParametro lft) {
         int trabajadosDias = 0, faltas = 0, retardos = 0, diasExtra = 0, trab = 0, ord = 0, extra = 0, desc = 0;
+        int pagable = 0, porAprobar = 0, noAutorizada = 0;
         for (JornadaDia d : dias) {
             if (TRABAJADOS.contains(d.getEstado())) {
                 trabajadosDias++;
@@ -55,14 +63,19 @@ record ResumenSemana(
             ord += d.getMinutosOrdinarios();
             extra += d.getMinutosExtra();
             desc += d.getMinutosDescansoTrabajado();
+            pagable += d.extraPagable();
+            porAprobar += d.extraPorAprobar();
+            noAutorizada += d.extraNoAutorizada();
         }
         int tope = minutos(lft.getExtraMaxSemanal());
         int excedente = minutos(lft.getExcedenteMaxSemanal());
         int dobles = Math.min(extra, tope);
         int triples = Math.min(Math.max(0, extra - tope), excedente);
         int fuera = Math.max(0, extra - tope - excedente);
+        int pagDobles = Math.min(pagable, tope);
+        int pagTriples = Math.min(Math.max(0, pagable - tope), excedente);
         return new ResumenSemana(lunes, dias, lft, trabajadosDias, faltas, retardos, diasExtra, trab, ord, extra,
-                dobles, triples, fuera, desc);
+                dobles, triples, fuera, desc, pagable, pagDobles, pagTriples, porAprobar, noAutorizada);
     }
 
     static int minutos(BigDecimal horas) {

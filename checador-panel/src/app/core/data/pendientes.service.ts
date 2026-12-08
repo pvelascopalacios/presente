@@ -1,3 +1,4 @@
+import { PortalRhApi } from './portal-rh.api';
 import { inject, Injectable, signal } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
 import { PanelApi } from './panel.api';
@@ -12,6 +13,8 @@ export interface Pendientes {
   incidenciasPorAprobar: number;
   alertasAbiertas: number;
   sinAcuerdo: number;
+  /** Aclaraciones que mandaron los empleados desde su portal y nadie ha contestado. */
+  aclaraciones: number;
 }
 
 const VACIO: Pendientes = {
@@ -22,6 +25,7 @@ const VACIO: Pendientes = {
   incidenciasPorAprobar: 0,
   alertasAbiertas: 0,
   sinAcuerdo: 0,
+  aclaraciones: 0,
 };
 
 /**
@@ -33,19 +37,25 @@ export class PendientesService {
   private readonly api = inject(PanelApi);
   private readonly auth = inject(AuthService);
   private readonly privacidad = inject(PrivacidadApi);
+  private readonly portalRh = inject(PortalRhApi);
 
   readonly valores = signal<Pendientes>(VACIO);
 
   async refrescar(): Promise<void> {
     const rh = this.auth.esRh();
-    const [porRevisar, rechazadas, correcciones, incidencias, alertas, firmas, desacuerdos] = await Promise.all([
+    const [porRevisar, rechazadas, correcciones, incidencias, alertas, firmas, desacuerdos, aclaraciones] = await Promise.all([
       rh ? this.api.checadasPorRevisar().catch(() => []) : Promise.resolve([]),
       rh ? this.api.checadasRechazadas().catch(() => []) : Promise.resolve([]),
-      rh ? this.api.correcciones('SOLICITADA').catch(() => []) : Promise.resolve([]),
-      this.api.incidenciasPorAprobar().catch(() => []),
-      this.api.alertas('ABIERTA').catch(() => []),
+      this.auth.puede('CHECADAS_APROBAR') && !this.auth.esContador()
+        ? this.api.correcciones('SOLICITADA').catch(() => [])
+        : Promise.resolve([]),
+      this.auth.puede('INCIDENCIAS_VER') ? this.api.incidenciasPorAprobar().catch(() => []) : Promise.resolve([]),
+      this.auth.puede('CHECADAS_VER') ? this.api.alertas('ABIERTA').catch(() => []) : Promise.resolve([]),
       rh ? this.api.firmas().catch(() => []) : Promise.resolve([]),
       rh ? this.privacidad.desacuerdos().catch(() => []) : Promise.resolve([]),
+      this.auth.puede('ACLARACIONES_CONTESTAR') && !this.auth.esContador()
+        ? this.portalRh.aclaraciones('PENDIENTE').catch(() => [])
+        : Promise.resolve([]),
     ]);
     this.valores.set({
       checadasPorRevisar: porRevisar.length,
@@ -55,6 +65,7 @@ export class PendientesService {
       incidenciasPorAprobar: incidencias.length,
       alertasAbiertas: alertas.length,
       sinAcuerdo: firmas.filter((f) => !f.firmado).length,
+      aclaraciones: aclaraciones.length,
     });
   }
 }

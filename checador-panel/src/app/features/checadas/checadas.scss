@@ -296,7 +296,7 @@
   background: transparent;
   color: var(--c-texto);
   display: grid;
-  grid-template-columns: 52px minmax(0, 1.6fr) 92px minmax(0, 1.3fr) auto;
+  grid-template-columns: 72px minmax(0, 1.6fr) 92px minmax(0, 1.3fr) auto;
   align-items: center;
   gap: 10px;
   text-align: left;
@@ -334,6 +334,8 @@
 .fila-hora {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  // La hora trae segundos (12:50:49): que nunca se encime con el nombre.
+  white-space: nowrap;
 }
 
 .fila-persona,
@@ -929,7 +931,7 @@
 
 @media (max-width: 720px) {
   .fila {
-    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-columns: 68px minmax(0, 1fr) auto;
     grid-template-areas:
       'hora persona estado'
       'hora tipo metodo';
@@ -954,4 +956,14 @@
   .esqueletos .esq {
     animation: none;
   }
+}
+
+.mensaje-portal {
+  margin: 4px 0;
+  padding: 8px 12px;
+  border-left: 3px solid #14b8a6;
+  border-radius: 6px;
+  background: #f0fdfa;
+  font-size: 14px;
+  white-space: pre-line;
 }

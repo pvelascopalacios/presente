@@ -29,7 +29,7 @@ public class ChecadaController {
     private final BiometriaProperties biometria;
 
     @GetMapping("/checadas")
-    @PreAuthorize("hasAnyRole('ADMIN_RH', 'JEFE_AREA', 'CONTADOR')")
+    @PreAuthorize("hasRole('CONTADOR') or hasAuthority('PERM_CHECADAS_VER')")
     public ResponseEntity<ApiResponse<List<ChecadaDto>>> delDia(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
             @RequestParam(required = false) Long empleadoId) {
@@ -50,7 +50,7 @@ public class ChecadaController {
 
     /** Umbrales vigentes del reconocimiento facial (se ajustan en application.yml tras la prueba piloto). */
     @GetMapping("/checadas/umbrales-rostro")
-    @PreAuthorize("hasAnyRole('ADMIN_RH', 'JEFE_AREA', 'CONTADOR')")
+    @PreAuthorize("hasRole('CONTADOR') or hasAuthority('PERM_CHECADAS_VER')")
     public ResponseEntity<ApiResponse<UmbralesRostroDto>> umbralesRostro() {
         return ApiResponses.ok(new UmbralesRostroDto(biometria.umbralCoincidencia(), biometria.umbralDudoso(),
                 biometria.umbralSuplantacion(), biometria.modelo()));
@@ -85,21 +85,21 @@ public class ChecadaController {
     }
 
     @GetMapping("/correcciones")
-    @PreAuthorize("hasAnyRole('ADMIN_RH', 'JEFE_AREA', 'CONTADOR')")
+    @PreAuthorize("hasRole('CONTADOR') or hasAuthority('PERM_CHECADAS_VER')")
     public ResponseEntity<ApiResponse<List<CorreccionDto>>> listar(@RequestParam(required = false) ChecadaCorreccion.Estado estado) {
         return ApiResponses.ok(correcciones.listar(estado));
     }
 
-    /** RH o jefe de área (solo de su personal). Queda pendiente hasta que RH la aprueba. */
+    /** Quien puede pedir correcciones (solo de la gente a su cargo). Queda pendiente hasta que se aprueba. */
     @PostMapping("/correcciones")
-    @PreAuthorize("hasAnyRole('ADMIN_RH', 'JEFE_AREA')")
+    @PreAuthorize("hasAuthority('PERM_CHECADAS_PEDIR')")
     public ResponseEntity<ApiResponse<CorreccionDto>> solicitar(@Valid @RequestBody CorreccionRequest req) {
         return ApiResponses.created(List.of("Corrección registrada; queda pendiente de aprobación."), correcciones.solicitar(req));
     }
 
-    /** Corrección de hora directa: RH o el contador de la empresa. Queda aplicada al momento, con rastro. */
+    /** Corrección de hora directa: RH, el contador o quien tenga el permiso. Queda aplicada al momento, con rastro. */
     @PostMapping("/correcciones/directa")
-    @PreAuthorize("hasAnyRole('ADMIN_RH', 'CONTADOR')")
+    @PreAuthorize("hasRole('CONTADOR') or hasAuthority('PERM_CHECADAS_CORREGIR')")
     public ResponseEntity<ApiResponse<CorreccionDto>> corregirDirecto(@Valid @RequestBody CorreccionDirectaRequest req) {
         return ApiResponses.created(List.of("Hora corregida. La checada original queda en el historial."),
                 correcciones.corregirDirecto(req));
@@ -124,6 +124,7 @@ public class ChecadaController {
     }
 
     @PutMapping("/correcciones/{id}/resolver")
+    @PreAuthorize("hasAuthority('PERM_CHECADAS_APROBAR')")
     public ResponseEntity<ApiResponse<CorreccionDto>> resolver(@PathVariable Long id, @Valid @RequestBody ResolucionRequest req) {
         return ApiResponses.ok(List.of(req.aprobar() ? "Corrección aprobada." : "Corrección rechazada."),
                 correcciones.resolver(id, req));

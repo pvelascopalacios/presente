@@ -1,3 +1,4 @@
+import { Permiso, textoPlantilla } from '../../core/auth/permisos';
 import { Component, computed, DestroyRef, ElementRef, HostListener, inject, OnInit, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -20,7 +21,9 @@ interface ItemMenu {
   etiqueta: string;
   icono: string;
   grupo: Grupo;
-  roles: Rol[];
+  /** Si viene, solo estos roles; si no, cualquiera con el permiso. */
+  roles?: Rol[];
+  permiso?: Permiso;
   insignia?: (p: Pendientes) => number;
   alerta?: boolean;
 }
@@ -34,13 +37,11 @@ interface Resultado {
 }
 
 const RH: Rol[] = ['ADMIN_RH'];
-const TODOS: Rol[] = ['ADMIN_RH', 'JEFE_AREA'];
-/** Lo que también ve el contador de la empresa. */
-const CON_CONTADOR: Rol[] = ['ADMIN_RH', 'JEFE_AREA', 'CONTADOR'];
+const SIN_CONTADOR: Rol[] = ['ADMIN_RH', 'JEFE_AREA'];
 
 /** Contadores de cada insignia (funciones con nombre: el template no lleva arrow functions). */
 function insigniaChecadas(p: Pendientes): number {
-  return p.checadasPorRevisar + p.checadasRechazadas + p.correccionesPorAprobar + p.desacuerdos;
+  return p.checadasPorRevisar + p.checadasRechazadas + p.correccionesPorAprobar + p.desacuerdos + p.aclaraciones;
 }
 function insigniaAlertas(p: Pendientes): number {
   return p.alertasAbiertas;
@@ -50,14 +51,15 @@ function insigniaIncidencias(p: Pendientes): number {
 }
 
 const MENU: ItemMenu[] = [
-  { ruta: '/en-vivo', etiqueta: 'Panel en vivo', icono: 'vivo', grupo: 'inicio', roles: TODOS },
-  { ruta: '/checadas', etiqueta: 'Checadas', icono: 'huella', grupo: 'dia', roles: CON_CONTADOR, insignia: insigniaChecadas },
-  { ruta: '/jornadas', etiqueta: 'Jornadas y alertas', icono: 'alarma', grupo: 'dia', roles: CON_CONTADOR, insignia: insigniaAlertas, alerta: true },
-  { ruta: '/incidencias', etiqueta: 'Incidencias', icono: 'calendario', grupo: 'dia', roles: CON_CONTADOR, insignia: insigniaIncidencias },
-  { ruta: '/empleados', etiqueta: 'Empleados', icono: 'equipo', grupo: 'personal', roles: RH },
+  { ruta: '/en-vivo', etiqueta: 'Panel en vivo', icono: 'vivo', grupo: 'inicio', roles: SIN_CONTADOR, permiso: 'CHECADAS_VER' },
+  { ruta: '/checadas', etiqueta: 'Checadas', icono: 'huella', grupo: 'dia', permiso: 'CHECADAS_VER', insignia: insigniaChecadas },
+  { ruta: '/jornadas', etiqueta: 'Jornadas y alertas', icono: 'alarma', grupo: 'dia', permiso: 'CHECADAS_VER', insignia: insigniaAlertas, alerta: true },
+  { ruta: '/incidencias', etiqueta: 'Incidencias', icono: 'calendario', grupo: 'dia', permiso: 'INCIDENCIAS_VER', insignia: insigniaIncidencias },
+  { ruta: '/empleados', etiqueta: 'Empleados', icono: 'equipo', grupo: 'personal', roles: SIN_CONTADOR, permiso: 'EMPLEADOS_VER' },
   { ruta: '/turnos', etiqueta: 'Turnos y festivos', icono: 'reloj', grupo: 'personal', roles: RH },
-  { ruta: '/tablets', etiqueta: 'Tablets y celulares', icono: 'tableta', grupo: 'empresa', roles: RH },
-  { ruta: '/reportes', etiqueta: 'Reportes', icono: 'reporte', grupo: 'empresa', roles: CON_CONTADOR },
+  { ruta: '/tablets', etiqueta: 'Tablets y celulares', icono: 'tableta', grupo: 'empresa', roles: SIN_CONTADOR, permiso: 'TABLETS_ADMIN' },
+  { ruta: '/reportes', etiqueta: 'Reportes', icono: 'reporte', grupo: 'empresa', permiso: 'REPORTES_VER' },
+  { ruta: '/analitica', etiqueta: 'Analítica', icono: 'grafica', grupo: 'empresa', roles: SIN_CONTADOR, permiso: 'ANALITICA' },
   { ruta: '/configuracion', etiqueta: 'Configuración', icono: 'ajustes', grupo: 'empresa', roles: RH },
   { ruta: '/usuarios', etiqueta: 'Usuarios del panel', icono: 'escudo', grupo: 'empresa', roles: RH },
 ];
@@ -113,7 +115,9 @@ export class Shell implements OnInit {
   private readonly visibles = computed(() => {
     const rol = this.auth.rol();
     const p = this.pendientes.valores();
-    return MENU.filter((m) => rol !== null && m.roles.includes(rol)).map((m) => ({
+    return MENU.filter(
+      (m) => rol !== null && (!m.roles || m.roles.includes(rol)) && (!m.permiso || this.auth.puede(m.permiso)),
+    ).map((m) => ({
       ...m,
       cuenta: m.insignia ? m.insignia(p) : 0,
     }));
@@ -126,11 +130,11 @@ export class Shell implements OnInit {
   protected readonly rolTexto = computed(() => {
     switch (this.auth.rol()) {
       case 'ADMIN_RH':
-        return 'Recursos Humanos';
+        return 'Administrador';
       case 'CONTADOR':
         return 'Contador';
       default:
-        return 'Jefe de área';
+        return textoPlantilla(this.auth.usuario()?.plantilla);
     }
   });
 
@@ -234,7 +238,9 @@ export class Shell implements OnInit {
     return [...gente, ...pantallas];
   });
 
-  protected readonly textoBuscador = computed(() => (this.auth.esRh() ? 'Buscar empleado o pantalla' : 'Buscar pantalla'));
+  protected readonly textoBuscador = computed(() =>
+    this.auth.puede('EMPLEADOS_VER') && !this.auth.esContador() ? 'Buscar empleado o pantalla' : 'Buscar pantalla',
+  );
 
   ngOnInit(): void {
     void this.refrescarPendientes();
@@ -263,7 +269,7 @@ export class Shell implements OnInit {
   }
 
   private async cargarEmpleados(): Promise<void> {
-    if (this.empleadosCargados || !this.auth.esRh()) {
+    if (this.empleadosCargados || !this.auth.puede('EMPLEADOS_VER') || this.auth.esContador()) {
       return;
     }
     this.empleadosCargados = true;

@@ -7,12 +7,39 @@
     <button type="button" class="btn btn--primario" (click)="nuevo()"><app-consola-icono nombre="persona" [tamano]="17" /> Nuevo usuario</button>
   </header>
 
+  @if (titular(); as t) {
+    @if (t.soyPendiente) {
+      <section class="tarjeta titular-aviso" aria-label="Transferencia de titularidad">
+        <app-consola-icono nombre="corona" [tamano]="22" />
+        <div class="titular-aviso-texto">
+          <strong>{{ t.titularCorreo }} te pasó la titularidad de la cuenta</strong>
+          <span>Serás el responsable de la cuenta: nadie te podrá desactivar, serás quien desactiva a otros administradores y decidirás sobre el plan y los datos de la empresa.</span>
+        </div>
+        <div class="titular-aviso-botones">
+          <button type="button" class="btn btn--primario" [disabled]="respondiendo()" (click)="responderTitular(true)">Aceptar</button>
+          <button type="button" class="btn" [disabled]="respondiendo()" (click)="responderTitular(false)">Rechazar</button>
+        </div>
+      </section>
+    } @else if (t.soyTitular && t.pendienteCorreo) {
+      <section class="tarjeta titular-aviso titular-aviso--espera" aria-label="Transferencia de titularidad">
+        <app-consola-icono nombre="reloj" [tamano]="22" />
+        <div class="titular-aviso-texto">
+          <strong>Esperando que {{ t.pendienteCorreo }} acepte la titularidad</strong>
+          <span>La pediste el {{ desdeTexto(t.pendienteDesde) }}. Sigues como titular hasta que la acepte.</span>
+        </div>
+        <div class="titular-aviso-botones">
+          <button type="button" class="btn" [disabled]="ocupado()" (click)="cancelarTransferencia()">Cancelar transferencia</button>
+        </div>
+      </section>
+    }
+  }
+
   <section class="tarjeta lista" aria-label="Usuarios">
     <div class="lista-cabeza">
       <div class="filtros" role="group" aria-label="Filtrar por rol">
         <button type="button" class="filtro" [attr.aria-pressed]="filtroRol() === 'TODOS'" (click)="filtroRol.set('TODOS')">Todos <span class="filtro-n">{{ conteos().todos }}</span></button>
-        <button type="button" class="filtro" [attr.aria-pressed]="filtroRol() === 'ADMIN_RH'" (click)="filtroRol.set('ADMIN_RH')">RH <span class="filtro-n">{{ conteos().rh }}</span></button>
-        <button type="button" class="filtro" [attr.aria-pressed]="filtroRol() === 'JEFE_AREA'" (click)="filtroRol.set('JEFE_AREA')">Jefes de área <span class="filtro-n">{{ conteos().jefes }}</span></button>
+        <button type="button" class="filtro" [attr.aria-pressed]="filtroRol() === 'ADMIN_RH'" (click)="filtroRol.set('ADMIN_RH')">Administradores <span class="filtro-n">{{ conteos().rh }}</span></button>
+        <button type="button" class="filtro" [attr.aria-pressed]="filtroRol() === 'JEFE_AREA'" (click)="filtroRol.set('JEFE_AREA')">Con permisos <span class="filtro-n">{{ conteos().conPermisos }}</span></button>
       </div>
       <label class="buscar">
         <app-consola-icono nombre="buscar" [tamano]="15" />
@@ -37,9 +64,15 @@
                  [class.fila--elegida]="panelAbierto() && editando()?.usuarioId === f.u.usuarioId"
                  [attr.aria-label]="'Abrir ' + f.nombre" (click)="editar(f.u)" (keydown.enter)="editar(f.u)">
               <span class="usuario">
-                <span [class]="'avatar-us avatar-us--' + f.u.rol" aria-hidden="true">{{ f.u.rol === 'ADMIN_RH' && !f.u.empleado ? 'RH' : f.ini }}</span>
+                <span [class]="'avatar-us avatar-us--' + f.u.rol" aria-hidden="true">{{ f.u.rol === 'ADMIN_RH' && !f.u.empleado ? 'AD' : f.ini }}</span>
                 <span class="usuario-texto">
-                  <span class="nombre">{{ f.nombre }}@if (f.u.esYo) {<span class="tu"> (tú)</span>}</span>
+                  <span class="nombre">{{ f.nombre }}@if (f.u.esYo) {<span class="tu"> (tú)</span>}
+                    @if (f.u.titular) {
+                      <span class="chip-titular"><app-consola-icono nombre="corona" [tamano]="13" /> Titular</span>
+                    } @else if (f.u.titularPendiente) {
+                      <span class="chip-titular chip-titular--pendiente">Titularidad por aceptar</span>
+                    }
+                  </span>
                   <span class="secundario">{{ f.u.correo }}</span>
                 </span>
               </span>
@@ -68,7 +101,21 @@
         }
       </ul>
     }
-    <p class="pie">Siempre debe quedar al menos un usuario de RH activo. Nadie puede desactivarse ni quitarse el rol a sí mismo.</p>
+    <div class="pie pie--titular">
+      <p>
+        @if (titular()?.titularCorreo; as tc) {
+          <app-consola-icono nombre="candado" [tamano]="14" />
+          {{ soyTitular() ? 'Eres el titular de la cuenta' : tc + ' es el titular de la cuenta' }}: nadie lo puede desactivar ni cambiarle permisos, y solo el titular desactiva o quita el rol a otros administradores.
+        }
+        Siempre debe quedar al menos un administrador activo y nadie puede desactivarse ni quitarse el rol a sí mismo.
+      </p>
+      @if (soyTitular() && !titular()?.pendienteCorreo) {
+        <button type="button" class="btn btn--chico" [disabled]="candidatosTitular().length === 0" (click)="abrirTransferir()"
+                [attr.title]="candidatosTitular().length === 0 ? 'Primero da de alta a otro administrador' : null">
+          Transferir titularidad
+        </button>
+      }
+    </div>
   </section>
 </div>
 
@@ -76,41 +123,114 @@
 <app-panel-lateral [titulo]="editando() ? (editando()!.empleado ?? editando()!.correo) : 'Nuevo usuario'" ancho="480px"
                    [abierto]="panelAbierto()" (cerrado)="cerrarPanel()">
   <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-    <fieldset class="opciones-rol" [disabled]="editando()?.esYo">
+    @if (bloqueadoPorTitular()) {
+      <div class="banda banda--info"><app-consola-icono nombre="candado" [tamano]="15" /> Es la cuenta del titular: solo esa persona puede cambiar sus datos o su contraseña.</div>
+    }
+    <fieldset class="envoltura" [disabled]="bloqueadoPorTitular()">
+    <fieldset class="opciones-rol" [disabled]="rolBloqueado()">
       <legend>Rol</legend>
       <label class="opcion-rol" [class.elegida]="rolElegido() === 'JEFE_AREA'">
         <input id="us-rol-JEFE_AREA" type="radio" formControlName="rol" value="JEFE_AREA">
         <span>
-          <strong>Jefe de área</strong>
-          <span class="opcion-texto">Solo la gente de las áreas que dirige: ve sus checadas y jornadas, y aprueba o rechaza sus incidencias. Se liga a un empleado que sea jefe de un área.</span>
+          <strong>Con permisos</strong>
+          <span class="opcion-texto">Jefes, supervisores o quien solo consulta: ve a la gente que le asignes y hace solo lo que le permitas.</span>
         </span>
       </label>
       <label class="opcion-rol" [class.elegida]="rolElegido() === 'ADMIN_RH'">
         <input id="us-rol-ADMIN_RH" type="radio" formControlName="rol" value="ADMIN_RH">
         <span>
-          <strong>Administrador de RH</strong>
+          <strong>Administrador</strong>
           <span class="opcion-texto">Todo el panel: empleados, turnos, tablets, correcciones, reportes, configuración y usuarios.</span>
         </span>
       </label>
       @if (editando()?.esYo) {
         <span class="nota">No puedes cambiar tu propio rol.</span>
+      } @else if (rolBloqueado() && !bloqueadoPorTitular()) {
+        <span class="nota">Solo el titular de la cuenta puede quitarle el rol a un administrador.</span>
       }
     </fieldset>
 
     <div class="campo">
-      <label for="us-emp">Empleado @if (rolElegido() === 'ADMIN_RH') {<span class="opcional">(opcional)</span>}</label>
+      <label for="us-emp">Empleado @if (rolElegido() === 'ADMIN_RH' || alcance() !== 'AREAS') {<span class="opcional">(opcional)</span>}</label>
       <select id="us-emp" formControlName="empleadoId" (change)="alElegirEmpleado()" [attr.aria-invalid]="invalido('empleadoId')">
-        <option [ngValue]="0">{{ rolElegido() === 'ADMIN_RH' ? 'Sin empleado ligado' : 'Elige el empleado' }}</option>
+        <option [ngValue]="0">{{ rolElegido() === 'ADMIN_RH' || alcance() !== 'AREAS' ? 'Sin empleado ligado' : 'Elige el empleado' }}</option>
         @for (e of empleadosLibres(); track e.empleadoId) {
           <option [ngValue]="e.empleadoId">{{ e.nombreCompleto }} · {{ e.numeroEmpleado }}</option>
         }
       </select>
       @if (invalido('empleadoId')) {
-        <span class="campo-error">{{ erroresCampo()['empleadoId'] || 'Un jefe de área se liga a su empleado.' }}</span>
-      } @else if (rolElegido() === 'JEFE_AREA' && jefaturaElegida(); as j) {
+        <span class="campo-error">{{ erroresCampo()['empleadoId'] || 'Para ver a la gente de sus áreas, elige su empleado.' }}</span>
+      } @else if (rolElegido() === 'JEFE_AREA' && alcance() === 'AREAS' && jefaturaElegida(); as j) {
         <span [class]="j.ok ? 'jefatura jefatura--ok' : 'jefatura jefatura--aviso'">{{ j.texto }}</span>
       }
     </div>
+
+    @if (rolElegido() === 'JEFE_AREA') {
+      <fieldset class="bloque-permisos">
+        <legend>Plantilla</legend>
+        <div class="plantillas" role="radiogroup" aria-label="Plantilla">
+          @for (p of plantillasLista; track p.id) {
+            <button type="button" class="chip-plantilla" role="radio" [attr.aria-checked]="plantilla() === p.id"
+                    [class.elegida]="plantilla() === p.id" (click)="elegirPlantilla(p.id)">{{ p.texto }}</button>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="bloque-permisos">
+        <legend>Qué personas ve</legend>
+        <div class="alcances" role="radiogroup" aria-label="Qué personas ve">
+          <label class="alcance-op" [class.elegida]="alcance() === 'AREAS'">
+            <input type="radio" name="us-alcance" [checked]="alcance() === 'AREAS'" (change)="elegirAlcance('AREAS')">
+            <span><strong>Las áreas que dirige</strong><span class="opcion-texto">Y quien le reporta directo. Necesita su empleado.</span></span>
+          </label>
+          <label class="alcance-op" [class.elegida]="alcance() === 'SUCURSALES'">
+            <input type="radio" name="us-alcance" [checked]="alcance() === 'SUCURSALES'" (change)="elegirAlcance('SUCURSALES')">
+            <span><strong>Ciertas sucursales</strong><span class="opcion-texto">Toda la gente de las sucursales que elijas.</span></span>
+          </label>
+          <label class="alcance-op" [class.elegida]="alcance() === 'TODO'">
+            <input type="radio" name="us-alcance" [checked]="alcance() === 'TODO'" (change)="elegirAlcance('TODO')">
+            <span><strong>Toda la empresa</strong></span>
+          </label>
+        </div>
+        @if (alcance() === 'SUCURSALES') {
+          <div class="sucursales">
+            @for (su of sucursalesCat(); track su.sucursalId) {
+              <label class="sucursal-op">
+                <input type="checkbox" [checked]="sucursalElegida(su.sucursalId)" (change)="alternarSucursal(su.sucursalId)">
+                {{ su.nombre }}
+              </label>
+            } @empty {
+              <span class="nota">No hay sucursales activas.</span>
+            }
+          </div>
+        }
+        <span class="nota">Verá a {{ personasVera() }} {{ personasVera() === 1 ? 'persona' : 'personas' }}. Nunca se ve a sí mismo: no aprueba ni corrige lo suyo.</span>
+      </fieldset>
+
+      <fieldset class="bloque-permisos">
+        <legend>Qué puede hacer</legend>
+        @for (g of gruposVista(); track g.titulo) {
+          <div class="modulo">
+            <div class="modulo-cabeza"><span>{{ g.titulo }}</span><span class="nota">{{ g.activos }} de {{ g.permisos.length }}</span></div>
+            @for (p of g.permisos; track p.id) {
+              <label class="permiso">
+                <span class="permiso-texto">
+                  {{ p.texto }}
+                  @if (p.ayuda) {
+                    <span class="nota">{{ p.ayuda }}</span>
+                  }
+                </span>
+                <input type="checkbox" role="switch" class="switch" [checked]="tienePermiso(p.id)" (change)="alternarPermiso(p.id)"
+                       [attr.aria-label]="p.texto">
+              </label>
+            }
+          </div>
+        }
+        @if (personalizado()) {
+          <div class="banda banda--aviso">Cambiaste permisos de la plantilla: queda como Personalizado.</div>
+        }
+      </fieldset>
+    }
 
     <div class="campo">
       <label for="us-correo">Correo para entrar</label>
@@ -121,24 +241,35 @@
       }
     </div>
 
+    </fieldset>
+
     @if (errorForm()) {
       <div class="banda banda--error" role="alert">{{ errorForm() }}</div>
     }
 
-    <button type="submit" class="btn btn--primario" [disabled]="guardando()">
-      @if (guardando()) {
-        Guardando…
-      } @else {
-        {{ editando() ? 'Guardar cambios' : 'Crear y generar contraseña' }}
-      }
-    </button>
+    @if (!bloqueadoPorTitular()) {
+      <button type="submit" class="btn btn--primario" [disabled]="guardando()">
+        @if (guardando()) {
+          Guardando…
+        } @else {
+          {{ editando() ? 'Guardar cambios' : 'Crear y generar contraseña' }}
+        }
+      </button>
+    }
 
     @if (editando(); as u) {
       <div class="detalle-usuario">
         <div><span>Creado</span><strong>{{ fechaHora(u.creadoEn) }}</strong></div>
         <div><span>Último acceso</span><strong>{{ fechaHora(u.ultimoAcceso) }}</strong></div>
       </div>
-      @if (!u.esYo) {
+      @if (u.titular && !u.esYo) {
+        @if (bloqueado(u)) {
+          <div class="acciones-usuario">
+            <button type="button" class="btn" [disabled]="ocupado()" (click)="desbloquear(u)">Desbloquear</button>
+          </div>
+        }
+        <p class="nota">Si el titular perdió su acceso, el soporte de Presente se lo restablece.</p>
+      } @else if (!u.esYo) {
         <div class="acciones-usuario">
           @if (u.activo) {
             <button type="button" class="btn" [disabled]="ocupado()" (click)="restablecer(u)">Restablecer contraseña</button>
@@ -146,14 +277,49 @@
           @if (bloqueado(u)) {
             <button type="button" class="btn" [disabled]="ocupado()" (click)="desbloquear(u)">Desbloquear</button>
           }
-          <button type="button" class="btn" [class.btn--peligro]="u.activo" [disabled]="ocupado()" (click)="cambiarEstado(u)">
-            {{ u.activo ? 'Desactivar' : 'Reactivar' }}
-          </button>
+          @if (!u.activo || u.rol !== 'ADMIN_RH' || !limitadoPorTitular()) {
+            <button type="button" class="btn" [class.btn--peligro]="u.activo" [disabled]="ocupado()" (click)="cambiarEstado(u)">
+              {{ u.activo ? 'Desactivar' : 'Reactivar' }}
+            </button>
+          }
         </div>
+        @if (u.activo && u.rol === 'ADMIN_RH' && limitadoPorTitular()) {
+          <p class="nota">Solo el titular de la cuenta puede desactivar a un administrador.</p>
+        }
       } @else {
         <p class="nota">Para tu propia contraseña usa “Cambiar mi contraseña”.</p>
       }
     }
+  </form>
+</app-panel-lateral>
+
+<!-- ================= Transferir titularidad ================= -->
+<app-panel-lateral titulo="Transferir la titularidad" ancho="440px" [abierto]="transferirAbierto()" (cerrado)="transferirAbierto.set(false)">
+  <form class="formulario" (submit)="$event.preventDefault(); transferir()">
+    <p class="texto-2">Elige al administrador que se queda como titular de la cuenta.</p>
+    <div class="campo">
+      <label for="tr-a">Nuevo titular</label>
+      <select id="tr-a" [value]="transferirA()" (change)="transferirA.set(+leerValor($event))">
+        <option [value]="0">Elige un administrador</option>
+        @for (c of candidatosTitular(); track c.usuarioId) {
+          <option [value]="c.usuarioId" [selected]="transferirA() === c.usuarioId">{{ c.empleado ?? c.correo }} · {{ c.correo }}</option>
+        }
+      </select>
+    </div>
+    <ul class="lista-puntos">
+      <li>Le llega un correo y tiene que aceptarla desde el panel.</li>
+      <li>Hasta que acepte, tú sigues como titular. Puedes cancelarla.</li>
+      <li>Tú te quedas como administrador.</li>
+    </ul>
+    <div class="campo">
+      <label for="tr-pw">Tu contraseña</label>
+      <input id="tr-pw" type="password" autocomplete="current-password" [value]="transferirPassword()"
+             (input)="transferirPassword.set(leerValor($event))">
+    </div>
+    @if (transferirError()) {
+      <div class="banda banda--error" role="alert">{{ transferirError() }}</div>
+    }
+    <button type="submit" class="btn btn--primario" [disabled]="ocupado()">{{ ocupado() ? 'Enviando…' : 'Enviar solicitud' }}</button>
   </form>
 </app-panel-lateral>
 

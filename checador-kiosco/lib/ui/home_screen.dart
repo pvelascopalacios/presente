@@ -8,8 +8,10 @@ import '../data/plantillas_store.dart';
 import '../face/face_analyzer.dart';
 import '../face/face_embedder.dart';
 import '../face/matcher.dart';
+import '../face/prueba_vida.dart';
 import '../services/camara.dart';
 import '../services/checada_service.dart';
+import '../services/gafete_checada.dart';
 import '../services/estado_kiosco.dart';
 import '../services/sync_service.dart';
 import 'acuerdo_screen.dart';
@@ -39,13 +41,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _capturando = false;
   int _cuadrosEstables = 0;
   String _indicacion = 'Mira a la cámara';
-  String _detalle = 'Te reconocemos en menos de un segundo, sin tocar nada';
+  String _detalle = _detalleInicio;
+  /// Cuadros alternos: en uno se busca el gafete, en el otro solo el rostro (así no se alenta la cámara).
+  int _cuadroQr = 0;
+
+  static String get _detalleInicio => GafeteChecada.instance.disponible
+      ? 'Te reconocemos sin tocar nada, o muestra tu gafete'
+      : 'Te reconocemos en menos de un segundo, sin tocar nada';
   bool _rostroVisto = false;
   bool _facialDisponible = false;
   Timer? _limpiarMensaje;
   /// Si la cámara no se pudo abrir (permiso negado, sin frontal…), el inicio muestra qué hacer.
   CamaraError? _errorCamara;
   bool _abriendoCamara = false;
+
+  /// Prueba de vida en curso: mientras exista, los cuadros del video van a ella y no al reconocimiento.
+  SesionPruebaVida? _sesionVida;
 
   @override
   void initState() {
@@ -104,18 +115,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Cada cuadro: detección rápida. Tres cuadros seguidos con un rostro cerca y de frente → foto.
   Future<void> _alCuadro(CameraImage imagen) async {
     FaceAnalyzer.instance.alimentarVista(imagen, _camara!);
+    final vida = _sesionVida;
+    if (vida != null) {
+      unawaited(vida.alimentar(imagen, _camara!));
+      return;
+    }
     if (_procesando || _capturando) return;
     _procesando = true;
     try {
       final entrada = FaceAnalyzer.instance.aInputImage(imagen, _camara!);
       if (entrada == null) return;
+      if (GafeteChecada.instance.disponible && (_cuadroQr++).isEven) {
+        final qr = await FaceAnalyzer.instance.leerGafete(entrada);
+        if (qr != null) {
+          _capturando = true;
+          unawaited(_checarGafete(qr));
+          return;
+        }
+      }
       final caras = await FaceAnalyzer.instance.detectarRapido(entrada);
       final ancho = imagen.width < imagen.height ? imagen.width : imagen.height;
       String? aviso;
       if (caras.isEmpty) {
         _cuadrosEstables = 0;
         _mostrar(_rostroVisto ? 'Mira a la cámara' : 'Mira a la cámara',
-            'Te reconocemos en menos de un segundo, sin tocar nada', visto: false);
+            _detalleInicio, visto: false);
         return;
       }
       if (caras.length > 1) {
@@ -160,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _reconocer() async {
     try {
       // Se analiza el cuadro del video que acaba de verse estable: sin detener la cámara ni tomar foto.
-      final analisis = await FaceAnalyzer.instance.analizarUltimoCuadro();
+      var analisis = await FaceAnalyzer.instance.analizarUltimoCuadro();
       if (analisis == null) return; // la cara se movió justo en ese cuadro: se reintenta solo
       final e = EstadoKiosco.instance;
       final todas = PlantillasStore.instance.todas;
@@ -171,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _avisoTemporal('Esta tablet aún no tiene rostros', 'Registra tu rostro o usa tu PIN.');
         return;
       }
-      final m = FaceMatcher.mejor(analisis.vector, todas);
+      var m = FaceMatcher.mejor(analisis.vector, todas);
       final hora = TimeOfDay.now().format(context);
       FaceAnalyzer.instance.ultimoIntento.value = m == null
           ? '$hora · sin parecido con nadie · calidad ${analisis.calidad.toStringAsFixed(2)}'
@@ -192,12 +216,72 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ));
         return;
       }
-      final r = await ChecadaService.instance.conRostro(m, analisis);
+      // Prueba de vida: un gesto al azar para descartar fotos y videos.
+      String? gesto;
+      if (PruebaVida.requerida(m.similitud, analisis.suplantacion)) {
+        final reto = PruebaVida.alAzar();
+        final sesion = SesionPruebaVida(reto);
+        _sesionVida = sesion;
+        _limpiarMensaje?.cancel();
+        _mostrar('Hola, ${_primerNombre(m.empleado.nombre)}. ${reto.indicacion}',
+            'Para confirmar que eres tú y no una foto', visto: true);
+        var resultado = await sesion.esperar();
+        _sesionVida = null;
+        if (resultado == ResultadoReto.cumplido) {
+          // Se vuelve a reconocer al terminar el gesto: tiene que ser la misma persona.
+          final despues = await FaceAnalyzer.instance.analizarUltimoCuadro();
+          final m2 = despues == null ? null : FaceMatcher.mejor(despues.vector, todas);
+          if (despues == null || m2 == null || m2.empleado.empleadoId != m.empleado.empleadoId
+              || m2.similitud < e.umbralDudoso) {
+            resultado = ResultadoReto.otraCara;
+          } else {
+            analisis = despues;
+            m = m2;
+            gesto = reto.clave;
+          }
+        }
+        if (gesto == null) {
+          final motivo = resultado == ResultadoReto.otraCara ? 'OTRA_CARA' : 'SIN_GESTO';
+          FaceAnalyzer.instance.ultimoIntento.value =
+              '${FaceAnalyzer.instance.ultimoIntento.value} · no pasó la prueba de vida ($motivo)';
+          unawaited(ChecadaService.instance.intentoVida(m, analisis, reto.clave, motivo));
+          await _abrir(PinScreen(
+            numero: m.empleado.numeroEmpleado,
+            nombre: m.empleado.nombre,
+            aviso: 'No pudimos confirmar que eres tú y no una foto. Checa con tu PIN '
+                '(quedará por revisar) o regresa para intentarlo de nuevo.',
+            trasPruebaVida: true,
+          ));
+          return;
+        }
+      }
+      final r = await ChecadaService.instance.conRostro(m, analisis, pruebaVida: gesto);
       await _mostrarResultado(r);
     } on StateError catch (e) {
       _avisoTemporal(e.message, 'Intenta de nuevo');
     } on ApiError catch (e) {
       _avisoTemporal(e.mensaje, 'Puedes usar tu PIN');
+    } catch (_) {
+      _avisoTemporal('Algo salió mal', 'Intenta de nuevo o usa tu PIN');
+    } finally {
+      _sesionVida = null;
+      _capturando = false;
+      _cuadrosEstables = 0;
+      if (mounted) await _reanudar();
+    }
+  }
+
+  /// Gafete frente a la cámara: se registra con la foto de este momento.
+  Future<void> _checarGafete(String qr) async {
+    try {
+      _limpiarMensaje?.cancel();
+      _mostrar('Gafete leído', 'Registrando tu checada…', visto: true);
+      final r = await GafeteChecada.instance.checar(qr);
+      await _mostrarResultado(r);
+    } on AvisoGafete catch (a) {
+      _avisoTemporal(a.indicacion, a.detalle);
+    } on StateError catch (e) {
+      _avisoTemporal(e.message, 'Intenta de nuevo');
     } catch (_) {
       _avisoTemporal('Algo salió mal', 'Intenta de nuevo o usa tu PIN');
     } finally {
@@ -207,11 +291,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  static String _primerNombre(String nombre) {
+    final partes = nombre.trim().split(RegExp(r'\s+'));
+    return partes.isEmpty || partes.first.isEmpty ? nombre : partes.first;
+  }
+
   void _avisoTemporal(String indicacion, String detalle) {
     _mostrar(indicacion, detalle, visto: true);
     _limpiarMensaje?.cancel();
     _limpiarMensaje = Timer(const Duration(seconds: 3),
-        () => _mostrar('Mira a la cámara', 'Te reconocemos en menos de un segundo, sin tocar nada', visto: false));
+        () => _mostrar('Mira a la cámara', _detalleInicio, visto: false));
   }
 
   Future<void> _mostrarResultado(ResultadoChecada r) async {
@@ -372,6 +461,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               alto: alto,
               visto: _rostroVisto,
               reconociendo: _indicacion == 'No te muevas…',
+              gesto: _sesionVida != null,
             ),
           ),
           // Indicación en una píldora oscura: se lee con cualquier fondo.
@@ -384,6 +474,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 padding: EdgeInsets.symmetric(horizontal: chico ? 16 : 24, vertical: chico ? 8 : 12),
                 decoration: BoxDecoration(color: Tema.velo, borderRadius: BorderRadius.circular(chico ? 18 : 24)),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (_sesionVida != null) ...[
+                    const Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.verified_user_outlined, size: 18, color: Tema.aviso),
+                      SizedBox(width: 6),
+                      Text('Prueba de vida', style: TextStyle(fontSize: 14, color: Tema.aviso, fontWeight: FontWeight.w600)),
+                    ]),
+                    const SizedBox(height: 4),
+                  ],
                   Text(_indicacion,
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: chico ? 20 : 28, fontWeight: FontWeight.w600)),

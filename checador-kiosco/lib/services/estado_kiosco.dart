@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import '../data/secure_store.dart';
+import 'zona_checado.dart';
 
 /// Últimas checadas que se muestran en la pantalla principal.
 class ChecadaReciente {
@@ -35,6 +40,13 @@ class EstadoKiosco extends ChangeNotifier {
   String empleado = '';
   String metodoChecada = 'FACIAL';
 
+  /// Prueba de vida al checar con rostro: APAGADA, SOSPECHA (si algo se ve raro) o SIEMPRE.
+  /// Con un servidor anterior que no la manda, queda apagada como siempre había sido.
+  String pruebaVida = 'APAGADA';
+
+  /// Zona de checado de la sucursal (solo celulares). Null = apagada, sin punto o servidor anterior.
+  ZonaChecado? zona;
+
   /// Celular: RH lo desvinculó, lo desactivó o quitó el permiso (el servidor ya no lo acepta).
   bool desvinculado = false;
 
@@ -46,6 +58,9 @@ class EstadoKiosco extends ChangeNotifier {
   /// Celular (personal o de cuadrilla): no se fija en pantalla y cada checada lleva ubicación.
   bool get movil => personal || cuadrilla;
 
+  /// La empresa permite checar con gafete (tablets y celulares de cuadrilla).
+  bool gafeteActivo = false;
+
   /// Datos guardados al vincular (sirven sin red, antes de bajar la configuración).
   void aplicarInfo(Map<String, dynamic>? info) {
     if (info == null) return;
@@ -56,6 +71,11 @@ class EstadoKiosco extends ChangeNotifier {
     numeroEmpleado = info['numeroEmpleado'] as String? ?? '';
     empleado = info['empleado'] as String? ?? '';
   }
+  /// La zona guardada en el último arranque con red (para revisarla aunque hoy no haya señal).
+  void aplicarZonaGuardada(Map<String, dynamic>? j) {
+    zona = ZonaChecado.deJson(j);
+  }
+
   final List<ChecadaReciente> recientes = [];
 
   void aplicarConfiguracion(Map<String, dynamic> c) {
@@ -73,6 +93,13 @@ class EstadoKiosco extends ChangeNotifier {
     numeroEmpleado = c['numeroEmpleado'] as String? ?? numeroEmpleado;
     empleado = c['empleado'] as String? ?? empleado;
     metodoChecada = c['metodoChecada'] as String? ?? metodoChecada;
+    pruebaVida = c['pruebaVida'] as String? ?? pruebaVida;
+    gafeteActivo = c['gafeteActivo'] as bool? ?? false;
+    // Servidores anteriores no mandan la llave: se conserva lo que había.
+    if (c.containsKey('zona')) {
+      zona = ZonaChecado.deJson(c['zona']);
+      unawaited(SecureStore.guardarZona(zona?.aJson()).catchError((_) {}));
+    }
     desvinculado = false;
     notifyListeners();
   }

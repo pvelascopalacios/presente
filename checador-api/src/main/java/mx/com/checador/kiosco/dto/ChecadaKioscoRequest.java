@@ -19,5 +19,7 @@ public record ChecadaKioscoRequest(
         @NotNull(message = "Falta la hora de la tablet.") OffsetDateTime tsDispositivo,
         boolean sinConexion,
         /** Solo celulares (personal o de cuadrilla): dónde se checó. Las tablets no la mandan. */
-        @Valid UbicacionRequest ubicacion) {
+        @Valid UbicacionRequest ubicacion,
+        /** La persona checa con PIN porque no pasó la prueba de vida con su rostro. */
+        boolean trasPruebaVida) {
 }

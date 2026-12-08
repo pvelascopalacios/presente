@@ -96,6 +96,19 @@ public class FotoStorage implements ApplicationRunner {
                 RequestBody.fromBytes(contenido));
     }
 
+    /** Contenido de una foto; vacío si la llave no existe (por ejemplo, ya se depuró). */
+    public java.util.Optional<byte[]> leer(String llave) {
+        if (llave == null) {
+            return java.util.Optional.empty();
+        }
+        try {
+            return java.util.Optional.of(s3.getObjectAsBytes(GetObjectRequest.builder()
+                    .bucket(props.bucket()).key(llave).build()).asByteArray());
+        } catch (software.amazon.awssdk.services.s3.model.NoSuchKeyException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
     /** Borra fotos en lotes de 1,000 (límite de S3). Una llave que ya no existe no es error. */
     public void borrar(List<String> llaves) {
         for (int i = 0; i < llaves.size(); i += 1000) {

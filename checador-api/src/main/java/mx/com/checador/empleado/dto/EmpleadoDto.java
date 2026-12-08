@@ -31,5 +31,14 @@ public record EmpleadoDto(
         LocalDate conservarHasta,
         /** Ya pasó el plazo y las fotos siguen guardadas. */
         boolean puedeDepurarFotos,
-        java.time.Instant fotosDepuradasEn) {
+        java.time.Instant fotosDepuradasEn,
+        /** Registro patronal propio (null = toma el de su sucursal). */
+        Long registroPatronalId,
+        /** El que le toca de verdad (el suyo o el de su sucursal), con su razón social. */
+        String registroPatronal,
+        String razonSocial,
+        String rfcPatron,
+        String nss,
+        String curp,
+        String rfc) {
 }

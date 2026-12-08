@@ -66,6 +66,20 @@ export class ApiHttpService {
     URL.revokeObjectURL(enlace.href);
   }
 
+  /** Como descargar(), pero mandando un cuerpo JSON (reportes armados por el usuario). */
+  async descargarPost(url: string, body: unknown, nombrePorOmision = 'reporte'): Promise<void> {
+    const resp = await firstValueFrom(
+      this.http.post(this.base + url, body, { responseType: 'blob', observe: 'response' }),
+    );
+    const disposition = resp.headers.get('Content-Disposition') ?? '';
+    const nombre = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] ?? /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+    const enlace = document.createElement('a');
+    enlace.href = URL.createObjectURL(resp.body as Blob);
+    enlace.download = nombre ? decodeURIComponent(nombre) : nombrePorOmision;
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+  }
+
   private data<T>(obs: Observable<ApiResponse<T>>): Promise<T> {
     return firstValueFrom(obs.pipe(map((r) => r.data as T)));
   }

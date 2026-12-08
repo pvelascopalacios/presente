@@ -1,5 +1,6 @@
 package mx.com.checador.kiosco;
 
+import mx.com.checador.horario.TurnoDelDiaService;
 import lombok.RequiredArgsConstructor;
 import mx.com.checador.domain.checada.TipoChecada;
 import mx.com.checador.domain.horario.*;
@@ -22,34 +23,59 @@ public class PuntualidadCalculator {
     public record Resultado(String puntualidad, Integer minutos, String turno) {
     }
 
-    private final EmpleadoTurnoRepository asignaciones;
-    private final TurnoRepository turnos;
-    private final TurnoDiaRepository dias;
+    private final TurnoDelDiaService turnoDelDia;
 
     public Resultado calcular(Long empleadoId, TipoChecada tipo, ZonedDateTime momento) {
+        return calcular(empleadoId, tipo, momento, null);
+    }
+
+    /**
+     * salidaPrevia: en una ENTRADA, la salida válida inmediatamente anterior del mismo empleado (o null).
+     * Con comida checada sirve para reconocer el regreso de comida.
+     * COMIDA_SALIDA: minutos = duración de la comida (para decir a qué hora regresa).
+     * COMIDA_REGRESO: minutos = lo que duró. COMIDA_TARDE: minutos = lo que se pasó.
+     */
+    public Resultado calcular(Long empleadoId, TipoChecada tipo, ZonedDateTime momento, ZonedDateTime salidaPrevia) {
         LocalDate fecha = momento.toLocalDate();
-        Optional<Turno> turnoOpt = asignaciones.vigenteEn(empleadoId, fecha)
-                .flatMap(a -> turnos.findById(a.getTurnoId()));
-        if (turnoOpt.isEmpty()) {
+        Optional<TurnoDelDiaService.TurnoDelDia> td = turnoDelDia.resolver(empleadoId, fecha);
+        if (td.isEmpty()) {
             return new Resultado("SIN_TURNO", null, null);
         }
-        Turno t = turnoOpt.get();
-        String nombre = t.getNombre() + " " + t.getHoraEntrada() + "–" + t.getHoraSalida();
+        Turno t = td.get().turno();
+        String nombre = t.getNombre() + " " + t.horario();
 
         if (Boolean.TRUE.equals(t.getCruzaMedianoche())) {
             return new Resultado("SIN_EVALUAR", null, nombre);
         }
-        short dia = (short) fecha.getDayOfWeek().getValue();
-        boolean descanso = dias.porTurno(t.getTurnoId()).stream()
-                .filter(d -> d.getDiaSemana() == dia)
-                .findFirst()
-                .map(TurnoDia::getEsDescanso)
-                .orElse(true);
-        if (descanso) {
+        if (td.get().descanso()) {
             return new Resultado("DESCANSO", null, nombre);
         }
 
         LocalTime hora = momento.toLocalTime();
+        // Comida checada: la salida en el rango de comida es salida a comer; la siguiente entrada, el regreso.
+        if (tipo == TipoChecada.SALIDA && t.esHoraDeComida(hora)) {
+            return new Resultado("COMIDA_SALIDA", (int) t.getComidaMin(), nombre);
+        }
+        if (tipo == TipoChecada.ENTRADA && salidaPrevia != null && salidaPrevia.toLocalDate().equals(fecha)
+                && t.esHoraDeComida(salidaPrevia.toLocalTime())) {
+            int duro = (int) Math.max(0, Duration.between(salidaPrevia, momento).toMinutes());
+            int deMas = duro - t.getComidaMin();
+            int tolerancia = t.getComidaToleranciaMin() == null ? 0 : t.getComidaToleranciaMin();
+            return deMas > tolerancia
+                    ? new Resultado("COMIDA_TARDE", deMas, nombre)
+                    : new Resultado("COMIDA_REGRESO", duro, nombre);
+        }
+        // Flexible: la salida no tiene hora fija (por día, lo que le faltó se ve en su jornada); por semana
+        // tampoco hay hora de entrada.
+        if (t.porSemana() || (t.porDia() && tipo == TipoChecada.SALIDA)) {
+            return new Resultado("SIN_EVALUAR", null, nombre);
+        }
+        if (t.porDia()) {
+            long tarde = Duration.between(t.getEntradaHasta(), hora).toMinutes();
+            return tarde > 0
+                    ? new Resultado("RETARDO", (int) tarde, nombre)
+                    : new Resultado("A_TIEMPO", null, nombre);
+        }
         if (tipo == TipoChecada.ENTRADA) {
             long tarde = Duration.between(t.getHoraEntrada(), hora).toMinutes();
             return tarde > t.getToleranciaMin()

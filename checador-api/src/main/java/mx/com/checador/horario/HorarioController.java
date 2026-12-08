@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import mx.com.checador.security.AlcanceService;
 import mx.com.checador.catalogo.dto.EstadoRequest;
 import mx.com.checador.common.ApiResponse;
 import mx.com.checador.common.ApiResponses;
@@ -21,6 +22,7 @@ import java.util.List;
 @PreAuthorize("hasRole('ADMIN_RH')")
 public class HorarioController {
 
+    private final AlcanceService alcance;
     private final TurnoService turnos;
     private final AsignacionTurnoService asignaciones;
     private final DiaFestivoService festivos;
@@ -60,13 +62,16 @@ public class HorarioController {
     // ----- Asignación de turno -----
 
     @GetMapping("/empleados/{empleadoId}/turnos")
-    @PreAuthorize("hasAnyRole('ADMIN_RH', 'JEFE_AREA', 'CONTADOR')")
+    @PreAuthorize("hasRole('CONTADOR') or hasAuthority('PERM_EMPLEADOS_VER')")
     public ResponseEntity<ApiResponse<List<AsignacionDto>>> historial(@PathVariable Long empleadoId) {
+        alcance.exigir(empleadoId);
         return ApiResponses.ok(asignaciones.historial(empleadoId));
     }
 
     @PostMapping("/empleados/{empleadoId}/turnos")
+    @PreAuthorize("hasAuthority('PERM_TURNOS_ASIGNAR')")
     public ResponseEntity<ApiResponse<AsignacionDto>> asignar(@PathVariable Long empleadoId, @Valid @RequestBody AsignacionRequest req) {
+        alcance.exigir(empleadoId);
         return ApiResponses.created(List.of("Turno asignado."), asignaciones.asignar(empleadoId, req));
     }
 

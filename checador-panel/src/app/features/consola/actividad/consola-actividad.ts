@@ -24,7 +24,7 @@ const ACCIONES: Record<string, TipoAccion> = {
   EMPRESA_ALTA: { texto: 'dio de alta la empresa', categoria: 'EMPRESAS', icono: 'empresas', tono: 'ok' },
   EMPRESA_SUSPENDIDA: { texto: 'suspendió la empresa', categoria: 'EMPRESAS', icono: 'pausa', tono: 'error' },
   EMPRESA_REACTIVADA: { texto: 'reactivó la empresa', categoria: 'EMPRESAS', icono: 'reanudar', tono: 'ok' },
-  ACCESO_RH_RESTABLECIDO: { texto: 'restableció el acceso de RH', categoria: 'ACCESOS', icono: 'llave', tono: 'aviso' },
+  ACCESO_RH_RESTABLECIDO: { texto: 'restableció el acceso del titular', categoria: 'ACCESOS', icono: 'llave', tono: 'aviso' },
   CONTADOR_ALTA: { texto: 'dio de alta a una contadora', categoria: 'ACCESOS', icono: 'contadores', tono: 'aviso' },
   CONTADOR_CAMBIO: { texto: 'cambió a una contadora', categoria: 'ACCESOS', icono: 'contadores', tono: 'aviso' },
   CONTADOR_CONTRASENA: { texto: 'generó contraseña de una contadora', categoria: 'ACCESOS', icono: 'llave', tono: 'aviso' },

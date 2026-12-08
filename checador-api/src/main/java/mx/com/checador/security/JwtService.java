@@ -12,6 +12,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -27,6 +28,8 @@ public class JwtService {
     public static final String CLAIM_TIPO = "typ";
     /** true mientras el usuario tenga una contraseña temporal: la API solo le permite cambiarla. */
     public static final String CLAIM_CAMBIAR_PASSWORD = "cpw";
+    /** Permisos del usuario que no es administrador (nombres de Permiso). */
+    public static final String CLAIM_PERMISOS = "per";
     /** true en los tokens de la consola (superadministradores): no llevan empresa. */
     public static final String CLAIM_PLATAFORMA = "plt";
     public static final String ROL_SUPERADMIN = "SUPERADMIN";
@@ -70,7 +73,7 @@ public class JwtService {
         return ahora.plus(props.refreshDays(), ChronoUnit.DAYS);
     }
 
-    public String emitirAcceso(Usuario u, Instant ahora) {
+    public String emitirAcceso(Usuario u, Instant ahora, java.util.Collection<String> permisos) {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
                 .subject(u.getUsuarioId().toString())
@@ -80,6 +83,7 @@ public class JwtService {
                 .claim(CLAIM_ROL, u.getRol().name())
                 .claim(CLAIM_TIPO, "access")
                 .claim(CLAIM_CAMBIAR_PASSWORD, Boolean.TRUE.equals(u.getDebeCambiarPassword()))
+                .claim(CLAIM_PERMISOS, List.copyOf(permisos))
                 .build();
         return firmar(claims);
     }
@@ -125,6 +129,27 @@ public class JwtService {
                 .claim("correo", correo)
                 .build();
         return firmar(claims);
+    }
+
+    /** Rol del token del portal del empleado (no es un usuario del panel). */
+    public static final String ROL_EMPLEADO = "EMPLEADO";
+
+    /** Token del portal del empleado: de una empresa, pero solo sirve en /api/portal/**. subject = empleadoId. */
+    public String emitirAccesoEmpleado(Long empleadoId, Long empresaId, Instant ahora, int minutos) {
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(ISSUER)
+                .subject(empleadoId.toString())
+                .issuedAt(ahora)
+                .expiresAt(ahora.plusSeconds(minutos * 60L))
+                .claim(CLAIM_EMPRESA, empresaId)
+                .claim(CLAIM_ROL, ROL_EMPLEADO)
+                .claim(CLAIM_TIPO, "access")
+                .build();
+        return firmar(claims);
+    }
+
+    public static boolean esEmpleado(Jwt jwt) {
+        return ROL_EMPLEADO.equals(jwt.getClaimAsString(CLAIM_ROL));
     }
 
     /** Prefijo de API al que puede entrar un token sin empresa. */

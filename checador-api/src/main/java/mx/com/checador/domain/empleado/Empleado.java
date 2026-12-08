@@ -82,6 +82,20 @@ public class Empleado {
     @Column(name = "fotos_depuradas_en")
     private Instant fotosDepuradasEn;
 
+    /** Registro patronal propio; null = el de su sucursal. */
+    @Column(name = "registro_patronal_id")
+    private Long registroPatronalId;
+
+    /** Número de Seguridad Social (11 dígitos). */
+    @Column(name = "nss")
+    private String nss;
+
+    @Column(name = "curp")
+    private String curp;
+
+    @Column(name = "rfc")
+    private String rfc;
+
     @Generated(event = EventType.INSERT)
     @Column(name = "creado_en", insertable = false, updatable = false)
     private Instant creadoEn;

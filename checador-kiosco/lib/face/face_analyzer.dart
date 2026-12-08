@@ -12,6 +12,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
@@ -19,7 +20,10 @@ import 'package:path/path.dart' as p;
 
 import '../config.dart';
 import 'anti_spoof.dart';
+import '../data/gafetes_store.dart';
+import '../data/plantillas_store.dart';
 import 'face_embedder.dart';
+import 'matcher.dart';
 import 'recorte.dart';
 
 /// Resultado de analizar una foto: vector del rostro, calidad, suplantación y foto de evidencia reducida.
@@ -54,12 +58,60 @@ class FaceAnalyzer {
     minFaceSize: 0.2,
   ));
 
+  /// Prueba de vida: rápido, pero con ojos abiertos/cerrados y sonrisa.
+  final FaceDetector _gestos = FaceDetector(options: FaceDetectorOptions(
+    performanceMode: FaceDetectorMode.fast,
+    enableClassification: true,
+    minFaceSize: 0.2,
+  ));
+
   final FaceDetector _preciso = FaceDetector(options: FaceDetectorOptions(
     performanceMode: FaceDetectorMode.accurate,
     enableClassification: true,
     enableLandmarks: true,
     minFaceSize: 0.15,
   ));
+
+  /// Gafetes: solo QR (más rápido que buscar todos los formatos).
+  final BarcodeScanner _qr = BarcodeScanner(formats: [BarcodeFormat.qrCode]);
+
+  /// Busca un gafete de Presente en el cuadro (mismo InputImage que la detección de rostro).
+  /// Otros QR (menús, facturas…) se ignoran.
+  Future<String?> leerGafete(InputImage imagen) async {
+    for (final b in await _qr.processImage(imagen)) {
+      final v = b.rawValue?.trim();
+      if (GafetesStore.esGafete(v)) return v;
+    }
+    return null;
+  }
+
+  /// Checada con gafete: foto del momento (el último cuadro del video, requiere [guardarCuadros]) y, si en ella
+  /// se ve una sola cara y el empleado tiene rostro en este equipo, qué tanto se parece a él.
+  Future<(File, double?)> evidenciaGafete(int empleadoId) async {
+    final nv21 = _ultimoNv21;
+    if (nv21 == null) throw StateError('La cámara no está lista. Intenta de nuevo.');
+    final w = _ultimoAncho, h = _ultimoAlto, fila = _ultimoFila, giro = _ultimoGiro;
+    final imagen = _nv21AImagen(nv21, w, h, fila, giro);
+    double? similitud;
+    final rot = InputImageRotationValue.fromRawValue(giro);
+    final propias = PlantillasStore.instance.todas.where((x) => x.empleadoId == empleadoId).toList();
+    if (rot != null && propias.isNotEmpty && FaceEmbedder.instance.listo) {
+      try {
+        final caras = await _preciso.processImage(InputImage.fromBytes(
+          bytes: nv21,
+          metadata: InputImageMetadata(size: Size(w.toDouble(), h.toDouble()), rotation: rot,
+              format: InputImageFormat.nv21, bytesPerRow: fila),
+        ));
+        if (caras.length == 1) {
+          final v = FaceEmbedder.instance.calcular(_alinear(imagen, caras.first));
+          similitud = FaceMatcher.mejor(v, propias)?.similitud;
+        }
+      } catch (_) {
+        // La comparación es un extra: sin ella la checada se registra igual.
+      }
+    }
+    return (await _evidencia(imagen), similitud);
+  }
 
   static const _orientaciones = {
     DeviceOrientation.portraitUp: 0,
@@ -341,6 +393,9 @@ class FaceAnalyzer {
 
   int _confirmacionInicial = 0;
 
+  /// Detección para la prueba de vida (parpadeo, giro, sonrisa). No toca la autocorrección del giro.
+  Future<List<Face>> detectarGestos(InputImage imagen) => _gestos.processImage(imagen);
+
   /// Convierte el cuadro a una imagen RGBA a la mitad de resolución, girada [grados] (sentido horario)
   /// y en espejo si es la cámara frontal, y la publica en [cuadroVista].
   void _actualizarVista(CameraImage im, int grados) {
@@ -527,7 +582,7 @@ class FaceAnalyzer {
     final imagen = _nv21AImagen(nv21, w, h, fila, giro);
     final caja = cara.boundingBox;
     final vector = FaceEmbedder.instance.calcular(_alinear(imagen, cara));
-    final suplantacion = AntiSpoof.instance.probabilidadSuplantacion(_recortar(imagen, caja, 0.6));
+    final suplantacion = AntiSpoof.instance.probabilidadSuplantacion(imagen, caja);
     final tam = (caja.width / imagen.width).clamp(0.0, 0.6) / 0.6;
     final frente = 1 - ((cara.headEulerAngleY ?? 0).abs() / 45).clamp(0.0, 1.0);
     final calidad = (0.5 * tam + 0.5 * frente).clamp(0.0, 1.0).toDouble();
@@ -543,9 +598,8 @@ class FaceAnalyzer {
 
     final caja = cara.boundingBox;
     final recorte = _alinear(imagen, cara);
-    final conMargen = _recortar(imagen, caja, 0.6);
     final vector = FaceEmbedder.instance.calcular(recorte);
-    final suplantacion = AntiSpoof.instance.probabilidadSuplantacion(conMargen);
+    final suplantacion = AntiSpoof.instance.probabilidadSuplantacion(imagen, caja);
 
     // Calidad simple: tamaño del rostro en la foto y qué tan de frente está.
     final tam = (caja.width / imagen.width).clamp(0.0, 0.6) / 0.6;

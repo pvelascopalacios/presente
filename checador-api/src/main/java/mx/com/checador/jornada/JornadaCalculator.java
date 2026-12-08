@@ -18,10 +18,18 @@ import java.util.List;
  * - La jornada pertenece al día de la ENTRADA, aunque la salida caiga al día siguiente (turnos nocturnos).
  * - Con varias entradas/salidas en el día, los huecos entre ellas ya son la comida (no se descuenta nada más).
  *   Con una sola, se descuenta la comida del turno si se trabajó al menos {@code comidaDesdeHoras}.
+ * - Turno con comida checada: el primer hueco que empieza con una salida en el rango de comida es LA comida;
+ *   si pasa de la comida del turno más su tolerancia, se anota el exceso. Si solo checó entrada y salida, se
+ *   descuenta fija y se marca "no checó comida". Hoy, mientras está comiendo (salió en el rango y aún no
+ *   llega la hora de salida del turno), la jornada sigue en curso: esa salida todavía no es salida anticipada.
  * - Día laborable sin checadas: INCIDENCIA si una incidencia aprobada lo cubre; si no, FALTA (o PENDIENTE hoy).
  * - Día laborable: ordinarias = hasta la jornada del turno, sin pasar del máximo legal de su tipo
  *   (8 h diurna, 7 nocturna, 7.5 mixta; arts. 60 y 61 LFT); lo que pase de ahí es extra
  *   (si llega al mínimo configurado). Descanso o festivo trabajado: va aparte, no es extra ordinaria.
+ * - Turno flexible por día: retardo solo si entra después del fin del rango de entrada; salida anticipada =
+ *   lo que le faltó para completar las horas del día; la extra cuenta al pasar esas horas.
+ * - Turno flexible por semana: sin retardos ni salida anticipada. Ordinarias hasta completar la meta de la semana
+ *   (contando lo trabajado de lunes al día anterior); lo que pase se anota como extra en el día en que ocurrió.
  */
 public final class JornadaCalculator {
 
@@ -35,7 +43,13 @@ public final class JornadaCalculator {
             boolean incidencia,          // hay una incidencia aprobada ese día
             List<Checada> checadas,      // válidas, ordenadas, de un rango amplio alrededor del día
             Instant ahora,
-            JornadaProperties props) {
+            JornadaProperties props,
+            int minutosPreviosSemana) { // turno por semana: minutos trabajados de lunes al día anterior
+
+        public Entrada(LocalDate fecha, ZoneId zona, Turno turno, boolean descanso, boolean festivo,
+                       boolean incidencia, List<Checada> checadas, Instant ahora, JornadaProperties props) {
+            this(fecha, zona, turno, descanso, festivo, incidencia, checadas, ahora, props, 0);
+        }
     }
 
     public record Resultado(
@@ -50,7 +64,23 @@ public final class JornadaCalculator {
             int descansoTrabajado,
             int retardo,
             int salidaAnticipada,
-            boolean dentro) {
+            boolean dentro,
+            Instant comidaInicio,        // comida checada: salida a comer
+            Instant comidaFin,           // y regreso (null mientras come)
+            int comidaExceso,            // minutos de más sobre la comida del turno (0 si dentro de la tolerancia)
+            boolean comidaNoChecada,     // turno con comida checada, pero solo checó entrada y salida
+            boolean comiendo) {          // ahora mismo está en su comida
+
+        Resultado(EstadoJornada estado, Instant entrada, Instant salida, int checadas, int trabajados, int comida,
+                  int ordinarios, int extra, int descansoTrabajado, int retardo, int salidaAnticipada, boolean dentro) {
+            this(estado, entrada, salida, checadas, trabajados, comida, ordinarios, extra, descansoTrabajado, retardo,
+                    salidaAnticipada, dentro, null, null, 0, false, false);
+        }
+    }
+
+    /** Lo que se sabe de la comida checada del día. */
+    private record Comida(Instant inicio, Instant fin, int exceso, boolean noChecada, boolean comiendo) {
+        static final Comida NADA = new Comida(null, null, 0, false, false);
     }
 
     private record Par(Checada entrada, Checada salida) {
@@ -61,7 +91,7 @@ public final class JornadaCalculator {
 
     /** null si no hay nada que registrar (sin turno y sin checadas). */
     public static Resultado calcular(Entrada in) {
-        Duration maxTurno = Duration.ofHours(in.props().horasMaxTurno());
+        Duration maxTurno = Duration.ofHours(Turno.horasMaximas(in.turno(), in.props().horasMaxTurno()));
         List<Par> pares = emparejar(in.checadas(), maxTurno).stream()
                 .filter(p -> p.entrada().getTsChecada().atZone(in.zona()).toLocalDate().equals(in.fecha()))
                 .toList();
@@ -83,13 +113,39 @@ public final class JornadaCalculator {
                 sinSalida = true;
             }
         }
+        LocalDate hoyZona = in.ahora().atZone(in.zona()).toLocalDate();
+        Turno tc = in.turno();
+        boolean conComidaChecada = tc != null && tc.comidaChecada() && !in.descanso() && !in.festivo();
+        // Hoy, salió en el rango de comida y aún no es su hora de salida: está comiendo.
+        Par ultimoPar = pares.isEmpty() ? null : pares.get(pares.size() - 1);
+        boolean comiendo = conComidaChecada && !dentro && ultimoPar != null && ultimoPar.salida() != null
+                && in.fecha().equals(hoyZona)
+                && tc.esHoraDeComida(LocalTime.ofInstant(ultimoPar.salida().getTsChecada(), in.zona()))
+                && LocalDateTime.ofInstant(in.ahora(), in.zona()).isBefore(in.fecha().atTime(tc.getHoraSalida()));
+
         int comida = 0;
         int trabajados = (int) bruto;
-        if (pares.size() == 1 && in.turno() != null && bruto >= in.props().comidaDesdeHoras() * 60L) {
+        Comida infoComida = Comida.NADA;
+        if (pares.size() == 1 && in.turno() != null && !comiendo && bruto >= in.props().comidaDesdeHoras() * 60L) {
             comida = Math.min(in.turno().getComidaMin(), trabajados);
             trabajados -= comida;
+            // Solo checó entrada y salida: no checó comida. Si esa salida fue a la hora de comida (salió a comer
+            // y ya no regresó), no se marca: sí checó su salida a comer.
+            Checada unica = pares.get(0).salida();
+            if (conComidaChecada && !dentro && unica != null
+                    && !tc.esHoraDeComida(LocalTime.ofInstant(unica.getTsChecada(), in.zona()))) {
+                infoComida = new Comida(null, null, 0, true, false);
+            }
         } else if (pares.size() > 1) {
             comida = huecos(pares);
+            if (conComidaChecada) {
+                infoComida = comidaChecada(pares, tc, in.zona());
+            }
+        }
+        if (comiendo) {
+            Instant inicio = infoComida.inicio() != null && infoComida.fin() == null ? infoComida.inicio()
+                    : ultimoPar.salida().getTsChecada();
+            infoComida = new Comida(inicio, null, 0, false, true);
         }
 
         Instant primera = pares.isEmpty() ? null : pares.get(0).entrada().getTsChecada();
@@ -125,17 +181,35 @@ public final class JornadaCalculator {
         }
 
         Turno t = in.turno();
-        int jornada = t.minutosOrdinariosDia();
-        int ordinarios = Math.min(trabajados, jornada);
-        int extraBruto = Math.max(0, trabajados - jornada);
+        int ordinarios;
+        int extraBruto;
+        if (t.porSemana()) {
+            int restante = Math.max(0, t.getMinutosSemana() - in.minutosPreviosSemana());
+            ordinarios = Math.min(trabajados, restante);
+            extraBruto = trabajados - ordinarios;
+        } else {
+            int jornada = t.minutosOrdinariosDia();
+            ordinarios = Math.min(trabajados, jornada);
+            extraBruto = Math.max(0, trabajados - jornada);
+        }
         int extra = extraBruto >= in.props().extraMinimaMin() ? extraBruto : 0;
 
-        LocalDateTime entradaEsperada = in.fecha().atTime(t.getHoraEntrada());
-        long tarde = Duration.between(entradaEsperada, LocalDateTime.ofInstant(primera, in.zona())).toMinutes();
-        int retardo = tarde > t.getToleranciaMin() ? (int) tarde : 0;
+        int retardo = 0;
+        if (t.porDia()) {
+            long tarde = Duration.between(in.fecha().atTime(t.getEntradaHasta()), LocalDateTime.ofInstant(primera, in.zona()))
+                    .toMinutes();
+            retardo = tarde > 0 ? (int) tarde : 0;
+        } else if (!t.porSemana()) {
+            LocalDateTime entradaEsperada = in.fecha().atTime(t.getHoraEntrada());
+            long tarde = Duration.between(entradaEsperada, LocalDateTime.ofInstant(primera, in.zona())).toMinutes();
+            retardo = tarde > t.getToleranciaMin() ? (int) tarde : 0;
+        }
 
         int anticipada = 0;
-        if (!dentro && ultimaSalida != null) {
+        if (!dentro && ultimaSalida != null && t.porDia()) {
+            // Se fue sin completar sus horas del día.
+            anticipada = Math.max(0, t.minutosOrdinariosDia() - trabajados);
+        } else if (!dentro && ultimaSalida != null && !t.flexible()) {
             LocalDateTime salidaEsperada = in.fecha().atTime(t.getHoraSalida());
             if (Boolean.TRUE.equals(t.getCruzaMedianoche()) || !t.getHoraSalida().isAfter(t.getHoraEntrada())) {
                 salidaEsperada = salidaEsperada.plusDays(1);
@@ -144,11 +218,31 @@ public final class JornadaCalculator {
             anticipada = antes > 0 ? (int) antes : 0;
         }
 
-        EstadoJornada estado = dentro ? EstadoJornada.EN_CURSO
+        if (comiendo) {
+            anticipada = 0;
+        }
+        EstadoJornada estado = dentro || comiendo ? EstadoJornada.EN_CURSO
                 : sinSalida ? EstadoJornada.SIN_SALIDA
                 : EstadoJornada.COMPLETA;
-        return new Resultado(estado, primera, ultimaSalida, numChecadas, trabajados, comida,
-                ordinarios, extra, 0, retardo, anticipada, dentro);
+        return new Resultado(estado, primera, comiendo ? null : ultimaSalida, numChecadas, trabajados, comida,
+                ordinarios, extra, 0, retardo, anticipada, dentro, infoComida.inicio(), infoComida.fin(),
+                infoComida.exceso(), infoComida.noChecada(), infoComida.comiendo());
+    }
+
+    /** El primer hueco que empieza con una salida en el rango de comida del turno; el exceso pasa la tolerancia. */
+    private static Comida comidaChecada(List<Par> pares, Turno t, ZoneId zona) {
+        for (int i = 1; i < pares.size(); i++) {
+            Checada salida = pares.get(i - 1).salida();
+            if (salida != null && t.esHoraDeComida(LocalTime.ofInstant(salida.getTsChecada(), zona))) {
+                Instant ini = salida.getTsChecada();
+                Instant fin = pares.get(i).entrada().getTsChecada();
+                int duracion = (int) Math.max(0, Duration.between(ini, fin).toMinutes());
+                int deMas = duracion - t.getComidaMin();
+                int tolerancia = t.getComidaToleranciaMin() == null ? 0 : t.getComidaToleranciaMin();
+                return new Comida(ini, fin, deMas > tolerancia ? deMas : 0, false, false);
+            }
+        }
+        return Comida.NADA;
     }
 
     private static List<Par> emparejar(List<Checada> checadas, Duration maxTurno) {

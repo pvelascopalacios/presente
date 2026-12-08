@@ -9,7 +9,7 @@
     <section class="tarjeta listo" aria-labelledby="titulo-listo" role="status">
       <div class="listo-icono" aria-hidden="true">✓</div>
       <h2 id="titulo-listo">{{ c.empresa.nombre }} está lista</h2>
-      <p class="secundario">Entrégale estos datos a {{ form.controls.nombreRh.value || 'la persona de RH' }}. La contraseña no se vuelve a mostrar.</p>
+      <p class="secundario">Entrégale estos datos a {{ form.controls.nombreRh.value || 'el titular de la cuenta' }}. La contraseña no se vuelve a mostrar.</p>
       <dl class="acceso">
         <div><dt>Panel</dt><dd><a [href]="c.empresa.direccionPanel" target="_blank" rel="noopener">{{ c.empresa.direccionPanel.replace('https://', '') }}</a></dd></div>
         <div><dt>Correo</dt><dd>{{ c.correoRh }}</dd></div>
@@ -21,7 +21,7 @@
         <button type="button" class="btn btn--primario" (click)="verEmpresa()">Ver empresa</button>
       </div>
       <p class="secundario listo-siguiente">
-        Siguiente: RH entra a su panel, registra sus empleados y vincula su tablet en <strong>Tablets</strong>.
+        Siguiente: el titular entra a su panel, registra sus empleados y vincula su tablet en <strong>Tablets</strong>.
         <button type="button" class="enlace" (click)="otra()">Crear otra empresa</button>
       </p>
     </section>
@@ -167,8 +167,8 @@
           }
 
           @case (3) {
-            <h2 class="seccion-titulo">Acceso de RH</h2>
-            <p class="nota nota--arriba">Quien administra la empresa en el panel: da de alta empleados, turnos y tablets.</p>
+            <h2 class="seccion-titulo">Titular de la cuenta</h2>
+            <p class="nota nota--arriba">El primer administrador de la empresa y quien responde por la cuenta. De preferencia el dueño o el responsable del negocio; después él da de alta a los demás administradores.</p>
             <div class="rejilla">
               <div class="campo">
                 <label for="a-rhn">Nombre <span class="opcional">opcional</span></label>
@@ -177,7 +177,7 @@
               <div class="campo">
                 <label for="a-rhc">Correo para entrar</label>
                 <input id="a-rhc" type="email" formControlName="correoRh" autocomplete="off" [attr.aria-invalid]="invalido('correoRh')"
-                       placeholder="rh@empresa.mx">
+                       placeholder="direccion@empresa.mx">
                 @if (invalido('correoRh')) {
                   <span class="campo-error">Escribe un correo válido.</span>
                 }

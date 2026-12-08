@@ -40,6 +40,12 @@ public class CatalogoController {
         return ApiResponses.ok(List.of("Sucursal actualizada."), sucursales.actualizar(id, req));
     }
 
+    /** Para tomar el punto de la zona de checado desde una checada real. Sin checadas con ubicación: datos null. */
+    @GetMapping("/sucursales/{id}/ultima-ubicacion")
+    public ResponseEntity<ApiResponse<UltimaUbicacionDto>> ultimaUbicacion(@PathVariable Long id) {
+        return ApiResponses.ok(sucursales.ultimaUbicacion(id).orElse(null));
+    }
+
     @PatchMapping("/sucursales/{id}/estado")
     public ResponseEntity<ApiResponse<SucursalDto>> estadoSucursal(@PathVariable Long id, @Valid @RequestBody EstadoRequest req) {
         return ApiResponses.ok(List.of(req.activo() ? "Sucursal reactivada." : "Sucursal dada de baja."),

@@ -163,6 +163,15 @@ public class ConsolaController {
         return ApiResponses.ok(List.of("Contraseña temporal generada."), r);
     }
 
+    @PostMapping("/empresas/{id}/titular")
+    public ResponseEntity<ApiResponse<EmpresaDetalleDto>> reasignarTitular(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+                                                                           @Valid @RequestBody ReasignarTitularRequest req) {
+        Long admin = permisos.requiere(jwt, Permiso.SOPORTE);
+        EmpresaDetalleDto d = consola.reasignarTitular(id, req.usuarioId(), req.motivo(), admin);
+        actividad.registrar(admin, "TITULAR_REASIGNADO", id, d.titular().correo() + " · " + req.motivo().trim());
+        return ApiResponses.ok(List.of("Titular reasignado."), d);
+    }
+
     // ---- Contadores externos ----
 
     @GetMapping("/contadores")
