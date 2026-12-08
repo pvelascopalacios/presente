@@ -222,6 +222,12 @@
             </div>
           </section>
 
+      @if (edita() && gafeteError(); as err) {
+      <section class="tarjeta" aria-labelledby="t-credencial-err">
+            <h2 id="t-credencial-err" class="subtitulo">Credencial</h2>
+            <div class="recuadro recuadro--aviso">{{ err }}</div>
+          </section>
+      }
       @if (edita() && gafete(); as g) {
       <section class="tarjeta" aria-labelledby="t-credencial">
             <h2 id="t-credencial" class="subtitulo">Credencial</h2>

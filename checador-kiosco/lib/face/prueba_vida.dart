@@ -46,7 +46,11 @@ class PruebaVida {
   /// Margen sobre el umbral de coincidencia: por debajo, el parecido se considera bajo y se pide el gesto.
   static const _margenParecido = 0.06;
 
-  static Reto alAzar() => Reto.values[_azar.nextInt(Reto.values.length)];
+  /// Gestos que se sortean. El giro no entra: inclinar una foto impresa o el celular que la muestra
+  /// también "voltea" la cara para el detector. Parpadear y sonreír no se pueden fingir con una foto.
+  static const _sorteables = [Reto.parpadeo, Reto.sonrisa];
+
+  static Reto alAzar() => _sorteables[_azar.nextInt(_sorteables.length)];
 
   /// Si hay que pedir el gesto para esta checada (ya reconocida con coincidencia alta).
   /// [suplantacion]: probabilidad de foto o pantalla del modelo pasivo (null si el equipo no lo trae).
@@ -58,7 +62,10 @@ class PruebaVida {
       case 'SIEMPRE':
         return true;
       default: // SOSPECHA
-        if (suplantacion != null && suplantacion >= e.umbralSuplantacion * 0.6) return true;
+        // Sin el modelo anti-foto en el equipo no hay forma de sospechar de una foto con buen parecido:
+        // entonces se pide siempre. Cuando el modelo está, solo se pide si algo se ve raro.
+        if (suplantacion == null) return true;
+        if (suplantacion >= e.umbralSuplantacion * 0.6) return true;
         if (similitud < e.umbralCoincidencia + _margenParecido) return true;
         return _azar.nextDouble() < _probabilidadAzar;
     }

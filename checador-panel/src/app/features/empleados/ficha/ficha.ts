@@ -68,6 +68,8 @@ export class EmpleadoFicha implements OnInit {
 
   /** Gafete con QR y foto de la credencial. */
   protected readonly gafete = signal<GafeteEmpleado | null>(null);
+  /** Por qué no se pudo leer el gafete (se muestra en la tarjeta en vez de esconderla). */
+  protected readonly gafeteError = signal<string | null>(null);
   /** Checada móvil: permiso y celular personal vinculado. */
   protected readonly movil = signal<Movil | null>(null);
   protected readonly portal = signal<AccesoPortal | null>(null);
@@ -652,7 +654,18 @@ export class EmpleadoFicha implements OnInit {
       this.revocaciones.set(this.esRh() ? await this.privacidadApi.revocaciones(id).catch(() => []) : []);
       this.movil.set(this.bio() ? await this.movilApi.estado(id).catch(() => null) : null);
       this.portal.set(this.portalP() ? await this.portalApi.acceso(id).catch(() => null) : null);
-      this.gafete.set(this.edita() ? await this.gafeteApi.estado(id).catch(() => null) : null);
+      this.gafete.set(null);
+      this.gafeteError.set(null);
+      if (this.edita()) {
+        try {
+          this.gafete.set(await this.gafeteApi.estado(id));
+        } catch (err) {
+          const status = (err as { status?: number })?.status;
+          this.gafeteError.set(status === 404
+            ? 'El servidor todavía no tiene gafetes. Actualiza y reinicia la API (migración V31).'
+            : 'No se pudo cargar la credencial' + (status ? ` (error ${status})` : '') + '. Vuelve a abrir la ficha.');
+        }
+      }
       this.empleado.set(e);
       this.historial.set(historial);
       this.turnos.set(turnos.filter((t) => t.activo));
