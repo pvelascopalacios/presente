@@ -17,7 +17,7 @@ public record AvisosProperties(Boolean activos, String remitente, String panelUr
             activos = true;
         }
         if (remitente == null || remitente.isBlank()) {
-            remitente = "avisos@presentechecador.com";
+            remitente = "avisos@presentechecador.mx";
         }
         if (panelUrl == null || panelUrl.isBlank()) {
             panelUrl = "http://localhost:4200";

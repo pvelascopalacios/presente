@@ -1,0 +1,6 @@
+# Scripts y configuración del servidor: siempre con saltos de línea de Linux (LF),
+# aunque se editen en Windows. Con CRLF, bash y Caddy fallan.
+*.sh        text eol=lf
+Caddyfile   text eol=lf
+Dockerfile* text eol=lf
+*.yml       text eol=lf

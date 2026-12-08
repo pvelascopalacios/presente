@@ -1,0 +1,59 @@
+# Caddy: candado HTTPS automático (Let's Encrypt) y reparto de peticiones.
+#   /api/...   → la API (contenedor "api", puerto 8082, no se ve desde internet)
+#   lo demás   → el panel de Angular (los mismos archivos para todas las empresas)
+#
+# El certificado *.{$DOMINIO} se comprueba con un registro temporal en Route 53 (reto DNS).
+# Caddy usa el rol del servidor (presente-servidor-role): no hay llaves en este archivo.
+{
+	email {$ACME_EMAIL}
+}
+
+# Snippet: comprobación del dominio por Route 53.
+(dns_route53) {
+	tls {
+		dns route53
+		resolvers 1.1.1.1 8.8.8.8
+	}
+}
+
+# Dominio sin subdominio y www: por ahora llevan a la consola.
+{$DOMINIO}, www.{$DOMINIO} {
+	import dns_route53
+	redir https://consola.{$DOMINIO}{uri} 302
+}
+
+# Todos los subdominios: consola, contadores y cada empresa (laespiga.presentechecador.mx, ...).
+*.{$DOMINIO} {
+	import dns_route53
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), geolocation=(self), microphone=()"
+		-Server
+	}
+
+	# API. Caddy agrega X-Forwarded-For para que la API vea la IP real.
+	handle /api/* {
+		reverse_proxy api:8082
+	}
+
+	# Panel (aplicación de una sola página).
+	handle {
+		root * /srv/panel
+
+		# Archivos con huella en el nombre (main-ABCD1234.js): se guardan en el navegador un año.
+		@conHuella path_regexp conHuella -[A-Z0-9]{8}\.(js|css|woff2?|ttf|png|jpe?g|svg|webp)$
+		header @conHuella Cache-Control "public, max-age=31536000, immutable"
+		# Lo demás (index.html, íconos): siempre se revisa si hay versión nueva.
+		@sinHuella not path_regexp -[A-Z0-9]{8}\.(js|css|woff2?|ttf|png|jpe?g|svg|webp)$
+		header @sinHuella Cache-Control "no-cache"
+
+		try_files {path} /index.html
+		file_server
+	}
+}

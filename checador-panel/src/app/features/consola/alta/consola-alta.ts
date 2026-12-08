@@ -9,6 +9,7 @@ import { ConsolaApi } from '../nucleo/consola.api';
 import { ConsolaIcono } from '../nucleo/consola-icono';
 import { EmpresaCreada, mensualidad, Periodicidad, Plan, PLAN_TEXTO, Planes } from '../nucleo/consola.models';
 import { fecha, hoyMas, pesos, primeroDelMesSiguiente } from '../nucleo/formato-consola';
+import { environment } from '../../../../environments/environment';
 
 const PATRON_CLAVE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const PATRON_RFC = /^$|^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/;
@@ -60,7 +61,7 @@ export class ConsolaAlta implements OnInit {
   protected readonly fecha = fecha;
 
   protected readonly planes = signal<Planes | null>(null);
-  protected readonly dominio = signal('midominio.com');
+  protected readonly dominio = signal(environment.dominioBase);
   protected readonly estadoClave = signal<EstadoClave>('vacia');
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);

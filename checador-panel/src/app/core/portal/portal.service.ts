@@ -86,7 +86,7 @@ export class PortalService {
   private requerirClave(): string {
     const c = this.clave();
     if (!c) {
-      throw new UiApiError(400, 'Entra desde la dirección de tu empresa (por ejemplo, tuempresa.presentechecador.com/mi).');
+      throw new UiApiError(400, 'Entra desde la dirección de tu empresa (por ejemplo, tuempresa.presentechecador.mx/mi).');
     }
     return c;
   }

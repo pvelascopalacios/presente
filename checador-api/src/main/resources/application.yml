@@ -141,15 +141,15 @@ checador:
   # Consola de administración (dueños del sistema).
   portal:
     # Dirección del portal del empleado para las invitaciones. Con {clave} se usa el subdominio de la empresa
-    # (https://{clave}.presentechecador.com); sin él, la clave va en la liga (?c=), útil en desarrollo.
+    # (https://{clave}.presentechecador.mx); sin él, la clave va en la liga (?c=), útil en desarrollo.
     url: ${PORTAL_URL:http://localhost:4200}
     sesion-minutos: ${PORTAL_SESION_MINUTOS:720}
   avisos:
     # false apaga los envíos programados (la prueba desde el panel sigue funcionando).
     activos: ${AVISOS_ACTIVOS:true}
     # Debe ser del dominio verificado en el proveedor de correo.
-    remitente: ${MAIL_FROM:avisos@presentechecador.com}
-    # Dirección del panel para las ligas del correo. Con {clave}: https://{clave}.presentechecador.com
+    remitente: ${MAIL_FROM:avisos@presentechecador.mx}
+    # Dirección del panel para las ligas del correo. Con {clave}: https://{clave}.presentechecador.mx
     panel-url: ${PANEL_URL:${PORTAL_URL:http://localhost:4200}}
     cron: "0 */5 * * * *"
   contador:

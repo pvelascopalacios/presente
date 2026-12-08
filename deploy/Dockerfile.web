@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+# Imagen "web": Caddy (con el módulo de Route 53) + el panel de Angular ya compilado.
+# Se construye desde la raíz del repositorio (docker-compose.yml lo indica con context: ..).
+
+# ---------- 1. Compilar el panel ----------
+FROM node:22-alpine AS panel
+WORKDIR /panel
+COPY checador-panel/package.json checador-panel/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY checador-panel/ ./
+# Configuración de producción (environment.ts con dominioBase: presentechecador.mx).
+RUN npm run build
+
+# ---------- 2. Caddy con el módulo de Route 53 ----------
+FROM caddy:2-builder AS caddy
+RUN xcaddy build --with github.com/caddy-dns/route53
+
+# ---------- 3. Imagen final ----------
+FROM caddy:2
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=panel /panel/dist/checador-panel/browser /srv/panel

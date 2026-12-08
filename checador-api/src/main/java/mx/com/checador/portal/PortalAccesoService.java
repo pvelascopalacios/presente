@@ -43,7 +43,7 @@ public class PortalAccesoService {
 
     /**
      * Dirección del portal. Con {clave} se arma el subdominio de la empresa
-     * (https://{clave}.presentechecador.com); sin él, la clave va en la liga (?c=), útil en desarrollo.
+     * (https://{clave}.presentechecador.mx); sin él, la clave va en la liga (?c=), útil en desarrollo.
      */
     @Value("${checador.portal.url:http://localhost:4200}")
     private String urlPortal;

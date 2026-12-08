@@ -1,0 +1,11 @@
+# Lo que NO se manda a Docker al compilar la imagen "web" (contexto = raíz del repositorio).
+.git
+checador-kiosco
+checador-api
+**/node_modules
+**/dist
+**/.angular
+**/target
+deploy/.env*
+*.zip
+*.png

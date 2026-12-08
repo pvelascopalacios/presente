@@ -18,7 +18,7 @@ export interface MisAvisos {
   extra: OpcionAviso;
   solicitudes: OpcionAviso;
   semanal: OpcionAviso;
-  /** "La Espiga · Presente <avisos@presentechecador.com>" */
+  /** "La Espiga · Presente <avisos@presentechecador.mx>" */
   remitente: string;
   /** Tablets y celulares de cuadrilla que dejan de reportar en horario de turnos. Servidores anteriores no lo mandan. */
   equipos?: OpcionAviso;

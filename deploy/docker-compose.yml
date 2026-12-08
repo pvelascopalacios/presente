@@ -1,0 +1,57 @@
+# Producción en AWS: la API y Caddy (HTTPS + panel). La base es RDS y las fotos van a S3.
+#
+#   ./actualizar.sh            (la forma normal: baja el código, carga secretos, compila y reinicia)
+#   docker compose ps          (ver si están corriendo)
+#   docker compose logs -f api (ver lo que dice la API; Ctrl+C para salir)
+#
+# Configuración: .env.produccion (no secreta) y .env.secretos (la genera cargar-secretos.sh).
+# Ninguno de los dos se sube a GitHub.
+name: presente
+
+services:
+  api:
+    build: ../checador-api
+    image: presente-api:latest
+    restart: unless-stopped
+    env_file:
+      - .env.produccion
+      - .env.secretos
+    environment:
+      TZ: UTC
+      # La API está detrás de Caddy: toma la IP real del encabezado X-Forwarded-For.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    expose:
+      - "8082"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    image: presente-web:latest
+    restart: unless-stopped
+    depends_on:
+      - api
+    env_file:
+      - .env.produccion
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # Aquí guarda Caddy los certificados: si se borra, los vuelve a pedir.
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  caddy-data:
+  caddy-config:

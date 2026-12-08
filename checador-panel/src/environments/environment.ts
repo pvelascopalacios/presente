@@ -3,5 +3,5 @@ export const environment = {
   production: true,
   apiUrl: '',
   /** Cada empresa entra en https://<clave>.<dominioBase>; la consola en https://consola.<dominioBase>. */
-  dominioBase: 'midominio.com',
+  dominioBase: 'presentechecador.mx',
 };
