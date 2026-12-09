@@ -11,5 +11,7 @@ public record ConfiguracionKioscoDto(
         /** Zona de checado de la sucursal; null si está apagada o la sucursal no tiene punto. Solo la usan los celulares. */
         ZonaKioscoDto zona,
         /** Se puede checar mostrando el gafete con QR (tablets y celulares de cuadrilla). */
-        boolean gafeteActivo) {
+        boolean gafeteActivo,
+        /** Huella del PIN para salir del modo kiosco ("pbkdf2-sha256$iteraciones$sal$huella"); null si no hay o no es tablet. */
+        String salidaKiosco) {
 }

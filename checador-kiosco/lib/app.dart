@@ -6,6 +6,7 @@ import 'data/secure_store.dart';
 import 'face/anti_spoof.dart';
 import 'face/face_embedder.dart';
 import 'kiosk/modo_kiosco.dart';
+import 'services/salida_kiosco.dart';
 import 'services/estado_kiosco.dart';
 import 'services/sync_service.dart';
 import 'ui/home_screen.dart';
@@ -54,6 +55,7 @@ class _ArranqueState extends State<_Arranque> {
       } catch (_) {}
     }
     await AntiSpoof.instance.cargar();
+    await SalidaKiosco.instance.cargar();
     final token = await SecureStore.token();
     EstadoKiosco.instance.aplicarInfo(await SecureStore.info());
     EstadoKiosco.instance.aplicarZonaGuardada(await SecureStore.zona());
@@ -68,6 +70,8 @@ class _ArranqueState extends State<_Arranque> {
   Future<void> _entrar() async {
     await ModoKiosco.registrarModo(EstadoKiosco.instance.modo);
     if (EstadoKiosco.instance.movil) {
+      // Un celular nunca queda fijo en pantalla (por si antes estuvo vinculado como tablet).
+      await ModoKiosco.desactivar();
       await WakelockPlus.disable();
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       await SyncService.instance.iniciar();
@@ -80,6 +84,8 @@ class _ArranqueState extends State<_Arranque> {
   /// RH desvinculó o desactivó el celular: se borra la vinculación y se vuelve a pedir un código.
   Future<void> _desvincular() async {
     SyncService.instance.detener();
+    await ModoKiosco.desactivar();
+    await SalidaKiosco.instance.olvidar();
     await SecureStore.borrarVinculacion();
     EstadoKiosco.instance
       ..modo = 'TABLET'

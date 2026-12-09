@@ -10,6 +10,7 @@ class SecureStore {
   static const _kLlave = 'llave_local';
   static const _kInfo = 'dispositivo_info';
   static const _kZona = 'zona_checado';
+  static const _kSalida = 'salida_kiosco';
 
   static Future<String?> token() => _storage.read(key: _kToken);
 
@@ -27,6 +28,7 @@ class SecureStore {
     await _storage.delete(key: _kToken);
     await _storage.delete(key: _kInfo);
     await _storage.delete(key: _kZona);
+    await _storage.delete(key: _kSalida);
   }
 
   /// Zona de checado de la sucursal (para revisarla aunque el celular abra sin red). Null = sin zona.
@@ -44,6 +46,23 @@ class SecureStore {
       await _storage.delete(key: _kZona);
     } else {
       await _storage.write(key: _kZona, value: jsonEncode(zona));
+    }
+  }
+
+  /// Huella del PIN para salir del modo kiosco (para revisarlo aunque la tablet abra sin red).
+  static Future<String?> salidaKiosco() async {
+    try {
+      return await _storage.read(key: _kSalida);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> guardarSalidaKiosco(String? huella) async {
+    if (huella == null) {
+      await _storage.delete(key: _kSalida);
+    } else {
+      await _storage.write(key: _kSalida, value: huella);
     }
   }
 

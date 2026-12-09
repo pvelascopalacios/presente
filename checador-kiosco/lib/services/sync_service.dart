@@ -11,6 +11,7 @@ import '../data/gafetes_store.dart';
 import '../data/plantillas_store.dart';
 import '../config.dart';
 import 'estado_kiosco.dart';
+import 'salida_kiosco.dart';
 import 'updater.dart';
 
 /// Tareas de fondo: configuración, plantillas, envío de la cola, reporte de estado y actualizaciones.
@@ -74,6 +75,8 @@ class SyncService {
     try {
       final c = await ApiClient.instance.get('/api/kiosco/configuracion') as Map<String, dynamic>;
       EstadoKiosco.instance.aplicarConfiguracion(c);
+      // Servidores anteriores no mandan el PIN de salida: se conserva el que había.
+      if (c.containsKey('salidaKiosco')) await SalidaKiosco.instance.actualizar(c['salidaKiosco'] as String?);
       EstadoKiosco.instance.conexion(true);
     } on ApiError catch (e) {
       EstadoKiosco.instance.conexion(!e.sinConexion);

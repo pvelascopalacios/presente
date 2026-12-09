@@ -8,6 +8,8 @@ import { Dispositivo, Sucursal } from '../../core/models/panel.models';
 import { AvisoService } from '../../core/ui/aviso.service';
 import { PanelLateral } from '../../shared/panel-lateral/panel-lateral';
 import { ConsolaIcono } from '../consola/nucleo/consola-icono';
+import { AuthService } from '../../core/auth/auth.service';
+import { SalidaKioscoTarjeta } from './salida-kiosco/salida-kiosco';
 
 type EstadoTablet = 'EN_LINEA' | 'SIN_CONEXION' | 'SIN_VINCULAR' | 'DESACTIVADA';
 
@@ -62,7 +64,7 @@ function hace(iso: string | null, ahora: number): string {
 
 @Component({
   selector: 'app-tablets',
-  imports: [ReactiveFormsModule, PanelLateral, ConsolaIcono],
+  imports: [ReactiveFormsModule, PanelLateral, ConsolaIcono, SalidaKioscoTarjeta],
   templateUrl: './tablets.html',
   styleUrl: './tablets.scss',
 })
@@ -70,6 +72,8 @@ export class TabletsPagina implements OnInit {
   private readonly api = inject(ConfigApi);
   private readonly avisos = inject(AvisoService);
   private readonly destroyRef = inject(DestroyRef);
+  /** Solo los administradores de RH configuran el PIN de salida del modo kiosco. */
+  protected readonly esRh = inject(AuthService).esRh;
 
   protected readonly dispositivos = signal<Dispositivo[]>([]);
   protected readonly sucursales = signal<Sucursal[]>([]);

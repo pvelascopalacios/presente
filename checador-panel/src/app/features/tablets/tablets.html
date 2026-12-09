@@ -50,6 +50,10 @@
     </div>
   }
 
+  @if (esRh() && resumen().tablets > 0) {
+    <app-salida-kiosco />
+  }
+
   @if (resumen().tablets > 0 && resumen().cuadrillas > 0) {
     <div class="filtros" role="group" aria-label="Tipo de equipo">
       <button type="button" class="filtro" [attr.aria-pressed]="filtro() === 'TODOS'" (click)="filtro.set('TODOS')">Todos <span class="filtro-n">{{ tarjetas().length }}</span></button>

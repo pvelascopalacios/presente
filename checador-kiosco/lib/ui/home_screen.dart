@@ -25,6 +25,7 @@ import 'widgets/barra_estado.dart';
 import 'widgets/reloj.dart';
 import 'widgets/vista_camara.dart';
 import 'widgets/marca_presente.dart';
+import 'widgets/salida_kiosco_ui.dart';
 import 'widgets/aro_guia.dart';
 
 /// Pantalla principal: la cámara reconoce el rostro sin que el empleado toque nada.
@@ -420,6 +421,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final c = _camara;
     final chico = MediaQuery.sizeOf(context).shortestSide < 600; // celular
     return Scaffold(
+      // Solo se ve mientras RH tiene la tablet fuera del modo kiosco.
+      bottomNavigationBar: const FranjaPausaKiosco(),
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.all(chico ? 12 : 24),
@@ -503,7 +506,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _encabezado() {
     final e = EstadoKiosco.instance;
     return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      const MarcaPresente(tamano: 34),
+      // Mantener presionado 5 s: PIN de RH para sacar la tablet del modo kiosco unos minutos.
+      const GestoSalida(child: MarcaPresente(tamano: 34)),
       const SizedBox(width: 10),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(e.sucursal.isEmpty ? 'Presente' : e.sucursal, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),

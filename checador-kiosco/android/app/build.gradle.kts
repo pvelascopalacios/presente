@@ -19,7 +19,8 @@ if (tieneLlave) {
 
 android {
     namespace = "mx.com.checador.kiosco"
-    compileSdk = flutter.compileSdkVersion
+    // Google Play exige apuntar a Android 16 (API 36) o superior.
+    compileSdk = 36
     ndkVersion = "27.0.12077973"
 
     compileOptions {
@@ -35,9 +36,14 @@ android {
         // No cambiar: las tablets ya instaladas se actualizan por este identificador.
         applicationId = "mx.com.checador.kiosco"
         minSdk = 26
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Símbolos del código nativo (TensorFlow Lite, ML Kit) para que Play muestre fallos legibles.
+        ndk {
+            debugSymbolLevel = "SYMBOL_TABLE"
+        }
     }
 
     // Dos variantes de la misma app:

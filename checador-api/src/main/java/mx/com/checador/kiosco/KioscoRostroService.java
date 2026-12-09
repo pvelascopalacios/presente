@@ -51,6 +51,7 @@ public class KioscoRostroService {
     private final PruebaVidaConfig pruebaVida;
     private final ZonaChecado zonaChecado;
     private final mx.com.checador.gafete.GafeteService gafetes;
+    private final mx.com.checador.dispositivo.SalidaKioscoService salidaKiosco;
 
     @Value("${checador.kiosco.rebote-segundos:120}")
     private long reboteSegundos;
@@ -165,7 +166,8 @@ public class KioscoRostroService {
                 zonaChecado.de(d.sucursalId())
                         .map(z -> new mx.com.checador.kiosco.dto.ZonaKioscoDto(z.latitud(), z.longitud(), z.radioM(), z.modo()))
                         .orElse(null),
-                !d.personal() && gafetes.activo());
+                !d.personal() && gafetes.activo(),
+                d.personal() || d.cuadrilla() ? null : salidaKiosco.paraTablet());
     }
 
     public AppVersionDto version() {

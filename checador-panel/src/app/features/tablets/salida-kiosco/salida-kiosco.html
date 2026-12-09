@@ -1,0 +1,56 @@
+<section class="tarjeta salida" aria-labelledby="salida-titulo">
+  <div class="salida-cabeza">
+    <span class="salida-icono" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.5-2" />
+      </svg>
+    </span>
+    <div class="salida-texto">
+      <h2 id="salida-titulo" class="salida-titulo">
+        PIN para salir del modo kiosco
+        @if (estado(); as e) {
+          <span class="chip" [class.chip--ok]="e.configurado" [class.chip--neutro]="!e.configurado">
+            {{ e.configurado ? 'Configurado' : 'Sin PIN' }}
+          </span>
+        }
+      </h2>
+      <p class="salida-ayuda">
+        En la tablet, mantén presionado el logo <strong>presente</strong> 5 segundos y escribe este PIN: la app se puede
+        ocultar 10 minutos y luego se vuelve a fijar sola. Sirve en todas las tablets, aun sin internet.
+      </p>
+      @if (detalle(); as d) {
+        <p class="salida-meta">Último cambio: {{ d }}</p>
+      }
+    </div>
+    @if (!editando() && estado(); as e) {
+      <div class="salida-acciones">
+        <button type="button" class="btn" [disabled]="ocupado()" (click)="abrir()">{{ e.configurado ? 'Cambiar PIN' : 'Configurar PIN' }}</button>
+        @if (e.configurado) {
+          <button type="button" class="btn btn--icono salida-quitar" [disabled]="ocupado()" (click)="quitar()">Quitar</button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (editando()) {
+    <form class="salida-form" (submit)="$event.preventDefault(); guardar()">
+      <label class="campo">
+        <span>PIN nuevo (4 a 8 números)</span>
+        <input type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"
+               [value]="pin()" (input)="escribir('pin', $any($event.target).value)" />
+      </label>
+      <label class="campo">
+        <span>Repite el PIN</span>
+        <input type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"
+               [value]="confirmacion()" (input)="escribir('confirmacion', $any($event.target).value)" />
+      </label>
+      <div class="salida-botones">
+        <button type="button" class="btn" (click)="cancelar()">Cancelar</button>
+        <button type="submit" class="btn btn--primario" [disabled]="ocupado()">{{ ocupado() ? 'Guardando…' : 'Guardar' }}</button>
+      </div>
+      @if (error(); as err) {
+        <p class="salida-error" role="alert">{{ err }}</p>
+      }
+    </form>
+  }
+</section>
