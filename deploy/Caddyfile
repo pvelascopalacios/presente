@@ -20,7 +20,16 @@
 # Su certificado se comprueba por la página web (puerto 80), no por Route 53:
 # así no compite con el de *.{$DOMINIO} por el mismo registro _acme-challenge.
 {$DOMINIO}, www.{$DOMINIO} {
-	redir https://consola.{$DOMINIO}{uri} 302
+	# Páginas públicas (política de privacidad para Google Play y App Store).
+	handle /privacidad {
+		root * /srv/sitio
+		rewrite * /privacidad.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle {
+		redir https://consola.{$DOMINIO}{uri} 302
+	}
 }
 
 # Todos los subdominios: consola, contadores y cada empresa (laespiga.presentechecador.mx, ...).
