@@ -1,8 +1,20 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Llave de firma propia (android/key.properties). Nunca se sube a GitHub: está en .gitignore.
+// Sin ese archivo, release se firma con la llave de pruebas (sirve para probar, no para publicar).
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+val tieneLlave = keystorePropertiesFile.exists()
+if (tieneLlave) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
 android {
@@ -20,6 +32,7 @@ android {
     }
 
     defaultConfig {
+        // No cambiar: las tablets ya instaladas se actualizan por este identificador.
         applicationId = "mx.com.checador.kiosco"
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
@@ -27,10 +40,40 @@ android {
         versionName = flutter.versionName
     }
 
+    // Dos variantes de la misma app:
+    //   tablet: APK directo para tablets de sucursal (kiosco, arranque al encender, autoactualización).
+    //   tienda: Google Play, celulares de empleados (sin permisos de kiosco ni de instalar APK).
+    flavorDimensions += "canal"
+    productFlavors {
+        create("tablet") {
+            dimension = "canal"
+        }
+        create("tienda") {
+            dimension = "canal"
+        }
+    }
+
+    signingConfigs {
+        if (tieneLlave) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Firma de debug por ahora; antes de entregar al cliente se configura una llave propia.
-            signingConfig = signingConfigs.getByName("debug")
+            // Reglas para el optimizador (R8): TensorFlow Lite y ML Kit.
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (tieneLlave) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("AVISO: falta android/key.properties; release se firma con la llave de pruebas.")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

@@ -1,15 +1,21 @@
+import 'package:flutter/services.dart' show appFlavor;
+
 /// Configuración de compilación. La URL del backend se pasa al compilar:
 ///   flutter run --dart-define=API_URL=http://192.168.1.50:8082
 /// En el emulador de Android, la máquina anfitriona es 10.0.2.2.
 class Config {
   static const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:8082');
 
-  /// Compilación para Google Play o App Store (--dart-define=TIENDA=true): la app no se actualiza sola
-  /// (las tiendas lo prohíben); las versiones nuevas llegan por la tienda.
-  static const tienda = bool.fromEnvironment('TIENDA');
+  /// Compilación para Google Play o App Store: la app no se actualiza sola (las tiendas lo prohíben);
+  /// las versiones nuevas llegan por la tienda. Se activa con la variante `--flavor tienda`
+  /// (o, como antes, con --dart-define=TIENDA=true).
+  static const tienda = bool.fromEnvironment('TIENDA') || appFlavor == 'tienda';
 
   /// Modo personal: una ubicación más vieja que esto se vuelve a pedir al checar.
   static const ubicacionVigente = Duration(minutes: 2);
+
+  /// Política de privacidad pública (la piden Google Play y App Store, también dentro de la app).
+  static const politicaPrivacidad = 'https://presentechecador.mx/privacidad';
 
   /// Modo personal: cada cuánto reporta estado y baja su rostro (cuida batería y datos del celular).
   static const personalHeartbeatSegundos = 900;

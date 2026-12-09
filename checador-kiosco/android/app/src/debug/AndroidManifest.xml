@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Solo en pruebas: permite http:// para hablar con la API de tu computadora (http://10.0.2.2:8082). -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

@@ -8,6 +8,7 @@ import '../data/api_client.dart';
 import '../data/secure_store.dart';
 import '../services/estado_kiosco.dart';
 import 'tema.dart';
+import 'widgets/enlace_privacidad.dart';
 import 'widgets/marca_presente.dart';
 
 /// Primer arranque: canjea el código del panel por el token del equipo.
@@ -181,6 +182,8 @@ class _VincularScreenState extends State<VincularScreen> {
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    const Center(child: EnlacePrivacidad()),
                   ]),
                 ),
               ]),

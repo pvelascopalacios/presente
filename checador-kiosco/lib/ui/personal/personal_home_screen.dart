@@ -15,7 +15,9 @@ import '../acuerdo_screen.dart';
 import '../enrolamiento_screen.dart';
 import '../pin_screen.dart';
 import '../tema.dart';
+import '../widgets/aviso_ubicacion.dart';
 import '../widgets/barra_estado.dart';
+import '../widgets/enlace_privacidad.dart';
 import '../widgets/fila_reciente.dart';
 import '../widgets/marca_presente.dart';
 import '../widgets/reloj.dart';
@@ -44,6 +46,8 @@ class _PersonalHomeScreenState extends State<PersonalHomeScreen> with WidgetsBin
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Antes de la ventana de permiso de Android se explica para qué es la ubicación (Google Play).
+    UbicacionService.instance.avisoPrevio ??= mostrarAvisoUbicacion;
     UbicacionService.instance.actualizar();
   }
 
@@ -254,6 +258,7 @@ class _PersonalHomeScreenState extends State<PersonalHomeScreen> with WidgetsBin
                           : 'Tu ubicación se guarda solo cuando checas. La app no te sigue durante el día.',
                       style: const TextStyle(fontSize: 12, color: Tema.textoTenue),
                     ),
+                    const Align(alignment: Alignment.centerLeft, child: EnlacePrivacidad()),
                   ]),
                 ),
               ),

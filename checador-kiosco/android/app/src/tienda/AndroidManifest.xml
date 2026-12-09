@@ -1,0 +1,12 @@
+<!--
+  Solo variante "tienda" (Google Play): celulares de empleados.
+  Google Play prohíbe que una app se actualice por fuera de la tienda; el plugin ota_update
+  agrega este permiso por su cuenta, así que aquí se quita explícitamente.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+</manifest>

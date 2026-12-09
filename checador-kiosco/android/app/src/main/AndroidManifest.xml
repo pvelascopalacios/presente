@@ -1,23 +1,31 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!--
+  Manifest común a las dos variantes (tienda y tablet).
+  Lo exclusivo del kiosco (arranque al encender, propietario del dispositivo, pantalla de inicio,
+  autoactualización) está en src/tablet/AndroidManifest.xml, para que la versión de Google Play no lo lleve.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Checada móvil: ubicación solo mientras la app está abierta (nunca en segundo plano). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <uses-feature android:name="android.hardware.camera.front" android:required="true" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <!--
-      usesCleartextTraffic=true solo para desarrollo con http://. En producción el backend va por HTTPS:
-      quita este atributo antes de generar el APK para el cliente.
+      Sin usesCleartextTraffic: la versión release solo habla por HTTPS.
+      La versión de pruebas (debug) sí permite http:// para tu computadora (src/debug/AndroidManifest.xml).
     -->
     <application
-        android:label="Checador"
+        android:label="Presente"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true">
+        android:roundIcon="@mipmap/ic_launcher_round">
 
         <activity
             android:name=".MainActivity"
@@ -35,31 +43,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-                <!-- Puede quedar como pantalla de inicio del equipo en modo kiosco. -->
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
-        <!-- Arranca la app al encender la tablet. -->
-        <receiver android:name=".BootReceiver" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-
-        <!-- Necesario para que la app sea "propietaria del dispositivo" (bloqueo total). -->
-        <receiver
-            android:name=".AdminReceiver"
-            android:exported="true"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/device_admin" />
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-            </intent-filter>
-        </receiver>
+        <!-- El servicio en primer plano de geolocator no se usa (solo se pide la ubicación al checar). -->
+        <service
+            android:name="com.baseflow.geolocator.GeolocatorLocationService"
+            tools:node="remove" />
 
         <meta-data android:name="flutterEmbedding" android:value="2" />
     </application>

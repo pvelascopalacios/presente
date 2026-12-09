@@ -52,6 +52,10 @@ class UbicacionService {
   static final UbicacionService instance = UbicacionService._();
 
   final estado = ValueNotifier<EstadoUbicacion>(const EstadoUbicacion());
+
+  /// Aviso que se muestra justo antes de la ventana de Android que pide el permiso (lo exige Google
+  /// Play). Devuelve true si la persona decide continuar. Lo pone la pantalla del celular.
+  Future<bool> Function()? avisoPrevio;
   Future<EstadoUbicacion>? _enCurso;
 
   /// Pide permiso (solo "mientras se usa la app") y toma la ubicación actual.
@@ -125,6 +129,9 @@ class UbicacionService {
       if (!await Geolocator.isLocationServiceEnabled()) return ProblemaUbicacion.gpsApagado;
       var permiso = await Geolocator.checkPermission();
       if (permiso == LocationPermission.denied) {
+        // Primero se explica para qué es; si la persona dice "Ahora no", no se pide.
+        final aviso = avisoPrevio;
+        if (aviso != null && !await aviso()) return ProblemaUbicacion.permisoNegado;
         permiso = await Geolocator.requestPermission();
       }
       if (permiso == LocationPermission.deniedForever) return ProblemaUbicacion.permisoBloqueado;
@@ -159,6 +166,9 @@ class UbicacionService {
   Future<void> abrirAjustes(ProblemaUbicacion p) async {
     if (p == ProblemaUbicacion.gpsApagado) {
       await Geolocator.openLocationSettings();
+    } else if (p == ProblemaUbicacion.permisoNegado) {
+      // Aún se puede pedir dentro de la app (con su aviso previo); solo si lo bloqueó se va a Ajustes.
+      await actualizar();
     } else {
       await Geolocator.openAppSettings();
     }

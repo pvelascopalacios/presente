@@ -77,6 +77,14 @@ public class KioscoService {
     @Value("${checador.kiosco.horas-max-turno:20}")
     private long horasMaxTurno;
 
+    /** Código fijo para los revisores de las tiendas (vacío = apagado). Solo vincula en la empresa de demostración. */
+    @Value("${checador.revision.codigo:}")
+    private String revisionCodigo;
+
+    /** Clave de la empresa de demostración donde entran los revisores. */
+    @Value("${checador.revision.empresa:}")
+    private String revisionEmpresa;
+
     // ------------------------------------------------------------------
     // Vinculación y estado
     // ------------------------------------------------------------------
@@ -84,9 +92,14 @@ public class KioscoService {
     @Transactional
     public VinculacionDto vincular(VincularRequest req) {
         String token = Hashes.tokenAleatorio();
-        List<Map<String, Object>> filas = jdbcTemplate.queryForList(
-                "SELECT o_dispositivo_id, o_empresa_id, o_sucursal_id, o_codigo FROM dispositivo_vincular(?, ?, ?)",
-                Hashes.sha256Hex(Hashes.normalizarCodigo(req.codigo())), Hashes.sha256Hex(token), req.versionApp());
+        List<Map<String, Object>> filas = esCodigoRevision(req.codigo())
+                // Revisor de Google Play / App Store: celular de cuadrilla nuevo en la empresa de demostración.
+                ? jdbcTemplate.queryForList(
+                        "SELECT o_dispositivo_id, o_empresa_id, o_sucursal_id, o_codigo FROM revision_vincular(?, ?, ?, ?)",
+                        revisionEmpresa.trim(), Hashes.sha256Hex(token), req.versionApp(), req.equipo())
+                : jdbcTemplate.queryForList(
+                        "SELECT o_dispositivo_id, o_empresa_id, o_sucursal_id, o_codigo FROM dispositivo_vincular(?, ?, ?)",
+                        Hashes.sha256Hex(Hashes.normalizarCodigo(req.codigo())), Hashes.sha256Hex(token), req.versionApp());
         if (filas.isEmpty()) {
             throw BusinessException.badRequest("El código no es válido o ya venció. Genera uno nuevo en el panel.");
         }
@@ -122,6 +135,20 @@ public class KioscoService {
                 dueno == null ? null : dueno.getEmpleadoId(),
                 dueno == null ? null : dueno.getNumeroEmpleado(),
                 dueno == null ? null : dueno.getNombreCompleto());
+    }
+
+    /** True solo si el código de revisión está configurado (8 caracteres) y es el que se escribió. */
+    private boolean esCodigoRevision(String codigo) {
+        if (revisionCodigo == null || revisionEmpresa == null || revisionEmpresa.isBlank()) {
+            return false;
+        }
+        String esperado = Hashes.normalizarCodigo(revisionCodigo);
+        if (esperado.length() != 8) {
+            return false;
+        }
+        return java.security.MessageDigest.isEqual(
+                esperado.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                Hashes.normalizarCodigo(codigo).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     @Transactional

@@ -9,6 +9,7 @@ import 'kiosk/modo_kiosco.dart';
 import 'services/estado_kiosco.dart';
 import 'services/sync_service.dart';
 import 'ui/home_screen.dart';
+import 'ui/navegacion.dart';
 import 'ui/personal/personal_home_screen.dart';
 import 'ui/tema.dart';
 import 'ui/vincular_screen.dart';
@@ -20,6 +21,7 @@ class ChecadorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Presente',
+      navigatorKey: navegador,
       debugShowCheckedModeBanner: false,
       theme: Tema.tema,
       home: const _Arranque(),

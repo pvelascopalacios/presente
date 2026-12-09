@@ -43,6 +43,8 @@ dev_dependencies:
   flutter_lints: ^4.0.0
 
 flutter:
+  # Variante que usa `flutter run` sin --flavor (la de tablet, como hasta ahora).
+  default-flavor: tablet
   uses-material-design: true
   assets:
     - assets/models/
