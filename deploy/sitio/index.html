@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presente · Checador de asistencia con reconocimiento facial</title>
+<meta name="description" content="Checador de asistencia para empresas en México: tu equipo checa con su rostro en una tablet y Recursos Humanos ve retardos, faltas y horas extra al momento. Listo para el registro electrónico de jornada.">
+<link rel="canonical" href="https://presentechecador.mx/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Presente · Checador de asistencia">
+<meta property="og:description" content="Sabes quién llegó, a qué hora y desde dónde. Sin papel y sin pretextos.">
+<meta property="og:url" content="https://presentechecador.mx/">
+<meta name="theme-color" content="#0B1626">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 84'%3E%3Crect width='84' height='84' rx='20' fill='%230f766e'/%3E%3Ccircle cx='58.5' cy='25.5' r='7' fill='%23fff'/%3E%3Cpath d='M22.5 47.5l14 14 22-24' fill='none' stroke='%23fff' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--oscuro:#0B1626;--oscuro2:#132238;--borde-osc:#22344F;--verde:#0F766E;--verde-claro:#14B8A6;--menta:#5EEAD4;--menta-fondo:#CCFBF1;--fondo:#F6F9F8;--texto:#0F172A;--suave:#475569;--linea:#E2E8F0}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--texto);background:var(--fondo);line-height:1.6}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;text-wrap:balance;margin:0}
+p{text-wrap:pretty;margin:0}
+a{color:var(--verde)}
+ul{list-style:none;margin:0;padding:0}
+.contenedor{max-width:1200px;margin:0 auto;padding-left:24px;padding-right:24px}
+.boton{display:inline-block;background:var(--verde-claro);color:var(--oscuro);text-decoration:none;font-weight:700;border-radius:14px;transition:transform .15s,background .15s}
+.boton:hover{background:#2DD4BF;transform:translateY(-1px)}
+.boton:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--menta);outline-offset:3px}
+.oscuro{background:var(--oscuro);color:#F1F5F9}
+.cabecera{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:18px;padding-bottom:18px}
+.marca{display:flex;align-items:center;gap:10px;font-family:"Space Grotesk",Inter,sans-serif;font-size:22px;font-weight:700;color:#F1F5F9;text-decoration:none}
+.menu{display:flex;align-items:center;gap:24px;flex-wrap:wrap;font-size:15px}
+.menu a{color:#C4D0DF;text-decoration:none}
+.menu a:hover{color:#fff}
+.menu .boton{padding:10px 16px;font-weight:600;font-size:15px;color:var(--oscuro)}
+.portada{display:flex;flex-wrap:wrap;align-items:center;gap:56px;padding-top:56px;padding-bottom:96px}
+.portada-texto{flex:1 1 460px;min-width:0}
+.etiqueta{display:inline-flex;font-size:14px;font-weight:600;color:var(--menta);background:#0D3B38;padding:6px 14px;border-radius:999px;margin-bottom:18px}
+.portada h1{font-size:clamp(38px,5.2vw,60px);line-height:1.04;font-weight:700;letter-spacing:-.025em;margin-bottom:20px}
+.portada h1 span{color:var(--menta)}
+.portada .sub{font-size:20px;color:#C4D0DF;max-width:560px;margin-bottom:32px}
+.acciones{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.acciones .boton{font-size:18px;padding:17px 30px}
+.acciones .liga{color:#F1F5F9;text-decoration:none;font-weight:600;font-size:17px;padding:16px 8px}
+.nota{margin-top:18px;font-size:14px;color:#9FB0C6}
+.portada-visual{flex:1 1 420px;min-width:0;position:relative;min-height:470px;display:flex;justify-content:center}
+.tablet{width:330px;max-width:100%;background:#1E293B;border-radius:30px;padding:12px;border:1px solid #334155}
+.pantalla{background:var(--oscuro);border-radius:20px;padding:24px 22px}
+.chip-ok{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.chip-ok .circ{width:42px;height:42px;border-radius:50%;background:var(--verde-claro);display:flex;align-items:center;justify-content:center}
+.chip-ok .txt{background:#0D3B38;color:var(--menta);font-weight:600;font-size:13px;padding:6px 12px;border-radius:999px}
+.saludo{font-size:15px;color:#C4D0DF}
+.nombre{font-family:"Space Grotesk",sans-serif;font-size:32px;font-weight:700;line-height:1.1;margin-bottom:16px}
+.dato{background:var(--oscuro2);border:1px solid var(--borde-osc);border-radius:12px;padding:10px 14px;margin-top:8px}
+.dato small{display:block;font-size:12px;color:#9FB0C6}
+.dato b{font-size:16px;font-weight:600}
+.dato b.grande{font-size:24px}
+.kpi{position:absolute;right:0;bottom:-20px;width:250px;background:#fff;color:var(--texto);border-radius:16px;padding:16px 18px;box-shadow:0 20px 40px rgba(2,8,20,.45)}
+.kpi .t{font-size:12px;font-weight:600;color:#64748B;margin-bottom:10px}
+.kpi .cifras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.kpi .n{font-family:"Space Grotesk",sans-serif;font-size:26px;font-weight:700}
+.kpi .l{font-size:11px;color:var(--suave)}
+.franja{background:#fff;border-bottom:1px solid var(--linea)}
+.franja ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px;padding-top:22px;padding-bottom:22px;font-size:15px;font-weight:600;color:#334155}
+.garantia{display:flex;align-items:center;gap:10px}
+.seccion{padding-top:88px;padding-bottom:88px}
+.antetitulo{font-size:14px;font-weight:600;color:var(--verde);margin-bottom:8px}
+.seccion h2{font-size:clamp(30px,3.6vw,40px);line-height:1.15;font-weight:700;letter-spacing:-.015em;margin-bottom:36px;max-width:760px}
+.rejilla{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.tarjeta{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:26px}
+.tarjeta .antes{font-size:16px;color:#64748B;text-decoration:line-through;text-decoration-color:#CBD5E1;margin-bottom:14px}
+.tarjeta h3{font-size:21px;font-weight:600;margin-bottom:6px}
+.tarjeta p{font-size:15px;color:var(--suave)}
+.pasos{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.paso{border-top:3px solid var(--verde-claro);padding-top:18px}
+.paso .num{font-family:"Space Grotesk",sans-serif;font-size:44px;font-weight:700;color:var(--verde);line-height:1}
+.paso h3{font-size:21px;font-weight:600;margin:12px 0 6px}
+.paso p{font-size:16px;color:var(--suave)}
+.blanco{background:#fff;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
+.funciones{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.funcion{background:var(--fondo);border-radius:18px;padding:24px;display:flex;gap:16px}
+.funcion .icono{flex:0 0 auto;width:44px;height:44px;border-radius:12px;background:var(--menta-fondo);display:flex;align-items:center;justify-content:center}
+.funcion h3{font-size:18px;font-weight:600;margin-bottom:4px}
+.funcion p{font-size:15px;color:var(--suave)}
+.ley{border-radius:28px;padding:48px 44px;display:flex;flex-wrap:wrap;gap:40px;align-items:center}
+.ley .fecha{flex:0 1 260px;min-width:0}
+.ley .fecha small{display:block;font-size:14px;font-weight:600;color:var(--menta);margin-bottom:6px}
+.ley .fecha b{display:block;font-family:"Space Grotesk",sans-serif;font-size:64px;font-weight:700;line-height:1}
+.ley .fecha b+b{color:var(--menta)}
+.ley .texto{flex:1 1 460px;min-width:0}
+.ley h2{font-size:32px;line-height:1.2;margin-bottom:12px}
+.ley p{font-size:17px;color:#C4D0DF;margin-bottom:12px}
+.ley p.aviso{font-size:15px;color:#9FB0C6;margin-bottom:20px}
+.pastillas{display:flex;gap:10px;flex-wrap:wrap;font-size:14px}
+.pastillas li{background:var(--oscuro2);border:1px solid var(--borde-osc);border-radius:999px;padding:8px 14px}
+.preguntas{max-width:860px}
+.pregunta{border-bottom:1px solid var(--linea);padding:20px 0}
+.pregunta summary{font-family:"Space Grotesk",Inter,sans-serif;font-size:19px;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.pregunta summary::-webkit-details-marker{display:none}
+.pregunta summary::after{content:"+";color:var(--verde);font-size:24px;line-height:1}
+.pregunta[open] summary::after{content:"−"}
+.pregunta p{font-size:16px;color:var(--suave);margin-top:8px}
+.cierre{background:var(--verde);color:#fff;text-align:center}
+.cierre .contenedor{max-width:900px;padding-top:80px;padding-bottom:80px}
+.cierre h2{font-size:clamp(32px,4vw,44px);line-height:1.1;letter-spacing:-.02em;margin-bottom:12px}
+.cierre p{font-size:19px;color:var(--menta-fondo);max-width:600px;margin:0 auto 30px}
+.cierre .boton{background:#fff;color:var(--verde);font-size:18px;padding:17px 32px}
+.cierre .boton:hover{background:#F0FDFA}
+.pie{font-size:14px;color:#9FB0C6}
+.pie .contenedor{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;padding-top:28px;padding-bottom:28px}
+.pie nav{display:flex;gap:22px;flex-wrap:wrap}
+.pie a{color:#C4D0DF;text-decoration:none}
+.pie a:hover{color:#fff}
+@media (max-width:640px){
+.menu a:not(.boton){display:none}
+.portada{padding-top:28px;padding-bottom:64px;gap:40px}
+.portada .sub{font-size:18px}
+.portada-visual{flex-direction:column;align-items:center;min-height:0}
+.kpi{position:static;margin-top:16px}
+.seccion{padding-top:64px;padding-bottom:64px}
+.ley{padding:32px 24px}
+.ley .fecha b{font-size:48px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.boton{transition:none}}
+</style>
+</head>
+<body>
+<div class="oscuro">
+<header class="contenedor cabecera">
+<a class="marca" href="/"><svg width="36" height="36" viewBox="0 0 84 84" aria-hidden="true"><rect width="84" height="84" rx="20" fill="#14B8A6"/><circle cx="58.5" cy="25.5" r="7" fill="#0B1626"/><path d="M22.5 47.5l14 14 22-24" fill="none" stroke="#0B1626" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>Presente</a>
+<nav class="menu" aria-label="Principal">
+<a href="#como-funciona">Cómo funciona</a>
+<a href="#funciones">Funciones</a>
+<a href="#preguntas">Preguntas</a>
+<a class="boton" href="mailto:soporte@presentechecador.mx?subject=Quiero%20una%20demostraci%C3%B3n%20de%20Presente">Solicitar demostración</a>
+</nav>
+</header>
+</div>
+<main>
+<div class="oscuro">
+<section class="contenedor portada">
+<div class="portada-texto">
+<p class="etiqueta">Listo para el registro electrónico de jornada de 2027</p>
+<h1>Sabes quién llegó, a qué hora y desde dónde. <span>Sin papel y sin pretextos.</span></h1>
+<p class="sub">Tu equipo checa con su rostro en una tablet. Recursos Humanos ve retardos, faltas y horas extra al momento, listos para la nómina.</p>
+<div class="acciones">
+<a class="boton" href="mailto:soporte@presentechecador.mx?subject=Quiero%20una%20demostraci%C3%B3n%20de%20Presente">Solicitar demostración</a>
+<a class="liga" href="#como-funciona">Ver cómo funciona →</a>
+</div>
+<p class="nota">Te la mostramos con tus turnos y tu personal, sin compromiso.</p>
+</div>
+<div class="portada-visual" role="img" aria-label="Tablet de Presente mostrando una entrada registrada a tiempo, y el panel de RH con 18 presentes, 2 retardos y 0 faltas">
+<div class="tablet" aria-hidden="true"><div class="pantalla">
+<div class="chip-ok"><span class="circ"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0B1626" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="txt">Entrada registrada</span></div>
+<p class="saludo">¡Buenos días,</p>
+<p class="nombre">Lucía!</p>
+<div class="dato"><small>Hora</small><b class="grande">08:57</b></div>
+<div class="dato"><small>Tu turno</small><b>Matutino 09:00–18:00</b></div>
+<div class="dato"><small>Estado</small><b style="color:#5EEAD4">A tiempo</b></div>
+</div></div>
+<div class="kpi" aria-hidden="true">
+<div class="t">Panel de RH · en vivo</div>
+<div class="cifras">
+<div><div class="n" style="color:#0F766E">18</div><div class="l">Presentes</div></div>
+<div><div class="n" style="color:#B45309">2</div><div class="l">Retardos</div></div>
+<div><div class="n" style="color:#475569">0</div><div class="l">Faltas</div></div>
+</div>
+</div>
+</div>
+</section>
+</div>
+
+<section class="franja" aria-label="Garantías"><ul class="contenedor">
+<li class="garantia"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0F766E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Funciona sin internet</li>
+<li class="garantia"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0F766E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Prueba anti-foto</li>
+<li class="garantia"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0F766E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Datos en servidores de AWS</li>
+<li class="garantia"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0F766E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Soporte en México</li>
+</ul></section>
+
+<section class="contenedor seccion" style="padding-bottom:40px">
+<p class="antetitulo">¿Te suena?</p>
+<h2>Controlar la asistencia no debería quitarte medio día cada quincena</h2>
+<div class="rejilla">
+<article class="tarjeta"><p class="antes">La lista de papel que nadie revisa</p><h3>Cada checada con hora y foto</h3><p>La hora la pone el servidor, no el reloj de la pared ni quien firma.</p></article>
+<article class="tarjeta"><p class="antes">El compañero que checa por otro</p><h3>Solo checa quien está ahí</h3><p>Reconocimiento facial que distingue una cara real de una foto.</p></article>
+<article class="tarjeta"><p class="antes">Sumar horas a mano cada quincena</p><h3>Reportes listos para la nómina</h3><p>Retardos, faltas, horas extra e incidencias por periodo, en un clic.</p></article>
+</div>
+</section>
+
+<section id="como-funciona" class="contenedor seccion" style="padding-top:48px">
+<p class="antetitulo">Así funciona</p>
+<h2>Listo en una tarde, checando el mismo día</h2>
+<ol class="pasos" style="list-style:none;margin:0;padding:0">
+<li class="paso"><span class="num">01</span><h3>Instala la tablet</h3><p>Descarga la app en una tablet Android, tuya o rentada, y vincúlala con un código.</p></li>
+<li class="paso"><span class="num">02</span><h3>Tu equipo checa</h3><p>Con su rostro, o con su número y PIN. La app sabe si es entrada o salida según el turno.</p></li>
+<li class="paso"><span class="num">03</span><h3>RH lo ve al momento</h3><p>Quién llegó, quién faltó y quién se pasó de horas extra, con avisos por correo.</p></li>
+</ol>
+</section>
+
+<section id="funciones" class="blanco"><div class="contenedor seccion">
+<p class="antetitulo">Todo incluido</p>
+<h2>Hecho para empresas de una o varias sucursales</h2>
+<ul class="funciones">
+<li class="funcion"><span class="icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 10h.01M15 10h.01M9.5 15a3.5 3.5 0 0 0 5 0" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Rostro, PIN o gafete</h3><p>Tres formas de checar, para que nadie se quede sin registrar su entrada.</p></div></li>
+<li class="funcion"><span class="icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M12 20h.01" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Sin internet, sin problema</h3><p>Las checadas se guardan en la tablet y se envían solas al volver la red.</p></div></li>
+<li class="funcion"><span class="icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Personal en campo</h3><p>Desde el celular, con la ubicación guardada solo al momento de checar.</p></div></li>
+<li class="funcion"><span class="icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Reportes para nómina</h3><p>Retardos, faltas, horas extra e incidencias por periodo.</p></div></li>
+<li class="funcion"><span class="icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Avisos por correo</h3><p>Resumen del día, horas extra fuera de ley y tablets sin conexión.</p></div></li>
+<li class="funcion"><span class="icono"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 7h4M10 11h4M10 15h4" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Acceso para tu contador</h3><p>Consulta y corrige checadas; cada cambio queda registrado.</p></div></li>
+</ul>
+</div></section>
+
+<section class="contenedor seccion">
+<div class="oscuro ley">
+<div class="fecha"><small>Entra en vigor el</small><b>1 ene</b><b>2027</b></div>
+<div class="texto">
+<h2>La ley ya pide registrar la jornada de forma electrónica</h2>
+<p>La reforma a la Ley Federal del Trabajo publicada en mayo de 2026 (art. 132, fracción XXXIV) obliga a registrar electrónicamente la hora de inicio y fin de cada trabajador y entregarla a la autoridad cuando la pida. Si el registro se acordó con el trabajador, hace prueba plena.</p>
+<p class="aviso">La Secretaría del Trabajo definirá a qué empresas aplica primero y sus excepciones. Con Presente ya estás listo, te toque cuando te toque.</p>
+<ul class="pastillas"><li>Registro electrónico</li><li>Acuerdo firmado en la tablet</li><li>Alertas de horas extra</li></ul>
+</div>
+</div>
+</section>
+
+<section id="preguntas" class="contenedor preguntas" style="padding-bottom:88px">
+<h2 style="font-size:clamp(30px,3.6vw,40px);line-height:1.15;letter-spacing:-.015em;margin-bottom:12px">Preguntas frecuentes</h2>
+<details class="pregunta"><summary>¿Necesito comprar una tablet?</summary><p>No. Puedes usar tu propia tablet Android o rentarla con nosotros.</p></details>
+<details class="pregunta"><summary>¿Qué pasa si se va el internet?</summary><p>La tablet sigue checando. Guarda cada checada con su hora y la envía sola cuando vuelve la conexión.</p></details>
+<details class="pregunta"><summary>¿Pueden engañarlo con una foto?</summary><p>La app revisa que el rostro sea de una persona real y guarda una foto de cada checada. Las dudosas quedan marcadas para que RH las revise.</p></details>
+<details class="pregunta"><summary>¿Y si alguien olvida checar su entrada?</summary><p>Presente decide entre entrada y salida según el turno y avisa a RH de las checadas raras, como una salida sin entrada.</p></details>
+<details class="pregunta"><summary>¿Sirve para varias sucursales?</summary><p>Sí. Cada sucursal tiene sus tablets y su zona horaria, y RH ve todo desde un solo panel.</p></details>
+</section>
+
+<section class="cierre"><div class="contenedor">
+<h2>Deja la lista de papel este mes</h2>
+<p>Agenda una demostración. Te enseñamos Presente con los turnos y el personal de tu empresa.</p>
+<a class="boton" href="mailto:soporte@presentechecador.mx?subject=Quiero%20una%20demostraci%C3%B3n%20de%20Presente">Solicitar demostración</a>
+</div></section>
+</main>
+
+<footer class="oscuro pie"><div class="contenedor">
+<span>Presente · InnSoft Studio · Ciudad de México</span>
+<nav aria-label="Pie de página">
+<a href="/descargar">Descargar app</a>
+<a href="/privacidad">Privacidad</a>
+<a href="mailto:soporte@presentechecador.mx">soporte@presentechecador.mx</a>
+</nav>
+</div></footer>
+</body>
+</html>

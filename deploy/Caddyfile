@@ -16,10 +16,32 @@
 	}
 }
 
-# Dominio sin subdominio y www: por ahora llevan a la consola.
+# Dominio principal: la página pública de Presente (deploy/sitio/index.html), descarga y privacidad.
+# www.{$DOMINIO} redirige aquí, para que la página tenga una sola dirección.
 # Su certificado se comprueba por la página web (puerto 80), no por Route 53:
 # así no compite con el de *.{$DOMINIO} por el mismo registro _acme-challenge.
-{$DOMINIO}, www.{$DOMINIO} {
+www.{$DOMINIO} {
+	redir https://{$DOMINIO}{uri} 301
+}
+
+{$DOMINIO} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Página principal.
+	handle / {
+		root * /srv/sitio
+		rewrite * /index.html
+		header Cache-Control "no-cache"
+		file_server
+	}
 	# Páginas públicas (política de privacidad para Google Play y App Store).
 	handle /privacidad {
 		root * /srv/sitio
@@ -53,8 +75,9 @@
 			hide .gitkeep
 		}
 	}
+	# Cualquier otra dirección del dominio principal vuelve a la página principal.
 	handle {
-		redir https://consola.{$DOMINIO}{uri} 302
+		redir * / 302
 	}
 }
 
