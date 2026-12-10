@@ -9,3 +9,5 @@ checador-api
 deploy/.env*
 *.zip
 *.png
+# Las imágenes de la página pública sí van (por si el patrón de arriba se amplía).
+!deploy/sitio/*.png

@@ -47,6 +47,14 @@ www.{$DOMINIO} {
 		reverse_proxy api:8082
 	}
 
+	# Imágenes de la página: la que se ve al compartir el enlace y los íconos.
+	@imagenes path /og-presente.png /apple-touch-icon.png /favicon-32.png
+	handle @imagenes {
+		root * /srv/sitio
+		header Cache-Control "public, max-age=604800"
+		file_server
+	}
+
 	# Página principal.
 	handle / {
 		root * /srv/sitio
