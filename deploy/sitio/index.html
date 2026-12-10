@@ -126,7 +126,12 @@ ul{list-style:none;margin:0;padding:0}
 .campo input,.campo select,.campo textarea{font:inherit;font-weight:400;font-size:16px;color:var(--texto);border:1px solid #CBD5E1;border-radius:10px;padding:11px 12px;background:#fff;width:100%}
 .campo textarea{resize:vertical;min-height:84px}
 .campo input:focus,.campo select:focus,.campo textarea:focus{outline:none;border-color:var(--verde);box-shadow:0 0 0 3px #CCFBF1}
-.campo [aria-invalid="true"]{border-color:#B91C1C}
+.campo [aria-invalid="true"]{border-color:#B91C1C;box-shadow:0 0 0 3px #FEE2E2}
+.campo [aria-invalid="true"]:focus{border-color:#B91C1C;box-shadow:0 0 0 3px #FEE2E2}
+.campo-error{display:block;color:#B91C1C;font-size:13px;font-weight:600;line-height:1.35}
+.campo-error:empty{display:none}
+.campo-error-acepto{margin:-6px 0 12px 28px}
+.acepto input[aria-invalid="true"]{outline:2px solid #B91C1C;outline-offset:2px}
 .trampa{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 .acepto{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--suave);margin:4px 0 12px}
 .acepto input{width:18px;height:18px;margin-top:2px;accent-color:var(--verde);flex:0 0 auto}
@@ -283,14 +288,15 @@ ul{list-style:none;margin:0;padding:0}
 <label><input type="radio" name="motivo" value="PREGUNTA"><span>Tengo una pregunta</span></label>
 <label><input type="radio" name="motivo" value="SOPORTE"><span>Ya soy cliente</span></label>
 </fieldset>
-<label class="campo">Tu nombre<input name="nombre" autocomplete="name" maxlength="120" required></label>
-<label class="campo">Empresa<input name="empresa" autocomplete="organization" maxlength="160" required></label>
-<label class="campo">WhatsApp o teléfono<input name="telefono" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="55 1234 5678" required></label>
-<label class="campo"><span>Correo <span class="opcional">(opcional)</span></span><input name="correo" type="email" autocomplete="email" maxlength="160"></label>
-<label class="campo" id="campo-empleados">¿Cuántos empleados tienen?<select name="empleados"><option value="">Elige una opción</option><option value="1-5">1 a 5</option><option value="6-10">6 a 10</option><option value="11-25">11 a 25</option><option value="26-50">26 a 50</option><option value="50+">Más de 50</option></select></label>
-<label class="campo"><span>Mensaje <span class="opcional" id="mensaje-opcional">(opcional)</span></span><textarea name="mensaje" rows="3" maxlength="2000"></textarea></label>
+<label class="campo">Tu nombre<input name="nombre" autocomplete="name" maxlength="120" required aria-describedby="err-nombre"><span class="campo-error" id="err-nombre"></span></label>
+<label class="campo">Empresa<input name="empresa" autocomplete="organization" maxlength="160" required aria-describedby="err-empresa"><span class="campo-error" id="err-empresa"></span></label>
+<label class="campo">WhatsApp o teléfono<input name="telefono" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="55 1234 5678" required aria-describedby="err-telefono"><span class="campo-error" id="err-telefono"></span></label>
+<label class="campo"><span>Correo <span class="opcional">(opcional)</span></span><input name="correo" type="email" autocomplete="email" maxlength="160" aria-describedby="err-correo"><span class="campo-error" id="err-correo"></span></label>
+<label class="campo" id="campo-empleados">¿Cuántos empleados tienen?<select name="empleados" aria-describedby="err-empleados"><option value="">Elige una opción</option><option value="1-5">1 a 5</option><option value="6-10">6 a 10</option><option value="11-25">11 a 25</option><option value="26-50">26 a 50</option><option value="50+">Más de 50</option></select><span class="campo-error" id="err-empleados"></span></label>
+<label class="campo"><span>Mensaje <span class="opcional" id="mensaje-opcional">(opcional)</span></span><textarea name="mensaje" rows="3" maxlength="2000" aria-describedby="err-mensaje"></textarea><span class="campo-error" id="err-mensaje"></span></label>
 <label class="trampa" aria-hidden="true">No llenes este campo<input name="sitio" tabindex="-1" autocomplete="off"></label>
-<label class="acepto"><input type="checkbox" name="aceptaPrivacidad"><span>Acepto el <a href="/privacidad" target="_blank" rel="noopener">aviso de privacidad</a> para que me contacten.</span></label>
+<label class="acepto"><input type="checkbox" name="aceptaPrivacidad" aria-describedby="err-aceptaPrivacidad"><span>Acepto el <a href="/privacidad" target="_blank" rel="noopener">aviso de privacidad</a> para que me contacten.</span></label>
+<span class="campo-error campo-error-acepto" id="err-aceptaPrivacidad"></span>
 <p class="form-error" id="form-error" role="alert"></p>
 <button class="boton boton-form" type="submit">Enviar</button>
 </form>
@@ -332,10 +338,6 @@ ul{list-style:none;margin:0;padding:0}
     msjOpcional.textContent = m === 'SOPORTE' ? '' : '(opcional)';
   }
   form.querySelectorAll('input[name="motivo"]').forEach((r) => r.addEventListener('change', ajustar));
-  form.addEventListener('input', (ev) => {
-    ev.target.removeAttribute('aria-invalid');
-    if (error.textContent) error.textContent = '';
-  });
 
   document.querySelectorAll('a[data-motivo]').forEach((a) => a.addEventListener('click', () => {
     const r = form.querySelector('input[name="motivo"][value="' + a.dataset.motivo + '"]');
@@ -343,42 +345,80 @@ ul{list-style:none;margin:0;padding:0}
     setTimeout(() => form.querySelector('input[name="nombre"]').focus({ preventScroll: true }), 450);
   }));
 
-  function falla(texto, campo) {
-    error.textContent = texto;
-    form.querySelectorAll('[aria-invalid]').forEach((c) => c.removeAttribute('aria-invalid'));
-    if (campo) { campo.setAttribute('aria-invalid', 'true'); campo.focus(); }
-  }
+  // Error general (servidor o conexión), arriba del botón.
+  function falla(texto) { error.textContent = texto; }
 
-  function revisar(d) {
-    if (d.nombre.length < 2) return ['Escribe tu nombre.', 'nombre'];
-    if (!d.empresa) return ['Escribe el nombre de tu empresa.', 'empresa'];
-    const dig = d.telefono.replace(/\D/g, '').length;
-    if (dig < 10 || dig > 15) return ['Escribe un teléfono o WhatsApp de 10 dígitos.', 'telefono'];
-    if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.correo)) return ['Revisa tu correo, o déjalo vacío.', 'correo'];
-    if (d.motivo === 'DEMO' && !d.empleados) return ['Elige cuántos empleados tienen.', 'empleados'];
-    if (d.motivo === 'SOPORTE' && d.mensaje.length < 5) return ['Cuéntanos qué necesitas en el mensaje.', 'mensaje'];
-    if (!d.aceptaPrivacidad) return ['Para contactarte necesitamos que aceptes el aviso de privacidad.', 'aceptaPrivacidad'];
-    return null;
-  }
-
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    if (boton.getAttribute('aria-busy') === 'true') return;
+  function datos() {
     const f = new FormData(form);
-    const d = {
+    return {
       motivo: motivo(),
       nombre: (f.get('nombre') || '').trim(),
       empresa: (f.get('empresa') || '').trim(),
       telefono: (f.get('telefono') || '').trim(),
       correo: (f.get('correo') || '').trim(),
-      empleados: motivo() === 'DEMO' ? f.get('empleados') : '',
+      empleados: motivo() === 'DEMO' ? (f.get('empleados') || '') : '',
       mensaje: (f.get('mensaje') || '').trim(),
       aceptaPrivacidad: f.get('aceptaPrivacidad') === 'on',
       sitio: f.get('sitio') || ''
     };
-    const malo = revisar(d);
-    if (malo) { falla(malo[0], form.elements[malo[1]]); return; }
+  }
+
+  // Devuelve { campo: mensaje } con todo lo que falta o está mal.
+  function revisar(d) {
+    const e = {};
+    if (d.nombre.length < 2) e.nombre = 'Escribe tu nombre.';
+    if (!d.empresa) e.empresa = 'Escribe el nombre de tu empresa.';
+    const dig = d.telefono.replace(/\D/g, '').length;
+    if (!d.telefono) e.telefono = 'Escribe tu WhatsApp o teléfono.';
+    else if (dig < 10 || dig > 15 || !/^[0-9+()\-. ]+$/.test(d.telefono)) e.telefono = 'Debe tener 10 dígitos, por ejemplo 55 1234 5678.';
+    if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.correo)) e.correo = 'Revisa tu correo, o déjalo vacío.';
+    if (d.motivo === 'DEMO' && !d.empleados) e.empleados = 'Elige cuántos empleados tienen.';
+    if (d.motivo === 'SOPORTE' && d.mensaje.length < 5) e.mensaje = 'Cuéntanos qué necesitas.';
+    if (!d.aceptaPrivacidad) e.aceptaPrivacidad = 'Necesitamos que aceptes el aviso de privacidad para contactarte.';
+    return e;
+  }
+
+  const CAMPOS = ['nombre', 'empresa', 'telefono', 'correo', 'empleados', 'mensaje', 'aceptaPrivacidad'];
+
+  function marcar(campo, mensaje) {
+    const el = form.elements[campo];
+    const msg = document.getElementById('err-' + campo);
+    if (mensaje) { el.setAttribute('aria-invalid', 'true'); msg.textContent = mensaje; }
+    else { el.removeAttribute('aria-invalid'); msg.textContent = ''; }
+  }
+
+  function mostrar(errores) {
+    CAMPOS.forEach((c) => marcar(c, errores[c]));
+    const primero = CAMPOS.find((c) => errores[c]);
+    if (primero) {
+      const el = form.elements[primero];
+      el.focus({ preventScroll: true });
+      el.closest('label').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    return !primero;
+  }
+
+  // Al corregir un campo marcado, su error se quita en cuanto queda bien (no regaña mientras escribe).
+  function recheck(ev) {
+    const c = ev.target.name;
+    if (error.textContent) error.textContent = '';
+    if (!CAMPOS.includes(c) || ev.target.getAttribute('aria-invalid') !== 'true') return;
+    marcar(c, revisar(datos())[c]);
+  }
+  form.addEventListener('input', recheck);
+  form.addEventListener('change', recheck);
+  form.querySelectorAll('input[name="motivo"]').forEach((r) => r.addEventListener('change', () => {
+    // Al cambiar de motivo, se quitan los errores de campos que ya no aplican.
+    const e = revisar(datos());
+    CAMPOS.forEach((c) => { if (form.elements[c].getAttribute('aria-invalid') === 'true') marcar(c, e[c]); });
+  }));
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (boton.getAttribute('aria-busy') === 'true') return;
+    const d = datos();
     falla('');
+    if (!mostrar(revisar(d))) return;
     boton.setAttribute('aria-busy', 'true');
     boton.textContent = 'Enviando…';
     try {
