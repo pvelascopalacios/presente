@@ -21,3 +21,8 @@ build/
 .idea/
 .vscode/
 *.zip
+
+# APK publicados en el servidor (se suben a S3, nunca a GitHub)
+*.apk
+deploy/descargas/*
+!deploy/descargas/.gitkeep

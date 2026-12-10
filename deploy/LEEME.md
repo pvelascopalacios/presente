@@ -154,6 +154,46 @@ cd ~/presente/deploy && bash actualizar.sh
 
 Las migraciones de la base (Flyway) corren solas al arrancar la API.
 
+## Publicar la app para tablets
+
+Los clientes la descargan en `https://presentechecador.mx/descargar`, y las tablets ya instaladas se
+actualizan desde ahí. Los APK **no** van a GitHub: se suben a S3 y el servidor los baja.
+
+**Cada versión nueva:**
+
+1. En tu computadora, sube el número en `checador-kiosco/pubspec.yaml` (`version: 1.0.1+3`) y compila:
+   `flutter build apk --release --flavor tablet --target-platform android-arm64 --dart-define=API_URL=https://api.presentechecador.mx`
+2. Renombra `build/app/outputs/flutter-apk/app-tablet-release.apk` a `presente-1.0.1-3.apk`
+   (los dos números de `version`).
+3. Consola de AWS → S3 → bucket `presente-fotos-mx` → carpeta `descargas/` (créala la primera vez con
+   **Create folder**) → **Upload** → arrastra el archivo → **Upload**.
+4. En el servidor:
+
+```bash
+sudo su - ubuntu
+cd ~/presente/deploy && ./publicar-apk.sh 1.0.1 3
+```
+
+El script baja el APK, calcula su huella, lo deja como versión más nueva y reinicia la API. Las tablets
+la ven en su siguiente revisión, comprueban la huella y piden tocar **Instalar**.
+
+**Si dice que no pudo bajar el APK** (permiso de S3), agrega este permiso al rol: IAM → Roles →
+`presente-servidor-role` → Add permissions → Create inline policy → JSON → nombre `presente-descargas`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LeerAPKPublicados",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::presente-fotos-mx/descargas/*"
+    }
+  ]
+}
+```
+
 ## Comandos útiles
 
 | Para | Comando (en `~/presente/deploy`) |

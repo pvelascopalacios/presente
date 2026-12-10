@@ -27,6 +27,32 @@
 		header Cache-Control "no-cache"
 		file_server
 	}
+	# Página de descarga de la app para tablets (enlace que va en la guía del cliente).
+	handle /descargar {
+		root * /srv/sitio
+		rewrite * /descargar.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+	# Los APK: los deja aquí publicar-apk.sh (carpeta deploy/descargas del servidor, solo lectura).
+	#   presente.apk               → siempre la versión más nueva (para el botón de descarga)
+	#   presente-1.0.1-3.apk       → cada versión con su número (la que piden las tablets al actualizarse)
+	handle /descargas/* {
+		root * /srv
+		@apk path *.apk
+		header @apk {
+			Content-Type "application/vnd.android.package-archive"
+			X-Content-Type-Options "nosniff"
+			defer
+		}
+		@ultima path /descargas/presente.apk
+		header @ultima Cache-Control "no-cache"
+		@conVersion path_regexp conVersion ^/descargas/presente-[0-9.]+-[0-9]+\.apk$
+		header @conVersion Cache-Control "public, max-age=31536000, immutable"
+		file_server {
+			hide .gitkeep
+		}
+	}
 	handle {
 		redir https://consola.{$DOMINIO}{uri} 302
 	}

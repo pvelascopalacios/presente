@@ -46,6 +46,8 @@ services:
       # Aquí guarda Caddy los certificados: si se borra, los vuelve a pedir.
       - caddy-data:/data
       - caddy-config:/config
+      # APK de la app para tablets (los pone publicar-apk.sh). Caddy solo los lee.
+      - ./descargas:/srv/descargas:ro
     logging:
       driver: json-file
       options:
