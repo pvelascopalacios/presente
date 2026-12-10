@@ -157,6 +157,12 @@ checador:
     # Dirección del panel para las ligas del correo. Con {clave}: https://{clave}.presentechecador.mx
     panel-url: ${PANEL_URL:${PORTAL_URL:http://localhost:4200}}
     cron: "0 */5 * * * *"
+  # Formulario de contacto de la página principal (presentechecador.mx).
+  contacto:
+    destino: ${CONTACTO_DESTINO:soporte@presentechecador.mx}
+    max-por-ip-hora: 5
+    max-global-hora: 60
+    conservacion-meses: 12
   contador:
     # Minutos que dura la sesión del contador para elegir empresa (una jornada de trabajo).
     sesion-minutos: 600

@@ -44,6 +44,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/setup", "/api/setup/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/publico/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/publico/avisos/baja").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/publico/contacto").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/consola/auth/login").permitAll()
                         .requestMatchers("/api/consola/**").hasRole(JwtService.ROL_SUPERADMIN)
                         .requestMatchers(HttpMethod.POST, "/api/contador/auth/login").permitAll()

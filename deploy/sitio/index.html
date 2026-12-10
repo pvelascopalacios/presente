@@ -18,6 +18,7 @@
 <style>
 :root{--oscuro:#0B1626;--oscuro2:#132238;--borde-osc:#22344F;--verde:#0F766E;--verde-claro:#14B8A6;--menta:#5EEAD4;--menta-fondo:#CCFBF1;--fondo:#F6F9F8;--texto:#0F172A;--suave:#475569;--linea:#E2E8F0}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--texto);background:var(--fondo);line-height:1.6}
 h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;text-wrap:balance;margin:0}
@@ -102,12 +103,41 @@ ul{list-style:none;margin:0;padding:0}
 .pregunta summary::after{content:"+";color:var(--verde);font-size:24px;line-height:1}
 .pregunta[open] summary::after{content:"−"}
 .pregunta p{font-size:16px;color:var(--suave);margin-top:8px}
-.cierre{background:var(--verde);color:#fff;text-align:center}
-.cierre .contenedor{max-width:900px;padding-top:80px;padding-bottom:80px}
-.cierre h2{font-size:clamp(32px,4vw,44px);line-height:1.1;letter-spacing:-.02em;margin-bottom:12px}
-.cierre p{font-size:19px;color:var(--menta-fondo);max-width:600px;margin:0 auto 30px}
-.cierre .boton{background:#fff;color:var(--verde);font-size:18px;padding:17px 32px}
-.cierre .boton:hover{background:#F0FDFA}
+.cierre{background:var(--verde);color:#fff;scroll-margin-top:12px}
+.cierre-rejilla{display:flex;flex-wrap:wrap;gap:48px;align-items:flex-start;padding-top:80px;padding-bottom:80px}
+.cierre-texto{flex:1 1 380px;min-width:0}
+.cierre h2{font-size:clamp(32px,4vw,44px);line-height:1.1;letter-spacing:-.02em;margin-bottom:14px}
+.cierre-texto>p{font-size:19px;color:var(--menta-fondo);max-width:520px}
+.cierre-lista{margin:24px 0;display:grid;gap:10px;font-size:17px;font-weight:600}
+.cierre-lista li::before{content:"✓";margin-right:10px;color:var(--menta)}
+.cierre-correo{font-size:15px!important}
+.cierre-correo a{color:#fff}
+.tarjeta-form{flex:1 1 420px;min-width:0;max-width:520px;background:#fff;color:var(--texto);border-radius:22px;padding:28px}
+.tarjeta-form h3{font-size:24px;margin-bottom:16px}
+.motivos{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.motivos legend{font-size:14px;font-weight:600;margin-bottom:8px;padding:0}
+.motivos label{display:block;cursor:pointer}
+.motivos input{position:absolute;opacity:0;pointer-events:none}
+.motivos span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:56px;padding:8px;border:1px solid #CBD5E1;border-radius:12px;font-size:14px;font-weight:600;line-height:1.25;color:#334155}
+.motivos input:checked+span{border:2px solid var(--verde);color:var(--verde);background:#F0FDFA}
+.motivos input:focus-visible+span{outline:3px solid var(--menta);outline-offset:2px}
+.campo{display:grid;gap:5px;font-size:14px;font-weight:600;margin-bottom:12px}
+.opcional{font-weight:400;color:#64748B}
+.campo input,.campo select,.campo textarea{font:inherit;font-weight:400;font-size:16px;color:var(--texto);border:1px solid #CBD5E1;border-radius:10px;padding:11px 12px;background:#fff;width:100%}
+.campo textarea{resize:vertical;min-height:84px}
+.campo input:focus,.campo select:focus,.campo textarea:focus{outline:none;border-color:var(--verde);box-shadow:0 0 0 3px #CCFBF1}
+.campo [aria-invalid="true"]{border-color:#B91C1C}
+.trampa{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.acepto{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--suave);margin:4px 0 12px}
+.acepto input{width:18px;height:18px;margin-top:2px;accent-color:var(--verde);flex:0 0 auto}
+.form-error{color:#B91C1C;font-size:14px;font-weight:600;min-height:0;margin-bottom:10px}
+.form-error:empty{display:none}
+.boton-form{width:100%;border:0;font-size:18px;padding:16px;cursor:pointer;background:var(--verde);color:#fff}
+.boton-form:hover{background:#115E59}
+.boton-form[aria-busy="true"]{opacity:.7;cursor:progress}
+.form-listo{text-align:center;padding:24px 8px}
+.listo-icono{width:60px;height:60px;border-radius:50%;background:#CCFBF1;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.form-listo p{color:var(--suave);font-size:16px}
 .pie{font-size:14px;color:#9FB0C6}
 .pie .contenedor{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;padding-top:28px;padding-bottom:28px}
 .pie nav{display:flex;gap:22px;flex-wrap:wrap}
@@ -119,6 +149,9 @@ ul{list-style:none;margin:0;padding:0}
 .portada .sub{font-size:18px}
 .portada-visual{flex-direction:column;align-items:center;min-height:0}
 .kpi{position:static;margin-top:16px}
+.cierre-rejilla{padding-top:56px;padding-bottom:56px;gap:32px}
+.tarjeta-form{padding:22px 18px}
+.motivos span{font-size:13px;min-height:64px}
 .seccion{padding-top:64px;padding-bottom:64px}
 .ley{padding:32px 24px}
 .ley .fecha b{font-size:48px}
@@ -134,7 +167,8 @@ ul{list-style:none;margin:0;padding:0}
 <a href="#como-funciona">Cómo funciona</a>
 <a href="#funciones">Funciones</a>
 <a href="#preguntas">Preguntas</a>
-<a class="boton" href="mailto:soporte@presentechecador.mx?subject=Quiero%20una%20demostraci%C3%B3n%20de%20Presente">Solicitar demostración</a>
+<a href="#contacto" data-motivo="PREGUNTA">Contacto</a>
+<a class="boton" href="#contacto" data-motivo="DEMO">Solicitar demostración</a>
 </nav>
 </header>
 </div>
@@ -146,7 +180,7 @@ ul{list-style:none;margin:0;padding:0}
 <h1>Sabes quién llegó, a qué hora y desde dónde. <span>Sin papel y sin pretextos.</span></h1>
 <p class="sub">Tu equipo checa con su rostro en una tablet. Recursos Humanos ve retardos, faltas y horas extra al momento, listos para la nómina.</p>
 <div class="acciones">
-<a class="boton" href="mailto:soporte@presentechecador.mx?subject=Quiero%20una%20demostraci%C3%B3n%20de%20Presente">Solicitar demostración</a>
+<a class="boton" href="#contacto" data-motivo="DEMO">Solicitar demostración</a>
 <a class="liga" href="#como-funciona">Ver cómo funciona →</a>
 </div>
 <p class="nota">Te la mostramos con tus turnos y tu personal, sin compromiso.</p>
@@ -233,10 +267,40 @@ ul{list-style:none;margin:0;padding:0}
 <details class="pregunta"><summary>¿Sirve para varias sucursales?</summary><p>Sí. Cada sucursal tiene sus tablets y su zona horaria, y RH ve todo desde un solo panel.</p></details>
 </section>
 
-<section class="cierre"><div class="contenedor">
+<section class="cierre" id="contacto"><div class="contenedor cierre-rejilla">
+<div class="cierre-texto">
 <h2>Deja la lista de papel este mes</h2>
-<p>Agenda una demostración. Te enseñamos Presente con los turnos y el personal de tu empresa.</p>
-<a class="boton" href="mailto:soporte@presentechecador.mx?subject=Quiero%20una%20demostraci%C3%B3n%20de%20Presente">Solicitar demostración</a>
+<p>Agenda una demostración o escríbenos tu pregunta. Te contactamos para mostrarte Presente con los turnos y el personal de tu empresa.</p>
+<ul class="cierre-lista"><li>Sin compromiso</li><li>Con tus turnos y tu personal</li></ul>
+<p class="cierre-correo">¿Prefieres correo? <a href="mailto:soporte@presentechecador.mx">soporte@presentechecador.mx</a></p>
+</div>
+<div class="tarjeta-form">
+<form id="form-contacto" novalidate>
+<h3 id="form-titulo">Solicita tu demostración</h3>
+<fieldset class="motivos">
+<legend>¿En qué te ayudamos?</legend>
+<label><input type="radio" name="motivo" value="DEMO" checked><span>Quiero una demostración</span></label>
+<label><input type="radio" name="motivo" value="PREGUNTA"><span>Tengo una pregunta</span></label>
+<label><input type="radio" name="motivo" value="SOPORTE"><span>Ya soy cliente</span></label>
+</fieldset>
+<label class="campo">Tu nombre<input name="nombre" autocomplete="name" maxlength="120" required></label>
+<label class="campo">Empresa<input name="empresa" autocomplete="organization" maxlength="160" required></label>
+<label class="campo">WhatsApp o teléfono<input name="telefono" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="55 1234 5678" required></label>
+<label class="campo"><span>Correo <span class="opcional">(opcional)</span></span><input name="correo" type="email" autocomplete="email" maxlength="160"></label>
+<label class="campo" id="campo-empleados">¿Cuántos empleados tienen?<select name="empleados"><option value="">Elige una opción</option><option value="1-5">1 a 5</option><option value="6-10">6 a 10</option><option value="11-25">11 a 25</option><option value="26-50">26 a 50</option><option value="50+">Más de 50</option></select></label>
+<label class="campo"><span>Mensaje <span class="opcional" id="mensaje-opcional">(opcional)</span></span><textarea name="mensaje" rows="3" maxlength="2000"></textarea></label>
+<label class="trampa" aria-hidden="true">No llenes este campo<input name="sitio" tabindex="-1" autocomplete="off"></label>
+<label class="acepto"><input type="checkbox" name="aceptaPrivacidad"><span>Acepto el <a href="/privacidad" target="_blank" rel="noopener">aviso de privacidad</a> para que me contacten.</span></label>
+<p class="form-error" id="form-error" role="alert"></p>
+<button class="boton boton-form" type="submit">Enviar</button>
+</form>
+<div class="form-listo" id="form-listo" hidden tabindex="-1">
+<div class="listo-icono"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#0F766E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<h3 id="listo-titulo">Listo</h3>
+<p id="listo-texto">Recibimos tu mensaje. Te contactamos pronto.</p>
+</div>
+<noscript><p class="form-error">Para enviar el formulario activa JavaScript, o escríbenos a soporte@presentechecador.mx.</p></noscript>
+</div>
 </div></section>
 </main>
 
@@ -245,8 +309,105 @@ ul{list-style:none;margin:0;padding:0}
 <nav aria-label="Pie de página">
 <a href="/descargar">Descargar app</a>
 <a href="/privacidad">Privacidad</a>
+<a href="#contacto" data-motivo="PREGUNTA">Contacto</a>
 <a href="mailto:soporte@presentechecador.mx">soporte@presentechecador.mx</a>
 </nav>
 </div></footer>
+<script>
+(() => {
+  const form = document.getElementById('form-contacto');
+  if (!form || !window.fetch) return;
+  const titulos = { DEMO: 'Solicita tu demostración', PREGUNTA: 'Hablemos', SOPORTE: '¿En qué te ayudamos?' };
+  const titulo = document.getElementById('form-titulo');
+  const empleados = document.getElementById('campo-empleados');
+  const msjOpcional = document.getElementById('mensaje-opcional');
+  const error = document.getElementById('form-error');
+  const boton = form.querySelector('button[type="submit"]');
+  const motivo = () => form.querySelector('input[name="motivo"]:checked').value;
+
+  function ajustar() {
+    const m = motivo();
+    titulo.textContent = titulos[m];
+    empleados.hidden = m !== 'DEMO';
+    msjOpcional.textContent = m === 'SOPORTE' ? '' : '(opcional)';
+  }
+  form.querySelectorAll('input[name="motivo"]').forEach((r) => r.addEventListener('change', ajustar));
+  form.addEventListener('input', (ev) => {
+    ev.target.removeAttribute('aria-invalid');
+    if (error.textContent) error.textContent = '';
+  });
+
+  document.querySelectorAll('a[data-motivo]').forEach((a) => a.addEventListener('click', () => {
+    const r = form.querySelector('input[name="motivo"][value="' + a.dataset.motivo + '"]');
+    if (r) { r.checked = true; ajustar(); }
+    setTimeout(() => form.querySelector('input[name="nombre"]').focus({ preventScroll: true }), 450);
+  }));
+
+  function falla(texto, campo) {
+    error.textContent = texto;
+    form.querySelectorAll('[aria-invalid]').forEach((c) => c.removeAttribute('aria-invalid'));
+    if (campo) { campo.setAttribute('aria-invalid', 'true'); campo.focus(); }
+  }
+
+  function revisar(d) {
+    if (d.nombre.length < 2) return ['Escribe tu nombre.', 'nombre'];
+    if (!d.empresa) return ['Escribe el nombre de tu empresa.', 'empresa'];
+    const dig = d.telefono.replace(/\D/g, '').length;
+    if (dig < 10 || dig > 15) return ['Escribe un teléfono o WhatsApp de 10 dígitos.', 'telefono'];
+    if (d.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.correo)) return ['Revisa tu correo, o déjalo vacío.', 'correo'];
+    if (d.motivo === 'DEMO' && !d.empleados) return ['Elige cuántos empleados tienen.', 'empleados'];
+    if (d.motivo === 'SOPORTE' && d.mensaje.length < 5) return ['Cuéntanos qué necesitas en el mensaje.', 'mensaje'];
+    if (!d.aceptaPrivacidad) return ['Para contactarte necesitamos que aceptes el aviso de privacidad.', 'aceptaPrivacidad'];
+    return null;
+  }
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (boton.getAttribute('aria-busy') === 'true') return;
+    const f = new FormData(form);
+    const d = {
+      motivo: motivo(),
+      nombre: (f.get('nombre') || '').trim(),
+      empresa: (f.get('empresa') || '').trim(),
+      telefono: (f.get('telefono') || '').trim(),
+      correo: (f.get('correo') || '').trim(),
+      empleados: motivo() === 'DEMO' ? f.get('empleados') : '',
+      mensaje: (f.get('mensaje') || '').trim(),
+      aceptaPrivacidad: f.get('aceptaPrivacidad') === 'on',
+      sitio: f.get('sitio') || ''
+    };
+    const malo = revisar(d);
+    if (malo) { falla(malo[0], form.elements[malo[1]]); return; }
+    falla('');
+    boton.setAttribute('aria-busy', 'true');
+    boton.textContent = 'Enviando…';
+    try {
+      const r = await fetch('/api/publico/contacto', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d)
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        falla((j.messages && j.messages[0]) || 'No pudimos enviar tu mensaje. Intenta de nuevo o escríbenos a soporte@presentechecador.mx.');
+        return;
+      }
+      const nombre = d.nombre.split(' ')[0];
+      document.getElementById('listo-titulo').textContent = 'Listo, ' + nombre;
+      document.getElementById('listo-texto').textContent = d.motivo === 'DEMO'
+        ? 'Recibimos tu solicitud. Te escribimos por WhatsApp o te llamamos al ' + d.telefono + ' para agendar la demostración.'
+        : 'Recibimos tu mensaje. Te contactamos por WhatsApp o al ' + d.telefono + '.';
+      form.hidden = true;
+      const listo = document.getElementById('form-listo');
+      listo.hidden = false;
+      listo.focus();
+    } catch (e) {
+      falla('No pudimos enviar tu mensaje. Revisa tu conexión o escríbenos a soporte@presentechecador.mx.');
+    } finally {
+      boton.removeAttribute('aria-busy');
+      boton.textContent = 'Enviar';
+    }
+  });
+  ajustar();
+})();
+</script>
 </body>
 </html>

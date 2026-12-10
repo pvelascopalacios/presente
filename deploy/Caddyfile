@@ -35,6 +35,18 @@ www.{$DOMINIO} {
 		-Server
 	}
 
+	# Formulario de contacto de la página principal (solo este endpoint de la API, solo POST).
+	@contacto {
+		path /api/publico/contacto
+		method POST
+	}
+	handle @contacto {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy api:8082
+	}
+
 	# Página principal.
 	handle / {
 		root * /srv/sitio
