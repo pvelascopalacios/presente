@@ -193,6 +193,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Solicitudes nuevas: es trabajo por hacer, no un problema; azul en vez de rojo. */
+.nav-contador--nuevas {
+  background: #2563eb;
+}
+
 /* Usuario y su menú */
 
 .nav-usuario {

@@ -307,3 +307,31 @@ export interface AccesoContador {
   direccion: string;
   contador: ContadorConsola;
 }
+
+// ---- Solicitudes del formulario de presentechecador.mx ----
+
+export type EstadoSolicitud = 'NUEVA' | 'CONTACTADA' | 'CLIENTE' | 'DESCARTADA';
+export type MotivoSolicitud = 'DEMO' | 'PREGUNTA' | 'SOPORTE';
+
+export interface SolicitudConsola {
+  solicitudId: number;
+  motivo: MotivoSolicitud;
+  nombre: string;
+  empresa: string;
+  telefono: string;
+  correo: string | null;
+  empleados: string | null;
+  mensaje: string | null;
+  estado: EstadoSolicitud;
+  nota: string | null;
+  correoEnviado: boolean;
+  creadaEn: string;
+  actualizadaEn: string | null;
+  actualizadaPor: string | null;
+}
+
+/** null = no cambia. */
+export interface SolicitudCambio {
+  estado?: EstadoSolicitud;
+  nota?: string;
+}

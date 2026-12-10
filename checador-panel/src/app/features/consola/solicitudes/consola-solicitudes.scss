@@ -1,0 +1,133 @@
+@use '../nucleo/consola-ui';
+
+/* ---------------- Solicitudes ---------------- */
+
+.subtitulo {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filtros {
+  display: flex;
+  gap: 8px;
+
+  .buscar {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+  }
+}
+
+.selector-motivo {
+  flex: 0 0 auto;
+  width: 175px;
+
+  select {
+    height: 36px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 13px;
+  }
+}
+
+.mosaico-dato--ancho {
+  grid-column: 1 / -1;
+}
+
+/* Las nuevas resaltan con una barra a la izquierda. */
+.fila--nueva {
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+
+.fila-nombre {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sin-correo {
+  display: inline-flex;
+  color: var(--c-aviso);
+}
+
+.detalle-titulo {
+  margin: 0;
+  font: 700 17px var(--f-titulo);
+  overflow-wrap: anywhere;
+}
+
+.detalle--solicitud {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.contactar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .btn {
+    text-decoration: none;
+  }
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mensaje {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.seguimiento {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-borde);
+
+  textarea {
+    resize: vertical;
+  }
+}
+
+.pie-nota {
+  font-size: 12px;
+}
+
+.alta {
+  align-self: flex-start;
+}
+
+.solo-celular {
+  display: none;
+}
+
+/* En celular el detalle ocupa la pantalla y la flecha regresa a la lista. */
+@media (max-width: 1100px) {
+  .columnas--con-detalle {
+    .lista {
+      display: none;
+    }
+  }
+
+  .columnas:not(.columnas--con-detalle) .detalle {
+    display: none;
+  }
+
+  .solo-celular {
+    display: inline-grid;
+  }
+}

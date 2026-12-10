@@ -1,7 +1,7 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UiApiError } from '../../../core/api/api.models';
 import { ZONAS_MX } from '../../../core/models/config.models';
 import { AvisoService } from '../../../core/ui/aviso.service';
@@ -53,6 +53,7 @@ export class ConsolaAlta implements OnInit {
   private readonly api = inject(ConsolaApi);
   private readonly avisos = inject(AvisoService);
   private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
 
   protected readonly zonas = ZONAS_MX;
   protected readonly planesLista: Plan[] = ['BASICO', 'PYME', 'EMPRESA'];
@@ -153,6 +154,7 @@ export class ConsolaAlta implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    this.prellenarDeSolicitud();
     try {
       const c = await this.api.configuracion();
       this.planes.set(c.planes);
@@ -160,6 +162,27 @@ export class ConsolaAlta implements OnInit {
     } catch (e) {
       this.avisos.error(e);
     }
+  }
+
+  /**
+   * Si viene de Solicitudes ("Dar de alta la empresa"), llena lo que ya sabemos. La razón social se deja
+   * igual al nombre para que la corrijan con la de la constancia fiscal.
+   */
+  private prellenarDeSolicitud(): void {
+    const q = this.ruta.snapshot.queryParamMap;
+    if (!q.has('solicitud')) {
+      return;
+    }
+    const nombre = (q.get('nombre') ?? '').slice(0, 120);
+    const empleados = Number(q.get('empleados'));
+    this.form.patchValue({
+      nombreComercial: nombre,
+      razonSocial: nombre,
+      nombreRh: (q.get('contacto') ?? '').slice(0, 160),
+      correoRh: (q.get('correo') ?? '').slice(0, 160),
+      ...(empleados > 0 && empleados <= 5000 ? { empleadosEstimados: empleados } : {}),
+    });
+    this.sugerirClave();
   }
 
   // ---- Asistente ----

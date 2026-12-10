@@ -1,0 +1,190 @@
+<div class="pagina">
+  <header class="encabezado">
+    <div>
+      <div class="ceja">Formulario de presentechecador.mx</div>
+      <h1 class="titulo">Solicitudes</h1>
+      <p class="secundario subtitulo">Se borran a los 12 meses, salvo las que ya son clientes.</p>
+    </div>
+    <button type="button" class="btn btn--con-icono" (click)="cargar()" [disabled]="cargando()">
+      <app-consola-icono nombre="recargar" [tamano]="16" /> Actualizar
+    </button>
+  </header>
+
+  <div class="columnas" [class.columnas--con-detalle]="sel() !== null">
+    <!-- Lista -->
+    <section class="tarjeta lista" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista" class="sr-only">Lista de solicitudes</h2>
+      <div class="pestanas" role="group" aria-label="Filtrar por estado">
+        @for (f of filtros; track f.id) {
+          <button type="button" class="pestana" [attr.aria-pressed]="filtro() === f.id" (click)="filtro.set(f.id)">
+            {{ f.texto }}
+            @if (conteos()[f.id] > 0) {
+              <span class="pestana-conteo">{{ conteos()[f.id] }}</span>
+            }
+          </button>
+        }
+      </div>
+
+      <div class="filtros">
+        <label class="buscar">
+          <app-consola-icono nombre="buscar" [tamano]="16" />
+          <span class="sr-only">Buscar</span>
+          <input type="search" placeholder="Empresa, nombre o teléfono" [value]="busqueda()" (input)="busqueda.set(leerValor($event))">
+        </label>
+        <div class="campo selector-motivo">
+          <label class="sr-only" for="s-motivo">Motivo</label>
+          <select id="s-motivo" [value]="motivo()" (change)="motivo.set($any(leerValor($event)))">
+            <option value="">Todos los motivos</option>
+            <option value="DEMO">Demostración</option>
+            <option value="PREGUNTA">Pregunta</option>
+            <option value="SOPORTE">Soporte</option>
+          </select>
+        </div>
+      </div>
+
+      @if (cargando() && solicitudes().length === 0) {
+        <ul class="filas" aria-hidden="true">
+          @for (i of [1, 2, 3]; track i) {
+            <li class="fila fila--esqueleto"><span class="esq esq--avatar"></span><span class="esq esq--texto"></span></li>
+          }
+        </ul>
+      } @else if (visibles().length === 0) {
+        <div class="vacio">
+          @if (solicitudes().length === 0) {
+            <strong>Aún no llega ninguna solicitud</strong>
+            <span>Cuando alguien llene el formulario de presentechecador.mx aparecerá aquí, y también te llega por correo.</span>
+          } @else if (filtro() === 'NUEVA' && !busqueda() && !motivo()) {
+            <strong>Todo atendido</strong>
+            <span>No hay solicitudes nuevas.</span>
+          } @else {
+            <strong>Nada con este filtro</strong>
+          }
+        </div>
+      } @else {
+        <ul class="filas">
+          @for (s of visibles(); track s.solicitudId) {
+            <li>
+              <button type="button" class="fila" [class.fila--elegida]="seleccionadaId() === s.solicitudId"
+                      [class.fila--nueva]="s.estado === 'NUEVA'" (click)="seleccionar(s)"
+                      [attr.aria-current]="seleccionadaId() === s.solicitudId ? 'true' : null">
+                <span class="fila-datos">
+                  <span class="fila-nombre">
+                    {{ s.empresa }}
+                    @if (!s.correoEnviado) {
+                      <span class="sin-correo" title="No se pudo avisar por correo: solo está aquí">
+                        <app-consola-icono nombre="alerta" [tamano]="14" />
+                        <span class="sr-only">No llegó el aviso por correo</span>
+                      </span>
+                    }
+                  </span>
+                  <span class="fila-resumen">{{ s.nombre }} · {{ telefonoBonito(s.telefono) }}</span>
+                  <span class="fila-resumen">
+                    @if (s.empleados) {{{ s.empleados }} empleados · }
+                    <span [title]="fechaHora(s.creadaEn)">{{ haceCuanto(s.creadaEn) }}</span>
+                    @if (filtro() === 'TODAS') { · {{ estadoTexto(s.estado) }} }
+                  </span>
+                </span>
+                <span [class]="'pastilla pastilla--' + motivoDe(s).clase">{{ motivoDe(s).texto }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- Detalle -->
+    <aside class="tarjeta detalle detalle--solicitud" aria-live="polite">
+      @if (sel(); as s) {
+        <div class="detalle-cabeza">
+          <button type="button" class="icono-boton solo-celular" aria-label="Regresar a la lista" (click)="cerrar()">
+            <app-consola-icono nombre="izquierda" [tamano]="16" />
+          </button>
+          <div class="detalle-nombre">
+            <h2 class="detalle-titulo">{{ s.empresa }}</h2>
+            <div class="secundario">{{ s.nombre }} · llegó {{ fechaHora(s.creadaEn) }}</div>
+          </div>
+          <span [class]="'pastilla pastilla--' + motivoDe(s).clase">{{ motivoDe(s).texto }}</span>
+        </div>
+
+        <div class="contactar">
+          <a class="btn btn--primario btn--con-icono" [href]="whatsapp(s)" target="_blank" rel="noopener">
+            <app-consola-icono nombre="mensaje" [tamano]="16" /> WhatsApp
+          </a>
+          <a class="btn btn--con-icono" [href]="telefono(s)">
+            <app-consola-icono nombre="celular" [tamano]="16" /> Llamar
+          </a>
+          @if (s.correo) {
+            <a class="btn btn--con-icono" [href]="correo(s)">
+              <app-consola-icono nombre="enviar" [tamano]="16" /> Correo
+            </a>
+          }
+        </div>
+
+        <div class="mosaico">
+          <div class="mosaico-dato">
+            <span class="etiqueta">Teléfono</span>
+            <span>{{ telefonoBonito(s.telefono) }}</span>
+          </div>
+          <div class="mosaico-dato">
+            <span class="etiqueta">Empleados</span>
+            <span>{{ s.empleados ?? '—' }}</span>
+          </div>
+          <div class="mosaico-dato mosaico-dato--ancho">
+            <span class="etiqueta">Correo</span>
+            <span class="romper">{{ s.correo ?? 'No lo dejó' }}</span>
+          </div>
+        </div>
+
+        @if (s.mensaje) {
+          <div class="bloque">
+            <span class="etiqueta">Mensaje</span>
+            <p class="mensaje">{{ s.mensaje }}</p>
+          </div>
+        }
+
+        @if (!s.correoEnviado) {
+          <div class="cobro cobro--aviso">
+            <span class="cobro-texto">El aviso por correo no salió. Esta solicitud solo la ves aquí.</span>
+          </div>
+        }
+
+        <div class="seguimiento">
+          <div class="campo">
+            <label for="s-estado">Estado</label>
+            <select id="s-estado" [value]="s.estado" [disabled]="!puedeCambiar() || guardando()"
+                    (change)="cambiarEstado(s, leerValor($event))">
+              @for (e of estados; track e.id) {
+                <option [value]="e.id" [selected]="e.id === s.estado">{{ e.texto }}</option>
+              }
+            </select>
+          </div>
+          <div class="campo">
+            <label for="s-nota">Nota interna <span class="secundario">(solo la ve el equipo)</span></label>
+            <textarea id="s-nota" rows="3" maxlength="2000" placeholder="Ej.: demo agendada el viernes a las 11"
+                      [value]="borradorNota()" [disabled]="!puedeCambiar()"
+                      (input)="borradorNota.set(leerValor($event))" (blur)="guardarNota(s)"></textarea>
+            @if (s.actualizadaEn) {
+              <span class="secundario pie-nota">
+                Último cambio {{ haceCuanto(s.actualizadaEn) }}@if (s.actualizadaPor) { por {{ s.actualizadaPor }}}
+              </span>
+            }
+          </div>
+          @if (!puedeCambiar()) {
+            <span class="secundario">Tu rol puede ver las solicitudes, pero no cambiarlas.</span>
+          }
+        </div>
+
+        @if (s.estado === 'CLIENTE' && auth.puede('ALTA')) {
+          <button type="button" class="btn btn--primario btn--con-icono alta" (click)="darDeAlta(s)">
+            <app-consola-icono nombre="nueva" [tamano]="16" /> Dar de alta la empresa
+          </button>
+        }
+      } @else {
+        <div class="vacio">
+          <strong>Elige una solicitud</strong>
+          <span>Verás sus datos, botones para contactarla y su seguimiento.</span>
+        </div>
+      }
+    </aside>
+  </div>
+</div>

@@ -36,6 +36,9 @@
             @if (m.ruta === '/consola/empresas' && vencidas() > 0) {
               <span class="nav-contador" [attr.aria-label]="vencidas() + ' con pago vencido'">{{ vencidas() }}</span>
             }
+            @if (m.ruta === '/consola/solicitudes' && nuevas() > 0) {
+              <span class="nav-contador nav-contador--nuevas" [attr.aria-label]="nuevas() + ' solicitudes nuevas'">{{ nuevas() }}</span>
+            }
           </a>
         </li>
       }

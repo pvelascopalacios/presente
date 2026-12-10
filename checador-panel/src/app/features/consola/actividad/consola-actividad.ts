@@ -30,6 +30,8 @@ const ACCIONES: Record<string, TipoAccion> = {
   CONTADOR_CONTRASENA: { texto: 'generó contraseña de una contadora', categoria: 'ACCESOS', icono: 'llave', tono: 'aviso' },
   USUARIO_CONSOLA_ALTA: { texto: 'creó un usuario de la consola', categoria: 'EQUIPO', icono: 'usuarioMas', tono: 'lila' },
   USUARIO_CONSOLA_CAMBIO: { texto: 'cambió un usuario de la consola', categoria: 'EQUIPO', icono: 'equipo', tono: 'lila' },
+  SOLICITUD_ESTADO: { texto: 'cambió el estado de una solicitud', categoria: 'EMPRESAS', icono: 'mensaje', tono: 'info' },
+  SOLICITUD_NOTA: { texto: 'anotó en una solicitud', categoria: 'EMPRESAS', icono: 'mensaje', tono: 'neutro' },
   USUARIO_CONSOLA_CONTRASENA: { texto: 'generó contraseña de un usuario de la consola', categoria: 'EQUIPO', icono: 'llave', tono: 'lila' },
 };
 

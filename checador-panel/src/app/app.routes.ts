@@ -42,6 +42,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/consola/alta/consola-alta').then((m) => m.ConsolaAlta),
       },
       {
+        path: 'solicitudes',
+        canActivate: [consolaPermisoGuard('VER')],
+        title: 'Solicitudes · Consola',
+        loadComponent: () => import('./features/consola/solicitudes/consola-solicitudes').then((m) => m.ConsolaSolicitudes),
+      },
+      {
         path: 'contadores',
         canActivate: [consolaPermisoGuard('SOPORTE')],
         title: 'Contadores · Consola',

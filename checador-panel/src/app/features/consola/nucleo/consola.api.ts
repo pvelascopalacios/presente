@@ -21,6 +21,8 @@ import {
   MiembroConsola,
   CobradoMes,
   SuscripcionCambio,
+  SolicitudCambio,
+  SolicitudConsola,
 } from './consola.models';
 
 @Injectable({ providedIn: 'root' })
@@ -136,5 +138,19 @@ export class ConsolaApi {
 
   reasignarTitular(id: number, usuarioId: number, motivo: string): Promise<ApiResponse<EmpresaDetalle>> {
     return this.api.postRaw(`/api/consola/empresas/${id}/titular`, { usuarioId, motivo });
+  }
+
+  // ---- Solicitudes del formulario de la página ----
+
+  solicitudes(): Promise<SolicitudConsola[]> {
+    return this.api.get('/api/consola/solicitudes');
+  }
+
+  solicitudesNuevas(): Promise<{ nuevas: number }> {
+    return this.api.get('/api/consola/solicitudes/nuevas');
+  }
+
+  actualizarSolicitud(id: number, body: SolicitudCambio): Promise<ApiResponse<SolicitudConsola>> {
+    return this.api.putRaw(`/api/consola/solicitudes/${id}`, body);
   }
 }

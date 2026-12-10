@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AvisoService } from '../../../core/ui/aviso.service';
+import { SolicitudesNuevas } from '../nucleo/solicitudes-nuevas.service';
 import { ConsolaApi } from '../nucleo/consola.api';
 import { ConsolaAuthService } from '../nucleo/consola-auth.service';
 import { ConsolaIcono } from '../nucleo/consola-icono';
@@ -29,6 +30,7 @@ interface Resultado {
 const OPCIONES: Opcion[] = [
   { ruta: '/consola/empresas', etiqueta: 'Empresas', icono: 'empresas', permiso: 'VER', grupo: 'principal' },
   { ruta: '/consola/empresas/nueva', etiqueta: 'Nueva empresa', icono: 'nueva', permiso: 'ALTA', grupo: 'principal' },
+  { ruta: '/consola/solicitudes', etiqueta: 'Solicitudes', icono: 'mensaje', permiso: 'VER', grupo: 'principal' },
   { ruta: '/consola/contadores', etiqueta: 'Contadores', icono: 'contadores', permiso: 'SOPORTE', grupo: 'principal' },
   { ruta: '/consola/equipo', etiqueta: 'Equipo', icono: 'equipo', permiso: 'EQUIPO', grupo: 'admin' },
   { ruta: '/consola/actividad', etiqueta: 'Actividad', icono: 'actividad', permiso: 'EQUIPO', grupo: 'admin' },
@@ -84,6 +86,9 @@ export class ConsolaLayout implements OnInit {
 
   /** Empresas para el buscador y el contador de vencidas del menú. */
   private readonly empresas = signal<EmpresaConsola[]>([]);
+  /** Solicitudes del formulario de la página que nadie ha atendido. */
+  private readonly solicitudesNuevas = inject(SolicitudesNuevas);
+  protected readonly nuevas = this.solicitudesNuevas.total;
   protected readonly vencidas = computed(() => this.empresas().filter((e) => e.estadoPago === 'VENCIDO').length);
 
   // ---- Encabezado ----
@@ -133,7 +138,7 @@ export class ConsolaLayout implements OnInit {
   ngOnInit(): void {
     void this.auth.refrescar();
     void this.cargarEmpresas();
-    // El contador de vencidas se mantiene al día sin recargar la página.
+    // El contador de vencidas y el de solicitudes nuevas se mantienen al día sin recargar la página.
     const t = setInterval(() => void this.cargarEmpresas(), 120_000);
     this.destroyRef.onDestroy(() => clearInterval(t));
   }
@@ -142,6 +147,7 @@ export class ConsolaLayout implements OnInit {
     if (!this.auth.puede('VER') || this.auth.debeCambiarPassword()) {
       return;
     }
+    void this.solicitudesNuevas.refrescar();
     try {
       this.empresas.set(await this.api.empresas());
     } catch {
