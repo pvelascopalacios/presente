@@ -38,8 +38,14 @@ class FilaReciente extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(conNombre ? r.nombre : '$tipo · ${r.hora}',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-            Text(conNombre ? '$tipo · ${r.hora} · ${r.estado}' : r.estado,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Tema.textoTenue)),
+            Text.rich(
+              TextSpan(text: conNombre ? '$tipo · ${r.hora} · ' : '', children: [
+                TextSpan(text: r.estado,
+                    style: r.revisar ? const TextStyle(color: Tema.aviso, fontWeight: FontWeight.w600) : null),
+              ]),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: Tema.textoTenue),
+            ),
           ]),
         ),
         if (conNombre) ...[const SizedBox(width: 8), Icon(icono, size: 20, color: color)],

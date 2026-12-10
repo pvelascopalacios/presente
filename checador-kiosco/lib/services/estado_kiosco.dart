@@ -12,7 +12,13 @@ class ChecadaReciente {
   final String hora;
   final String estado;
 
-  ChecadaReciente(this.nombre, this.tipo, this.hora, this.estado);
+  /// Folio del servidor (null si quedó en cola): evita repetir la misma checada en la lista.
+  final String? folio;
+
+  /// RH la debe revisar (salida sin entrada o repetida): el estado se pinta en ámbar.
+  final bool revisar;
+
+  ChecadaReciente(this.nombre, this.tipo, this.hora, this.estado, {this.folio, this.revisar = false});
 }
 
 /// Estado compartido de la app (conexión, cola, configuración del servidor).
@@ -123,7 +129,13 @@ class EstadoKiosco extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Cuándo se registró la última checada en este equipo (para actualizar sin interrumpir a nadie).
+  DateTime? ultimaChecada;
+
   void agregarReciente(ChecadaReciente c) {
+    ultimaChecada = DateTime.now();
+    // Doble toque: el servidor devuelve la misma checada (mismo folio); no se repite en la lista.
+    if (c.folio != null && recientes.any((r) => r.folio == c.folio)) return;
     recientes.insert(0, c);
     if (recientes.length > 3) recientes.removeLast();
     notifyListeners();

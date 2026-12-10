@@ -147,8 +147,9 @@ class ChecadaService {
           ? 'Tu ${comida?.toLowerCase() ?? (tipo == 'ENTRADA' ? 'entrada' : 'salida')} ya estaba registrada'
           : comida != null ? '$comida registrada'
           : '${tipo == 'ENTRADA' ? 'Entrada' : 'Salida'} registrada';
-      EstadoKiosco.instance.agregarReciente(
-          ChecadaReciente(data['empleado'] as String? ?? nombre, tipo, data['horaLocal'] as String, _estado(data)));
+      EstadoKiosco.instance.agregarReciente(ChecadaReciente(
+          data['empleado'] as String? ?? nombre, tipo, data['horaLocal'] as String, _estado(data),
+          folio: data['folio'] as String?, revisar: p == 'SALIDA_SIN_ENTRADA' || p == 'SALIDA_REPETIDA'));
       return ResultadoChecada(guardadaSinConexion: false, data: data, mensaje: mensaje, nombre: data['empleado'] as String? ?? nombre);
     } on ApiError catch (e) {
       if (!e.sinConexion && e.status != 503) rethrow;
@@ -180,9 +181,9 @@ class ChecadaService {
       case 'COMIDA_TARDE':
         return 'Comida +${duracion((d['minutos'] as num?)?.toInt() ?? 0)}';
       case 'SALIDA_SIN_ENTRADA':
-        return 'Sin entrada · RH revisa';
+        return 'Sin entrada';
       case 'SALIDA_REPETIDA':
-        return 'Salida repetida · RH revisa';
+        return 'Salida repetida';
       default:
         return d['requiereRevision'] == true ? 'Por revisar' : 'Registrada';
     }

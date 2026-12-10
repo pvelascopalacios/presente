@@ -565,8 +565,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(r.nombre, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-            Text('$tipo · ${r.hora} · ${r.estado}', maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: Tema.textoTenue)),
+            Text.rich(
+              TextSpan(text: '$tipo · ${r.hora} · ', children: [
+                TextSpan(text: r.estado,
+                    style: r.revisar ? const TextStyle(color: Tema.aviso, fontWeight: FontWeight.w600) : null),
+              ]),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: Tema.textoTenue),
+            ),
           ]),
         ),
         const SizedBox(width: 8),

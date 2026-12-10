@@ -20,12 +20,18 @@
             </intent-filter>
         </activity>
 
-        <!-- Arranca la app al encender la tablet. -->
+        <!-- Arranca la app al encender la tablet y al terminar de actualizarse. -->
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
+
+        <!-- Resultado de la autoactualización (Instalador.kt). Solo lo llama Android. -->
+        <receiver android:name=".InstaladorReceiver" android:exported="false" />
 
         <!-- Necesario para que la app sea "propietaria del dispositivo" (bloqueo total). -->
         <receiver

@@ -22,6 +22,22 @@ class MainActivity : FlutterActivity() {
                     activarKiosco()
                     result.success(null)
                 }
+                "instalar" -> {
+                    val ruta = call.argument<String>("ruta")
+                    if (ruta == null) {
+                        result.error("sin_ruta", "Falta la ruta del APK.", null)
+                    } else {
+                        // Copiar ~150 MB tarda: fuera del hilo de la pantalla.
+                        Thread {
+                            try {
+                                Instalador.instalar(applicationContext, ruta)
+                                runOnUiThread { result.success(true) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("instalar", e.message, null) }
+                            }
+                        }.start()
+                    }
+                }
                 "desactivar" -> {
                     try {
                         stopLockTask()

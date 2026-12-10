@@ -1,7 +1,8 @@
 <!--
   Solo variante "tienda" (Google Play): celulares de empleados.
-  Google Play prohíbe que una app se actualice por fuera de la tienda; el plugin ota_update
-  agrega este permiso por su cuenta, así que aquí se quita explícitamente.
+  Google Play prohíbe que una app se actualice por fuera de la tienda: aquí se quita el permiso de
+  instalar paquetes por si alguna librería lo agrega. La autoactualización (Instalador.kt) solo existe
+  en la variante tablet; en esta variante Instalador.kt es un esqueleto vacío.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">

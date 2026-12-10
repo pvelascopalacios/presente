@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../services/salida_kiosco.dart';
+import '../../services/updater.dart';
 import '../tema.dart';
 
 /// Envuelve el logo: mantenerlo presionado 5 segundos abre el PIN de salida (solo si la empresa configuró uno).
@@ -192,42 +193,78 @@ class _DialogoPinState extends State<_DialogoPin> {
 }
 
 /// Franja "Kiosco en pausa · 09:42" con el botón para volver a fijar. Invisible si la app está fija.
+/// Franja inferior de la tablet:
+/// - Kiosco en pausa (PIN de RH): cuenta regresiva, "Fijar ahora" y, si hay versión nueva, "Instalar".
+/// - Sin pausa y con versión nueva descargada (sin bloqueo total): aviso para que RH la instale con su PIN.
+///   Con bloqueo total no se avisa: se instala sola cuando nadie está checando.
 class FranjaPausaKiosco extends StatelessWidget {
   const FranjaPausaKiosco({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Duration?>(
-      valueListenable: SalidaKiosco.instance.restante,
-      builder: (_, falta, __) {
-        if (falta == null) return const SizedBox.shrink();
-        final m = falta.inMinutes.toString().padLeft(2, '0');
-        final s = (falta.inSeconds % 60).toString().padLeft(2, '0');
-        return Material(
-          color: Tema.avisoFondo,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(children: [
-                const Icon(Icons.pause_circle_outline, color: Tema.aviso, size: 22),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Kiosco en pausa · se vuelve a fijar en $m:$s. Puedes ocultar la app.',
-                    style: const TextStyle(fontSize: 15, color: Tema.aviso, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                TextButton(
-                  onPressed: SalidaKiosco.instance.fijarAhora,
-                  style: TextButton.styleFrom(backgroundColor: Tema.aviso, foregroundColor: Tema.avisoFondo),
-                  child: const Text('Fijar ahora', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ]),
-            ),
-          ),
-        );
+    return ListenableBuilder(
+      listenable: Listenable.merge([SalidaKiosco.instance.restante, Updater.lista, Updater.instalando]),
+      builder: (_, __) {
+        final falta = SalidaKiosco.instance.restante.value;
+        final nueva = Updater.lista.value;
+        if (falta != null) return _pausa(falta, nueva);
+        if (nueva != null && !Updater.propietario) return _avisoVersion(nueva);
+        return const SizedBox.shrink();
       },
     );
+  }
+
+  Widget _franja(IconData icono, String texto, List<Widget> botones) {
+    return Material(
+      color: Tema.avisoFondo,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(children: [
+            Icon(icono, color: Tema.aviso, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(texto, style: const TextStyle(fontSize: 15, color: Tema.aviso, fontWeight: FontWeight.w600)),
+            ),
+            for (final b in botones) ...[const SizedBox(width: 8), b],
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _pausa(Duration falta, ActualizacionLista? nueva) {
+    final m = falta.inMinutes.toString().padLeft(2, '0');
+    final s = (falta.inSeconds % 60).toString().padLeft(2, '0');
+    final instalando = Updater.instalando.value;
+    return _franja(
+      Icons.pause_circle_outline,
+      'Kiosco en pausa · se vuelve a fijar en $m:$s. Puedes ocultar la app.',
+      [
+        if (nueva != null)
+          TextButton.icon(
+            onPressed: instalando ? null : Updater.instalar,
+            style: TextButton.styleFrom(backgroundColor: Tema.acento, foregroundColor: Tema.fondo),
+            icon: instalando
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.system_update_alt, size: 18),
+            label: Text(instalando ? 'Preparando…' : 'Instalar versión ${nueva.versionName}',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        TextButton(
+          onPressed: SalidaKiosco.instance.fijarAhora,
+          style: TextButton.styleFrom(backgroundColor: Tema.aviso, foregroundColor: Tema.avisoFondo),
+          child: const Text('Fijar ahora', style: TextStyle(fontWeight: FontWeight.w700)),
+        ),
+      ],
+    );
+  }
+
+  Widget _avisoVersion(ActualizacionLista nueva) {
+    final texto = SalidaKiosco.instance.disponible
+        ? 'Versión ${nueva.versionName} lista. RH: mantén presionado el logo, escribe tu PIN y toca Instalar.'
+        : 'Versión ${nueva.versionName} lista. RH: configura el PIN de salida en el panel (Tablets) para instalarla.';
+    return _franja(Icons.system_update_alt, texto, const []);
   }
 }
