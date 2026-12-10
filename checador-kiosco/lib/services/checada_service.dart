@@ -179,6 +179,10 @@ class ChecadaService {
         return 'Regresó de comer';
       case 'COMIDA_TARDE':
         return 'Comida +${duracion((d['minutos'] as num?)?.toInt() ?? 0)}';
+      case 'SALIDA_SIN_ENTRADA':
+        return 'Sin entrada · RH revisa';
+      case 'SALIDA_REPETIDA':
+        return 'Salida repetida · RH revisa';
       default:
         return d['requiereRevision'] == true ? 'Por revisar' : 'Registrada';
     }

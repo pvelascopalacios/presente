@@ -336,11 +336,26 @@ public class KioscoService {
         final long limiteHoras = ultima.isPresent() && ultima.get().getTipo() == TipoChecada.ENTRADA
                 ? turnoDelDia.horasMaximas(e.getEmpleadoId(), ultima.get().getTsChecada().atZone(zona).toLocalDate(), horasMaxTurno)
                 : horasMaxTurno;
-        TipoChecada tipo = ultima
+        TipoChecada porAlternancia = ultima
                 .filter(u -> u.getTipo() == TipoChecada.ENTRADA
                         && Duration.between(u.getTsChecada(), tsChecada).toHours() < limiteHoras)
                 .map(u -> TipoChecada.SALIDA)
                 .orElse(TipoChecada.ENTRADA);
+        // Turno fijo: una "entrada" cerca o después de la hora de salida es en realidad una salida (para RH).
+        TipoChecada tipo = porAlternancia;
+        if (porAlternancia == TipoChecada.ENTRADA) {
+            ZonedDateTime momento = tsChecada.atZone(zona);
+            DecisionTipo.HorarioFijo horario = turnoDelDia.resolver(e.getEmpleadoId(), momento.toLocalDate())
+                    .map(td -> DecisionTipo.horarioFijo(td.turno(), td.descanso()))
+                    .orElse(null);
+            DecisionTipo.Decision decision = DecisionTipo.decidir(porAlternancia, horario, momento.toLocalDateTime(),
+                    ultima.map(Checada::getTipo).orElse(null),
+                    ultima.map(u -> u.getTsChecada().atZone(zona).toLocalDateTime()).orElse(null));
+            tipo = decision.tipo();
+            if (decision.motivo() != null) {
+                motivos.add(decision.motivo());
+            }
+        }
 
         // Foto a S3 (la llave usa el uuid: un reenvío sobrescribe la misma foto).
         String llave = "empresa/" + e.getEmpresaId() + "/checadas/"
@@ -592,6 +607,11 @@ public class KioscoService {
                         .map(x -> x.getTsChecada().atZone(zona))
                         .orElse(null);
         PuntualidadCalculator.Resultado p = puntualidad.calcular(c.getEmpleadoId(), c.getTipo(), local, salidaPrevia);
+        // Salida que el servidor dedujo (sin entrada o repetida): la app avisa que RH la revisará.
+        String especial = DecisionTipo.puntualidadGuardada(c.getTipo(), c.getMotivoRevision());
+        if (especial != null) {
+            p = new PuntualidadCalculator.Resultado(especial, null, p.turno());
+        }
         String nombre = empleadoRepository.findById(c.getEmpleadoId()).map(Empleado::getNombreCompleto).orElse(null);
         return new ChecadaResultadoDto(c.getFolio(), c.getTipo(), nombre, c.getTsChecada(), HORA.format(local),
                 p.puntualidad(), p.minutos(), p.turno(), Boolean.TRUE.equals(c.getRequiereRevision()),

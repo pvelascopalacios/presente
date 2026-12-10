@@ -60,7 +60,8 @@ class _ResultadoScreenState extends State<ResultadoScreen> {
     final saludo = hora < 12 ? '¡Buenos días,' : hora < 19 ? '¡Buenas tardes,' : '¡Buenas noches,';
     final primerNombre = r.nombre.split(' ').first;
     final puntualidad = d?['puntualidad'] as String?;
-    final esRetardo = puntualidad == 'RETARDO' || puntualidad == 'SALIDA_ANTICIPADA' || puntualidad == 'COMIDA_TARDE';
+    final esRetardo = puntualidad == 'RETARDO' || puntualidad == 'SALIDA_ANTICIPADA' || puntualidad == 'COMIDA_TARDE'
+        || puntualidad == 'SALIDA_SIN_ENTRADA' || puntualidad == 'SALIDA_REPETIDA';
     final minutos = (d?['minutos'] as num?)?.toInt();
     final estadoTexto = switch (puntualidad) {
       'A_TIEMPO' => 'A tiempo',
@@ -72,6 +73,9 @@ class _ResultadoScreenState extends State<ResultadoScreen> {
       'COMIDA_SALIDA' => 'Regresa a las ${_mas(d?['horaLocal'] as String?, minutos ?? 0)}',
       'COMIDA_REGRESO' => 'Comida de',
       'COMIDA_TARDE' => 'Comida, de más:',
+      // El servidor la tomó como salida porque ya era su hora de salida; RH la revisa.
+      'SALIDA_SIN_ENTRADA' => 'Sin entrada hoy · RH lo revisará',
+      'SALIDA_REPETIDA' => 'Ya habías salido · RH lo revisará',
       _ => r.guardadaSinConexion ? 'Por enviar' : 'Registrada',
     };
     final conMinutos = minutos != null && puntualidad != 'COMIDA_SALIDA';
