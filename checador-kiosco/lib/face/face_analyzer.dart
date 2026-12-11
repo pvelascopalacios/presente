@@ -144,9 +144,16 @@ class FaceAnalyzer {
   /// Antes se guardaba uno solo para todo: al girar la tablet quedaba mal hasta volver a calibrarse.
   static const _kGiros = 'giros_camara_v2';
   static const _kGiroViejo = 'giro_camara';
+  /// Giro extra, solo de la imagen en pantalla, que el técnico pone con «Girar 90°» en cada posición.
+  /// Va aparte del giro de detección: hay equipos (y el emulador) cuya vista previa viene girada distinto
+  /// a los cuadros que se analizan; si el botón moviera también la detección, la autocorrección lo regresaría.
+  static const _kGirosVista = 'giros_vista_v1';
 
   /// Posición actual → giro comprobado en esa posición.
   final Map<String, int> _calibracion = {};
+
+  /// Posición actual → giro manual de la imagen en pantalla (0, 90, 180 o 270).
+  final Map<String, int> _giroVista = {};
   String? _posicion;
   int? _calculadoPos;
 
@@ -160,7 +167,9 @@ class FaceAnalyzer {
     if (b == null || c == null) return;
     final e = (b - c) % 360;
     // La vista frontal va en espejo, y en espejo un giro a la derecha se ve a la izquierda.
-    ajusteVista.value = _frontal ? (360 - e) % 360 : e;
+    final automatico = _frontal ? (360 - e) % 360 : e;
+    final manual = _posicion == null ? 0 : (_giroVista[_posicion] ?? 0);
+    ajusteVista.value = (automatico + manual) % 360;
   }
 
   Future<void> cargarCalibracion() async {
@@ -170,6 +179,13 @@ class FaceAnalyzer {
         final mapa = jsonDecode(txt) as Map<String, dynamic>;
         mapa.forEach((k, v) {
           if (v is int && v % 90 == 0) _calibracion[k] = v % 360;
+        });
+      }
+      final vista = await _almacen.read(key: _kGirosVista);
+      if (vista != null) {
+        final mapa = jsonDecode(vista) as Map<String, dynamic>;
+        mapa.forEach((k, v) {
+          if (v is int && v % 90 == 0) _giroVista[k] = v % 360;
         });
       }
       // El giro único de versiones anteriores ya no se usa (no sabía en qué posición se midió).
@@ -204,20 +220,27 @@ class FaceAnalyzer {
     _publicarAjuste();
   }
 
-  /// Ajuste técnico: gira la imagen 90° más en la posición actual y lo guarda.
-  /// Para equipos (o el emulador) donde la cara sale de lado y la autocorrección no la encuentra.
+  /// Ajuste técnico: gira 90° más la imagen en pantalla en la posición actual y lo guarda.
+  /// Solo mueve lo que se ve: la detección sigue con su autocorrección, así que nada lo regresa.
   void girarManual() {
-    final g = ((_giroBueno ?? 0) + 90) % 360;
-    _guardarGiro(g);
-    _confirmacionInicial = 0;
+    final pos = _posicion;
+    if (pos == null) return;
+    _giroVista[pos] = ((_giroVista[pos] ?? 0) + 90) % 360;
+    _guardarGirosVista();
+    _publicarAjuste();
   }
 
-  /// Olvida el giro de la posición actual: se vuelve a calcular y comprobar solo.
+  void _guardarGirosVista() {
+    unawaited(_almacen.write(key: _kGirosVista, value: jsonEncode(_giroVista)).catchError((_) {}));
+  }
+
+  /// Olvida los giros de la posición actual (detección e imagen): se vuelven a calcular y comprobar solos.
   void recalibrarPosicion() {
     final pos = _posicion;
     if (pos == null) return;
     _calibracion.remove(pos);
     unawaited(_almacen.write(key: _kGiros, value: jsonEncode(_calibracion)).catchError((_) {}));
+    if (_giroVista.remove(pos) != null) _guardarGirosVista();
     _posicion = null; // el siguiente cuadro vuelve a tomar la posición desde cero
   }
 

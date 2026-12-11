@@ -335,8 +335,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             const Text('Ajuste de cámara', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             const Text(
-                'Si la cara se ve de lado o de cabeza, toca «Girar 90°» hasta verla derecha. '
-                'Se guarda para esta posición de la tablet (vertical u horizontal).',
+                'Si la imagen se ve de lado o de cabeza, toca «Girar 90°» hasta verla derecha. Solo gira lo '
+                'que se ve; el reconocimiento se ajusta solo. Se guarda para esta posición de la tablet '
+                '(vertical u horizontal). «Automático» quita el ajuste.',
                 style: TextStyle(fontSize: 15, color: Tema.textoSuave)),
             const SizedBox(height: 16),
             Container(
