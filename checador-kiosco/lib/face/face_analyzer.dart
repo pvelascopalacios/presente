@@ -35,7 +35,10 @@ class Analisis {
   final double anguloY;
   final double anguloX;
 
-  Analisis(this.vector, this.calidad, this.suplantacion, this.evidencia, this.anguloY, this.anguloX);
+  /// null = la cara está completa y centrada; si no, qué debe hacer el empleado ("Centra tu cara en el óvalo").
+  final String? encuadre;
+  Analisis(this.vector, this.calidad, this.suplantacion, this.evidencia, this.anguloY, this.anguloX,
+      {this.encuadre});
 }
 
 /// Plantilla sacada de un cuadro del video (alta de rostro).
@@ -333,6 +336,7 @@ class FaceAnalyzer {
       _ultimoAlto = imagen.height;
       _ultimoFila = bytesPorRenglon;
       _ultimoGiro = grados;
+      _guardarSiEsMasNitido();
     }
     _ultimoCuadro = '${imagen.format.group.name} ${imagen.planes.length}p ${imagen.width}x${imagen.height} '
         'sensor=$sensor disp=${controller.value.deviceOrientation.name} rot=$grados';
@@ -354,6 +358,67 @@ class FaceAnalyzer {
   bool guardarCuadros = false;
   Uint8List? _ultimoNv21;
   int _ultimoAncho = 0, _ultimoAlto = 0, _ultimoFila = 0, _ultimoGiro = 0;
+
+  /// El cuadro más nítido de los últimos instantes: la foto de evidencia sale de ahí y no de un cuadro movido.
+  Uint8List? _mejorNv21;
+  int _mejorAncho = 0, _mejorAlto = 0, _mejorFila = 0, _mejorGiro = 0;
+  double _mejorNitidez = -1;
+  DateTime _mejorEn = DateTime.fromMillisecondsSinceEpoch(0);
+  static const _ventanaNitidez = Duration(milliseconds: 400);
+
+  void _guardarSiEsMasNitido() {
+    final b = _ultimoNv21!;
+    final nitidez = _nitidez(b, _ultimoAncho, _ultimoAlto, _ultimoFila);
+    final ahora = DateTime.now();
+    final vencido = ahora.difference(_mejorEn) > _ventanaNitidez;
+    if (vencido || nitidez >= _mejorNitidez || _mejorGiro != _ultimoGiro) {
+      _mejorNv21 = b;
+      _mejorAncho = _ultimoAncho;
+      _mejorAlto = _ultimoAlto;
+      _mejorFila = _ultimoFila;
+      _mejorGiro = _ultimoGiro;
+      _mejorNitidez = nitidez;
+      _mejorEn = ahora;
+    }
+  }
+
+  /// Nitidez del centro del cuadro: varianza del laplaciano sobre la luz (plano Y), muestreando cada 4 px.
+  /// Un cuadro movido o desenfocado da un número bajo. Es barato: unas miles de operaciones por cuadro.
+  static double _nitidez(Uint8List y, int w, int h, int fila) {
+    const paso = 4;
+    var suma = 0.0, suma2 = 0.0;
+    var n = 0;
+    for (var j = h ~/ 4; j < h * 3 ~/ 4; j += paso) {
+      final r = j * fila;
+      for (var i = w ~/ 4; i < w * 3 ~/ 4; i += paso) {
+        final k = r + i;
+        final l = 4 * y[k] - y[k - 1] - y[k + 1] - y[k - fila] - y[k + fila];
+        suma += l;
+        suma2 += l * l;
+        n++;
+      }
+    }
+    if (n == 0) return 0;
+    final media = suma / n;
+    return suma2 / n - media * media;
+  }
+
+  /// Revisa que la cara quede completa y centrada en el cuadro ya derecho ([ancho]×[alto]).
+  /// Regresa null si está bien; si no, la indicación para el empleado.
+  static String? revisarEncuadre(Rect caja, double ancho, double alto) {
+    final m = ancho * 0.02;
+    final cx = caja.center.dx / ancho, cy = caja.center.dy / alto;
+    // Cara cortada abajo o muy abajo en la imagen: la tablet está más abajo que la cara, apuntando hacia arriba.
+    if (caja.bottom > alto - m || cy > 0.62) return 'Sube la tablet a la altura de tu cara';
+    if (caja.top < m || caja.left < m || caja.right > ancho - m || cx < 0.2 || cx > 0.8) {
+      return 'Centra tu cara en el óvalo';
+    }
+    return null;
+  }
+
+  /// Ancho y alto del cuadro ya derecho, según el giro con que se analiza.
+  Size tamanoDerecho(int ancho, int alto) =>
+      _giroActual == 90 || _giroActual == 270 ? Size(alto.toDouble(), ancho.toDouble()) : Size(ancho.toDouble(), alto.toDouble());
   bool _frontal = true;
 
   void _diag(CameraImage imagen, int grados, String nota) {
@@ -582,16 +647,28 @@ class FaceAnalyzer {
     return (imagen, <Face>[]);
   }
 
-  /// Analiza la foto tomada con takePicture(): un solo rostro, recorte, vector y evidencia.
-  /// Lanza [StateError] con un mensaje para el empleado si la foto no sirve.
   /// Reconocimiento rápido: analiza el último cuadro del video (requiere [guardarCuadros]) sin detener la cámara
   /// ni tomar foto. Es el mismo camino con el que se registró el rostro, así las plantillas se comparan
   /// contra imágenes del mismo tipo (más similitud) y la respuesta tarda una fracción de segundo.
   /// Regresa null si en ese cuadro no hay exactamente una cara (la pantalla vuelve a intentar sola).
   Future<Analisis?> analizarUltimoCuadro() async {
-    final nv21 = _ultimoNv21;
-    if (nv21 == null) return null;
-    final w = _ultimoAncho, h = _ultimoAlto, fila = _ultimoFila, giro = _ultimoGiro;
+    final ultimo = _ultimoNv21;
+    if (ultimo == null) return null;
+    final ultimoCuadro = (ultimo, _ultimoAncho, _ultimoAlto, _ultimoFila, _ultimoGiro);
+    // Primero el cuadro más nítido de los últimos instantes; si ahí la cara no sirve, el último.
+    final mejor = _mejorNv21;
+    final reciente = mejor != null && !identical(mejor, ultimo) &&
+        DateTime.now().difference(_mejorEn) <= _ventanaNitidez && _mejorGiro == _ultimoGiro;
+    Analisis? primero;
+    if (reciente) {
+      primero = await _analizarCuadro((mejor, _mejorAncho, _mejorAlto, _mejorFila, _mejorGiro));
+      if (primero != null && primero.encuadre == null) return primero;
+    }
+    return await _analizarCuadro(ultimoCuadro) ?? primero;
+  }
+
+  Future<Analisis?> _analizarCuadro((Uint8List, int, int, int, int) c) async {
+    final (nv21, w, h, fila, giro) = c;
     final rot = InputImageRotationValue.fromRawValue(giro);
     if (rot == null) return null;
     final caras = await _preciso.processImage(InputImage.fromBytes(
@@ -609,10 +686,14 @@ class FaceAnalyzer {
     final tam = (caja.width / imagen.width).clamp(0.0, 0.6) / 0.6;
     final frente = 1 - ((cara.headEulerAngleY ?? 0).abs() / 45).clamp(0.0, 1.0);
     final calidad = (0.5 * tam + 0.5 * frente).clamp(0.0, 1.0).toDouble();
-    final evidencia = await _evidencia(imagen);
-    return Analisis(vector, calidad, suplantacion, evidencia, cara.headEulerAngleY ?? 0, cara.headEulerAngleX ?? 0);
+    final encuadre = revisarEncuadre(caja, imagen.width.toDouble(), imagen.height.toDouble());
+    final evidencia = await _evidencia(imagen, cara: caja);
+    return Analisis(vector, calidad, suplantacion, evidencia, cara.headEulerAngleY ?? 0, cara.headEulerAngleX ?? 0,
+        encuadre: encuadre);
   }
 
+  /// Analiza la foto tomada con takePicture(): un solo rostro, recorte, vector y evidencia.
+  /// Lanza [StateError] con un mensaje para el empleado si la foto no sirve.
   Future<Analisis> analizarFoto(XFile foto) async {
     final (imagen, caras) = await enderezar(foto);
     if (caras.isEmpty) throw StateError('No se ve un rostro. Acércate a la cámara.');
@@ -629,7 +710,7 @@ class FaceAnalyzer {
     final frente = 1 - ((cara.headEulerAngleY ?? 0).abs() / 45).clamp(0.0, 1.0);
     final calidad = (0.5 * tam + 0.5 * frente).clamp(0.0, 1.0);
 
-    final evidencia = await _evidencia(imagen);
+    final evidencia = await _evidencia(imagen, cara: caja);
     return Analisis(vector, calidad, suplantacion, evidencia, cara.headEulerAngleY ?? 0, cara.headEulerAngleX ?? 0);
   }
 
@@ -704,16 +785,30 @@ class FaceAnalyzer {
     return img.copyCrop(imagen, x: x, y: y, width: w, height: h);
   }
 
-  /// Foto reducida (lado mayor 720 px, JPEG 80) que se sube como evidencia, sin franjas negras en las orillas.
-  Future<File> _evidencia(img.Image cuadro) async {
-    final imagen = sinBordesNegros(cuadro);
+  /// Foto que se sube como evidencia, sin franjas negras en las orillas (JPEG 90).
+  /// Con [cara]: recorte vertical 3:4 de cabeza y hombros, centrado en la cara y sin reducir, para que la cara
+  /// ocupe la foto y no el techo o la pared. Sin cara (gafete): el cuadro completo.
+  /// En los dos casos el lado mayor queda en máximo [Config.fotoLado] px.
+  Future<File> _evidencia(img.Image cuadro, {Rect? cara}) async {
+    var base = cuadro;
+    if (cara != null) {
+      final w = cuadro.width.toDouble(), h = cuadro.height.toDouble();
+      var ancho = math.min(cara.width * 2.4, w);
+      var alto = math.min(ancho * 4 / 3, h);
+      ancho = math.min(ancho, alto * 3 / 4); // si el alto se topó con la imagen, se angosta para seguir en 3:4
+      final x0 = (cara.center.dx - ancho / 2).clamp(0.0, w - ancho);
+      final y0 = (cara.center.dy - alto * 0.42).clamp(0.0, h - alto);
+      base = img.copyCrop(cuadro, x: x0.round(), y: y0.round(), width: ancho.round(), height: alto.round());
+    }
+    final imagen = sinBordesNegros(base);
     final lado = Config.fotoLado;
-    final reducida = imagen.width >= imagen.height
-        ? img.copyResize(imagen, width: lado)
-        : img.copyResize(imagen, height: lado);
+    final mayor = math.max(imagen.width, imagen.height);
+    final lista = mayor <= lado
+        ? imagen
+        : (imagen.width >= imagen.height ? img.copyResize(imagen, width: lado) : img.copyResize(imagen, height: lado));
     final dir = await getTemporaryDirectory();
     final f = File(p.join(dir.path, 'evidencia_${DateTime.now().millisecondsSinceEpoch}.jpg'));
-    await f.writeAsBytes(img.encodeJpg(reducida, quality: 80));
+    await f.writeAsBytes(img.encodeJpg(lista, quality: 90));
     return f;
   }
 }

@@ -30,7 +30,10 @@ import 'widgets/aro_guia.dart';
 
 /// Pantalla principal: la cámara reconoce el rostro sin que el empleado toque nada.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.alDesvincular});
+
+  /// Borra la vinculación y regresa a la pantalla de vincular (cuando el servidor ya no reconoce la tablet).
+  final Future<void> Function()? alDesvincular;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -147,8 +150,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         aviso = 'Una persona a la vez';
       } else {
         final c = caras.first;
+        final derecho = FaceAnalyzer.instance.tamanoDerecho(imagen.width, imagen.height);
+        // Cara cortada o en la orilla: no se checa hasta verla completa (la foto es la evidencia).
+        final encuadre = FaceAnalyzer.revisarEncuadre(c.boundingBox, derecho.width, derecho.height);
         if (c.boundingBox.width < ancho * 0.28) {
           aviso = 'Acércate un poco';
+        } else if (encuadre != null) {
+          aviso = encuadre;
         } else if ((c.headEulerAngleY ?? 0).abs() > 18 || (c.headEulerAngleX ?? 0).abs() > 18) {
           aviso = 'Mira de frente a la cámara';
         }
@@ -187,6 +195,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       // Se analiza el cuadro del video que acaba de verse estable: sin detener la cámara ni tomar foto.
       var analisis = await FaceAnalyzer.instance.analizarUltimoCuadro();
       if (analisis == null) return; // la cara se movió justo en ese cuadro: se reintenta solo
+      if (analisis.encuadre != null) {
+        // Se movió a la orilla justo al reconocer: se pide acomodarse y se vuelve a intentar solo.
+        _avisoTemporal(analisis.encuadre!, 'Así tu foto de checada sale completa');
+        return;
+      }
       final e = EstadoKiosco.instance;
       final todas = PlantillasStore.instance.todas;
       if (todas.isEmpty) {
@@ -411,6 +424,62 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// El servidor ya no reconoce la tablet. Se puede seguir checando: las checadas se guardan aquí y se envían
+  /// cuando la tablet quede vinculada de nuevo (o cuando RH la reactive).
+  Widget _avisoDesvinculada(EstadoKiosco e) => Material(
+        color: Tema.avisoFondo,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: Row(children: [
+              const Icon(Icons.link_off, color: Tema.aviso, size: 28),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  const Text('Esta tablet ya no está vinculada',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Tema.aviso)),
+                  const SizedBox(height: 2),
+                  Text(
+                    'RH la vinculó en otro equipo, la desactivó o la cuenta está suspendida. Pide a RH un código nuevo.'
+                    '${e.pendientes > 0 ? ' Hay ${e.pendientes} checada(s) guardada(s) aquí; se envían al vincularla.' : ' Las checadas se guardan aquí mientras tanto.'}',
+                    style: const TextStyle(fontSize: 14, color: Tema.textoSuave),
+                  ),
+                ]),
+              ),
+              if (widget.alDesvincular != null) ...[
+                const SizedBox(width: 12),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Tema.aviso,
+                    side: const BorderSide(color: Tema.aviso),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  ),
+                  onPressed: _confirmarVincular,
+                  child: const Text('Tengo un código nuevo'),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      );
+
+  Future<void> _confirmarVincular() async {
+    final si = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Vincular de nuevo?'),
+        content: const Text('Necesitas el código de 8 caracteres que RH genera en Tablets. '
+            'Las checadas guardadas en la tablet se conservan y se envían al terminar.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sí, tengo el código')),
+        ],
+      ),
+    );
+    if (si == true) await widget.alDesvincular?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final error = _errorCamara;
@@ -422,8 +491,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final c = _camara;
     final chico = MediaQuery.sizeOf(context).shortestSide < 600; // celular
     return Scaffold(
-      // Solo se ve mientras RH tiene la tablet fuera del modo kiosco.
-      bottomNavigationBar: const FranjaPausaKiosco(),
+      // Aviso de tablet desvinculada y, mientras RH tiene la tablet fuera del modo kiosco, la franja de pausa.
+      bottomNavigationBar: ListenableBuilder(
+        listenable: EstadoKiosco.instance,
+        builder: (context, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+          if (EstadoKiosco.instance.desvinculado) _avisoDesvinculada(EstadoKiosco.instance),
+          const FranjaPausaKiosco(),
+        ]),
+      ),
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.all(chico ? 12 : 24),

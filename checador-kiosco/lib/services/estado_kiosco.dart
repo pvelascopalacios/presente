@@ -124,6 +124,14 @@ class EstadoKiosco extends ChangeNotifier {
     }
   }
 
+  /// El servidor volvió a aceptar al equipo (por ejemplo, la empresa pagó y RH la reactivó).
+  void marcarVinculado() {
+    if (desvinculado) {
+      desvinculado = false;
+      notifyListeners();
+    }
+  }
+
   void cola(int n) {
     pendientes = n;
     notifyListeners();

@@ -22,6 +22,7 @@ class SyncService {
   Timer? _heartbeat;
   Timer? _plantillas;
   Timer? _actualizacion;
+  Timer? _config;
   StreamSubscription? _red;
   bool _enviando = false;
 
@@ -46,6 +47,8 @@ class SyncService {
       await enviarCola();
     });
     _plantillas = Timer.periodic(Duration(seconds: plantillas), (_) => refrescarPlantillas());
+    // Lo que RH cambia en el panel (PIN de salida, prueba de vida, gafetes…) llega sin reiniciar el equipo.
+    _config = Timer.periodic(const Duration(minutes: 10), (_) => _configuracion());
     _red = Connectivity().onConnectivityChanged.listen((r) {
       if (!r.contains(ConnectivityResult.none)) enviarCola();
     });
@@ -60,6 +63,7 @@ class SyncService {
     _heartbeat?.cancel();
     _plantillas?.cancel();
     _actualizacion?.cancel();
+    _config?.cancel();
     _red?.cancel();
   }
 
@@ -80,10 +84,16 @@ class SyncService {
       EstadoKiosco.instance.conexion(true);
     } on ApiError catch (e) {
       EstadoKiosco.instance.conexion(!e.sinConexion);
-      // Celular que RH desvinculó, desactivó o al que le quitó el permiso: el servidor ya no lo reconoce.
-      if (EstadoKiosco.instance.movil && (e.status == 401 || e.status == 403)) {
-        EstadoKiosco.instance.marcarDesvinculado();
-      }
+      _revisarVinculo(e);
+    }
+  }
+
+  /// El servidor ya no reconoce este equipo (401): RH lo desactivó, lo volvió a vincular en otro equipo o la
+  /// empresa está suspendida. En celulares también cuenta el 403 (le quitaron la checada móvil).
+  void _revisarVinculo(ApiError e) {
+    final e401 = e.status == 401;
+    if (e401 || (EstadoKiosco.instance.movil && e.status == 403)) {
+      EstadoKiosco.instance.marcarDesvinculado();
     }
   }
 
@@ -122,8 +132,10 @@ class SyncService {
         'pendientesCola': await ColaDb.instance.cuantas(),
       });
       EstadoKiosco.instance.conexion(true);
+      EstadoKiosco.instance.marcarVinculado();
     } on ApiError catch (e) {
       EstadoKiosco.instance.conexion(!e.sinConexion);
+      _revisarVinculo(e);
     }
   }
 

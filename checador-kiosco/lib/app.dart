@@ -81,7 +81,8 @@ class _ArranqueState extends State<_Arranque> {
     }
   }
 
-  /// RH desvinculó o desactivó el celular: se borra la vinculación y se vuelve a pedir un código.
+  /// RH desvinculó o desactivó el equipo: se borra la vinculación y se vuelve a pedir un código.
+  /// La cola de checadas se conserva y se envía en cuanto el equipo queda vinculado de nuevo.
   Future<void> _desvincular() async {
     SyncService.instance.detener();
     await ModoKiosco.desactivar();
@@ -109,6 +110,6 @@ class _ArranqueState extends State<_Arranque> {
     if (EstadoKiosco.instance.movil) {
       return PersonalHomeScreen(alDesvincular: _desvincular);
     }
-    return const HomeScreen();
+    return HomeScreen(alDesvincular: _desvincular);
   }
 }
