@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:camera/camera.dart';
@@ -44,6 +45,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _procesando = false;
   bool _capturando = false;
   int _cuadrosEstables = 0;
+
+  /// Dónde está el óvalo guía dentro del panel de la cámara (lo anota el panel al dibujarse).
+  /// Con esto se exige que la cara esté dentro del óvalo, no solo en algún lugar de la imagen.
+  Size? _tamPanel;
+  Rect? _ovaloPanel;
   String _indicacion = 'Mira a la cámara';
   String _detalle = _detalleInicio;
   /// Cuadros alternos: en uno se busca el gafete, en el otro solo el rostro (así no se alenta la cámara).
@@ -153,10 +159,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final derecho = FaceAnalyzer.instance.tamanoDerecho(imagen.width, imagen.height);
         // Cara cortada o en la orilla: no se checa hasta verla completa (la foto es la evidencia).
         final encuadre = FaceAnalyzer.revisarEncuadre(c.boundingBox, derecho.width, derecho.height);
+        final enOvalo = _revisarOvalo(c.boundingBox, derecho);
         if (c.boundingBox.width < ancho * 0.28) {
           aviso = 'Acércate un poco';
         } else if (encuadre != null) {
           aviso = encuadre;
+        } else if (enOvalo != null) {
+          aviso = enOvalo;
         } else if ((c.headEulerAngleY ?? 0).abs() > 18 || (c.headEulerAngleX ?? 0).abs() > 18) {
           aviso = 'Mira de frente a la cámara';
         }
@@ -168,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       _cuadrosEstables++;
       _mostrar('No te muevas…', 'Reconociendo', visto: true);
-      if (_cuadrosEstables >= 2) {
+      if (_cuadrosEstables >= 3) {
         _capturando = true;
         unawaited(_reconocer());
       }
@@ -178,6 +187,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } finally {
       _procesando = false;
     }
+  }
+
+  /// Revisa que la cara esté dentro del óvalo guía y de un tamaño parecido. null = bien.
+  /// La vista de la cámara llena el panel recortando lo que sobra (BoxFit.cover), así que el óvalo se pasa a
+  /// coordenadas de la imagen analizada con la misma escala y el mismo recorte. El espejo de la cámara frontal
+  /// no importa: el óvalo está centrado a lo ancho.
+  String? _revisarOvalo(Rect cara, Size imagen) {
+    final panel = _tamPanel, ovalo = _ovaloPanel;
+    if (panel == null || ovalo == null || imagen.width == 0 || imagen.height == 0) return null;
+    final escala = math.max(panel.width / imagen.width, panel.height / imagen.height);
+    final dx = (panel.width - imagen.width * escala) / 2, dy = (panel.height - imagen.height * escala) / 2;
+    final cx = (ovalo.center.dx - dx) / escala, cy = (ovalo.center.dy - dy) / escala;
+    final rx = ovalo.width / 2 / escala, ry = ovalo.height / 2 / escala;
+    // El centro de la cara tiene que caer en la mitad interior del óvalo.
+    final nx = (cara.center.dx - cx) / rx, ny = (cara.center.dy - cy) / ry;
+    if (nx * nx + ny * ny > 0.5 * 0.5) return 'Pon tu cara dentro del óvalo';
+    // La cara (de cejas a barbilla) ocupa más o menos 60 % del ancho del óvalo, que está pensado para la cabeza.
+    final proporcion = cara.width / (rx * 2);
+    if (proporcion < 0.42) return 'Acércate un poco';
+    if (proporcion > 1.1) return 'Aléjate un poco';
+    return null;
   }
 
   void _mostrar(String indicacion, String detalle, {required bool visto}) {
@@ -531,6 +561,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: LayoutBuilder(builder: (context, r) {
         final alto = (r.maxHeight * 0.62).clamp(160.0, 380.0);
         final ancho = alto * 0.79;
+        // Se anota dónde queda el óvalo (Alignment(0, -0.2)) para revisar que la cara esté dentro.
+        _tamPanel = Size(r.maxWidth, r.maxHeight);
+        final centro = Offset(r.maxWidth / 2, r.maxHeight / 2 + (-0.2) * (r.maxHeight - (alto + 24)) / 2);
+        _ovaloPanel = Rect.fromCenter(center: centro, width: ancho, height: alto);
         return Stack(fit: StackFit.expand, children: [
           if (c != null && c.value.isInitialized) VistaCamara(controller: c),
           Align(
