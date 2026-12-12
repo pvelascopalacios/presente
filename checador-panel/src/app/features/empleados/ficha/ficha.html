@@ -413,6 +413,14 @@
           } @else {
             <div class="recuadro recuadro--aviso">Sin turno asignado hoy: sus checadas no generan jornada ni retardos.</div>
           }
+          @if (turnosProximos().length > 0) {
+            <h3 class="historial-titulo">Próximos</h3>
+            <ol class="historial">
+              @for (a of turnosProximos(); track $index) {
+                <li><strong>{{ a.turno }}</strong> <span class="secundario">· {{ a.periodo }}</span></li>
+              }
+            </ol>
+          }
           @if (turnosAnteriores().length > 0) {
             <h3 class="historial-titulo">Antes</h3>
             <ol class="historial">

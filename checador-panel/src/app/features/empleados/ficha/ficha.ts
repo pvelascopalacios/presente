@@ -251,11 +251,35 @@ export class EmpleadoFicha implements OnInit {
     return { a, t, detalle: t ? describirTurno(t) : '' };
   });
 
-  protected readonly turnosAnteriores = computed(() =>
-    this.historial()
-      .filter((x) => !x.vigenteHoy)
-      .map((x) => ({ turno: x.rolGrupoId ? `Rol ${x.rol} · Grupo ${x.grupo}` : x.turno, periodo: `${fechaNumerica(x.vigenteDesde)} al ${x.vigenteHasta ? fechaNumerica(x.vigenteHasta) : 'sin fin'}` })),
-  );
+  /** Hoy en la zona de la empresa, como 'AAAA-MM-DD' (se compara con las fechas de vigencia tal cual). */
+  private hoyMx(): string {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' });
+  }
+
+  private filaHistorial(x: { rolGrupoId?: number | null; rol?: string | null; grupo?: string | null; turno?: string | null; vigenteDesde: string; vigenteHasta?: string | null }) {
+    return {
+      turno: x.rolGrupoId ? `Rol ${x.rol} · Grupo ${x.grupo}` : x.turno,
+      periodo: `${fechaNumerica(x.vigenteDesde)} al ${x.vigenteHasta ? fechaNumerica(x.vigenteHasta) : 'sin fin'}`,
+    };
+  }
+
+  /** Asignaciones que empiezan después de hoy, la más próxima primero. */
+  protected readonly turnosProximos = computed(() => {
+    const hoy = this.hoyMx();
+    return this.historial()
+      .filter((x) => !x.vigenteHoy && x.vigenteDesde > hoy)
+      .sort((a, b) => a.vigenteDesde.localeCompare(b.vigenteDesde))
+      .map((x) => this.filaHistorial(x));
+  });
+
+  /** Asignaciones que ya terminaron, la más reciente primero. */
+  protected readonly turnosAnteriores = computed(() => {
+    const hoy = this.hoyMx();
+    return this.historial()
+      .filter((x) => !x.vigenteHoy && x.vigenteDesde <= hoy)
+      .sort((a, b) => b.vigenteDesde.localeCompare(a.vigenteDesde))
+      .map((x) => this.filaHistorial(x));
+  });
 
   protected readonly rostroTexto = computed(() => {
     const r = this.rostro();
