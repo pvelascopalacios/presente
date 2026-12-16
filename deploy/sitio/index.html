@@ -157,7 +157,53 @@ ul{list-style:none;margin:0;padding:0}
 .pie nav{display:flex;gap:22px;flex-wrap:wrap}
 .pie a{color:#C4D0DF;text-decoration:none}
 .pie a:hover{color:#fff}
+.precios-cabeza{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:32px}
+.precios-cabeza>div:first-child{flex:1 1 520px;min-width:0}
+.seccion .precios-cabeza h2{margin-bottom:12px}
+.precios-sub{font-size:18px;color:var(--suave);max-width:620px}
+.pago{display:inline-flex;background:var(--linea);border-radius:12px;padding:4px;gap:4px}
+.pago button{border:0;cursor:pointer;font:inherit;font-size:15px;font-weight:600;padding:10px 16px;border-radius:9px;min-height:44px;background:transparent;color:var(--suave)}
+.pago button[aria-pressed="true"]{background:#fff;color:var(--texto);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.pago button:focus-visible{outline:3px solid var(--verde);outline-offset:2px}
+.calculadora{border-radius:20px;padding:28px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:32px;margin-bottom:28px}
+.calc-control{flex:1 1 380px;min-width:0}
+.calc-control label{display:block;font-size:16px;font-weight:600;margin-bottom:10px}
+.calc-fila{display:flex;align-items:center;gap:16px}
+.calc-fila input{flex:1 1 auto;min-width:0;height:44px;accent-color:var(--verde-claro)}
+.calc-fila output{font-family:"Space Grotesk",sans-serif;font-size:32px;font-weight:700;min-width:64px;text-align:right}
+.calc-resultado{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.calc-resultado span{font-size:15px;color:#C4D0DF}
+.calc-resultado strong{color:var(--menta)}
+.calc-resultado b{font-family:"Space Grotesk",sans-serif;font-size:44px;line-height:1.1;font-weight:700}
+.planes{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.plan{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:4px}
+.plan.activo{border:2px solid var(--verde);box-shadow:0 10px 30px rgba(15,118,110,.15)}
+.plan-tuyo{display:none;align-self:flex-start;font-size:13px;font-weight:600;color:var(--oscuro);background:var(--menta);padding:4px 10px;border-radius:999px}
+.plan.activo .plan-tuyo{display:inline-block}
+.plan h3{font-size:22px;font-weight:700}
+.plan-emp,.plan-periodo{font-size:15px;color:var(--suave)}
+.plan-precio{margin-top:8px;font-family:"Space Grotesk",sans-serif;font-size:36px;line-height:1.1;font-weight:700}
+.plan-por{margin:8px 0 16px;font-size:14px;font-weight:600;color:var(--verde)}
+.plan .plan-boton{margin-top:auto;text-align:center;padding:12px 16px;font-size:15px;border-radius:10px;background:#F0FDFA;color:var(--verde);border:1px solid #99F6E4}
+.plan .plan-boton:hover{background:#CCFBF1}
+.plan.activo .plan-boton{background:var(--verde);color:#fff;border-color:var(--verde)}
+.plan.activo .plan-boton:hover{background:#115E59}
+.incluye{margin-top:28px}
+.incluye h3{font-size:22px;font-weight:700;margin-bottom:20px}
+.incluye-lista{display:grid;gap:14px 28px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
+.incluye-lista li{display:flex;gap:10px;align-items:flex-start;font-size:16px}
+.incluye-lista svg{flex:0 0 auto;margin-top:2px}
+.extras{margin-top:20px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.extra{border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--linea)}
+.extra.claro{background:#F0FDFA;border-color:#99F6E4}
+.extra h3{font-size:18px;font-weight:600}
+.extra .monto{font-family:"Space Grotesk",sans-serif;font-size:26px;font-weight:700;color:var(--texto)}
+.extra .monto span{font-size:15px;font-weight:500;color:var(--suave)}
+.extra p{font-size:15px;color:var(--suave)}
+.precios-nota{margin-top:24px;font-size:14px;color:var(--suave)}
 @media (max-width:640px){
+.calculadora{padding:22px 18px}
+.calc-resultado b{font-size:36px}
 .menu a:not(.boton){display:none}
 .portada{padding-top:28px;padding-bottom:64px;gap:40px}
 .portada .sub{font-size:18px}
@@ -180,6 +226,7 @@ ul{list-style:none;margin:0;padding:0}
 <nav class="menu" aria-label="Principal">
 <a href="#como-funciona">Cómo funciona</a>
 <a href="#funciones">Funciones</a>
+<a href="#precios">Precios</a>
 <a href="#preguntas">Preguntas</a>
 <a href="#contacto" data-motivo="PREGUNTA">Contacto</a>
 <a class="boton" href="#contacto" data-motivo="DEMO">Solicitar demostración</a>
@@ -241,7 +288,7 @@ ul{list-style:none;margin:0;padding:0}
 <p class="antetitulo">Así funciona</p>
 <h2>Listo en una tarde, checando el mismo día</h2>
 <ol class="pasos" style="list-style:none;margin:0;padding:0">
-<li class="paso"><span class="num">01</span><h3>Instala la tablet</h3><p>Descarga la app en una tablet Android, tuya o rentada, y vincúlala con un código.</p></li>
+<li class="paso"><span class="num">01</span><h3>Instala la tablet</h3><p>Descarga la app en tu tablet Android y vincúlala con un código.</p></li>
 <li class="paso"><span class="num">02</span><h3>Tu equipo checa</h3><p>Con su rostro, o con su número y PIN. La app sabe si es entrada o salida según el turno.</p></li>
 <li class="paso"><span class="num">03</span><h3>RH lo ve al momento</h3><p>Quién llegó, quién faltó y quién se pasó de horas extra, con avisos por correo.</p></li>
 </ol>
@@ -272,9 +319,46 @@ ul{list-style:none;margin:0;padding:0}
 </div>
 </section>
 
+<section id="precios" class="contenedor seccion">
+<div class="precios-cabeza">
+<div>
+<p class="antetitulo">Precios</p>
+<h2>Un precio claro según el tamaño de tu equipo</h2>
+<p class="precios-sub">Todos los planes incluyen el sistema completo. Pruébalo 30 días gratis y decide después.</p>
+</div>
+<div class="pago" role="group" aria-label="Forma de pago"><button type="button" data-pago="mes" aria-pressed="true">Mensual</button><button type="button" data-pago="anual" aria-pressed="false">Anual · 2 meses gratis</button></div>
+</div>
+<div class="calculadora oscuro">
+<div class="calc-control">
+<label for="calc-empleados">¿Cuántos empleados tienes?</label>
+<div class="calc-fila"><input id="calc-empleados" type="range" min="1" max="100" value="12"><output id="calc-n" for="calc-empleados">12</output></div>
+</div>
+<div class="calc-resultado" aria-live="polite">
+<span>Tu plan: <strong id="calc-plan">Pyme</strong></span>
+<b id="calc-precio">$999 al mes</b>
+<span id="calc-detalle">Sale a $83 por empleado al mes, más IVA</span>
+</div>
+</div>
+<div class="planes">
+<article class="plan" data-plan="basico" data-mes="499"><span class="plan-tuyo">Tu plan</span><h3>Básico</h3><p class="plan-emp">De 1 a 5 empleados</p><p class="plan-precio" data-precio>$499</p><p class="plan-periodo" data-periodo>al mes</p><p class="plan-por">Desde $100 por empleado</p><a class="boton plan-boton" href="#contacto" data-motivo="DEMO" data-prueba>Probar 30 días gratis</a></article>
+<article class="plan" data-plan="negocio" data-mes="749"><span class="plan-tuyo">Tu plan</span><h3>Negocio</h3><p class="plan-emp">De 6 a 10 empleados</p><p class="plan-precio" data-precio>$749</p><p class="plan-periodo" data-periodo>al mes</p><p class="plan-por">Desde $75 por empleado</p><a class="boton plan-boton" href="#contacto" data-motivo="DEMO" data-prueba>Probar 30 días gratis</a></article>
+<article class="plan activo" data-plan="pyme" data-mes="999"><span class="plan-tuyo">Tu plan</span><h3>Pyme</h3><p class="plan-emp">De 11 a 15 empleados</p><p class="plan-precio" data-precio>$999</p><p class="plan-periodo" data-periodo>al mes</p><p class="plan-por">Desde $67 por empleado</p><a class="boton plan-boton" href="#contacto" data-motivo="DEMO" data-prueba>Probar 30 días gratis</a></article>
+<article class="plan" data-plan="empresa" data-mes="999"><span class="plan-tuyo">Tu plan</span><h3>Empresa</h3><p class="plan-emp">16 empleados o más</p><p class="plan-precio" data-precio>Desde $999</p><p class="plan-periodo" data-periodo>al mes</p><p class="plan-por">+ $45 por cada empleado arriba de 15</p><a class="boton plan-boton" href="#contacto" data-motivo="DEMO" data-prueba>Probar 30 días gratis</a></article>
+</div>
+<div class="tarjeta incluye">
+<h3>Todos los planes incluyen</h3>
+<ul class="incluye-lista"><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Checador con reconocimiento facial y PIN</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Foto de evidencia en cada checada</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Funciona sin internet y sincroniza solo</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Panel de Recursos Humanos en vivo</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Turnos, roles rotativos, festivos e incidencias</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Reportes de asistencia, horas extra y prenómina</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Registro electrónico de jornada (art. 132 LFT)</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Portal para tu contador</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>App para checar desde el celular</span></li><li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#CCFBF1"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Soporte por correo en México</span></li></ul>
+</div>
+<div class="extras">
+<div class="extra"><h3>Instalación y capacitación</h3><p class="monto">$1,500 <span>una sola vez</span></p><p>Dejamos tus turnos, empleados y tablet listos, y capacitamos a tu equipo de RH.</p></div>
+<div class="extra claro"><h3>Usa tus propios equipos</h3><p class="monto">Tablet o celular <span>Android</span></p><p>Instala la app en la tablet o el celular Android que ya tienes. Si necesitas comprar una, te decimos cuál conviene.</p></div>
+</div>
+<p class="precios-nota">Precios en pesos mexicanos, más IVA. En el plan Empresa, los primeros 15 empleados van incluidos en los $999 y cada empleado adicional suma $45 al mes.</p>
+</section>
+
 <section id="preguntas" class="contenedor preguntas" style="padding-bottom:88px">
 <h2 style="font-size:clamp(30px,3.6vw,40px);line-height:1.15;letter-spacing:-.015em;margin-bottom:12px">Preguntas frecuentes</h2>
-<details class="pregunta"><summary>¿Necesito comprar una tablet?</summary><p>No. Puedes usar tu propia tablet Android o rentarla con nosotros.</p></details>
+<details class="pregunta"><summary>¿Necesito comprar una tablet?</summary><p>Puedes usar la tablet o el celular Android que ya tienes. Si necesitas comprar una, te decimos cuál conviene.</p></details>
 <details class="pregunta"><summary>¿Qué pasa si se va el internet?</summary><p>La tablet sigue checando. Guarda cada checada con su hora y la envía sola cuando vuelve la conexión.</p></details>
 <details class="pregunta"><summary>¿Pueden engañarlo con una foto?</summary><p>La app revisa que el rostro sea de una persona real y guarda una foto de cada checada. Las dudosas quedan marcadas para que RH las revise.</p></details>
 <details class="pregunta"><summary>¿Y si alguien olvida checar su entrada?</summary><p>Presente decide entre entrada y salida según el turno y avisa a RH de las checadas raras, como una salida sin entrada.</p></details>
@@ -456,6 +540,61 @@ ul{list-style:none;margin:0;padding:0}
     }
   });
   ajustar();
+})();
+</script>
+<script>
+(() => {
+  const sec = document.getElementById('precios');
+  const rango = document.getElementById('calc-empleados');
+  if (!sec || !rango) return;
+  const nOut = document.getElementById('calc-n');
+  const planEl = document.getElementById('calc-plan');
+  const precioEl = document.getElementById('calc-precio');
+  const detalleEl = document.getElementById('calc-detalle');
+  const nombres = { basico: 'Básico', negocio: 'Negocio', pyme: 'Pyme', empresa: 'Empresa' };
+  const dinero = (x) => '$' + Math.round(x).toLocaleString('es-MX');
+  const precioMes = (k) => (k <= 5 ? 499 : k <= 10 ? 749 : k <= 15 ? 999 : 999 + 45 * (k - 15));
+  const planDe = (k) => (k <= 5 ? 'basico' : k <= 10 ? 'negocio' : k <= 15 ? 'pyme' : 'empresa');
+  let anual = false;
+
+  function pintar() {
+    const k = Number(rango.value);
+    const mes = precioMes(k);
+    const activo = planDe(k);
+    nOut.textContent = k;
+    planEl.textContent = nombres[activo];
+    precioEl.textContent = anual ? dinero(mes * 10) + ' al año' : dinero(mes) + ' al mes';
+    detalleEl.textContent = 'Sale a ' + dinero(mes / k) + ' por empleado al mes, más IVA';
+    sec.querySelectorAll('.plan').forEach((p) => {
+      const m = Number(p.dataset.mes);
+      p.classList.toggle('activo', p.dataset.plan === activo);
+      p.querySelector('[data-precio]').textContent = (p.dataset.plan === 'empresa' ? 'Desde ' : '') + dinero(anual ? m * 10 : m);
+      p.querySelector('[data-periodo]').textContent = anual ? 'al año (pagas 10 meses)' : 'al mes';
+    });
+  }
+
+  rango.addEventListener('input', pintar);
+  sec.querySelectorAll('[data-pago]').forEach((b) => b.addEventListener('click', () => {
+    anual = b.dataset.pago === 'anual';
+    sec.querySelectorAll('[data-pago]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    pintar();
+  }));
+
+  // "Probar 30 días gratis" lleva al formulario de contacto ya llenado con el tamaño y el motivo.
+  const form = document.getElementById('form-contacto');
+  sec.querySelectorAll('[data-prueba]').forEach((a) => a.addEventListener('click', () => {
+    if (!form) return;
+    const k = Number(rango.value);
+    const sel = form.querySelector('select[name="empleados"]');
+    if (sel) {
+      sel.value = k <= 5 ? '1-5' : k <= 10 ? '6-10' : k <= 25 ? '11-25' : k <= 50 ? '26-50' : '50+';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const msg = form.querySelector('textarea[name="mensaje"]');
+    if (msg && !msg.value.trim()) msg.value = 'Quiero probar Presente 30 días gratis.';
+  }));
+
+  pintar();
 })();
 </script>
 </body>
