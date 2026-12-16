@@ -91,8 +91,9 @@ checador:
   kiosco:
     # Minutos que vale el código para vincular una tablet.
     vinculacion-minutos: 30
-    # Una segunda checada del mismo empleado dentro de este lapso devuelve la anterior.
-    rebote-segundos: 120
+    # Una segunda checada del mismo empleado dentro de este lapso no se guarda: devuelve la anterior y la
+    # tablet dice "Tu entrada ya estaba registrada". Cubre el "¿ya checé?" (los relojes usan de 1 a 60 min).
+    rebote-segundos: ${KIOSCO_REBOTE_SEGUNDOS:600}
     # Si la última checada fue ENTRADA hace menos de esto, la siguiente es SALIDA.
     horas-max-turno: 20
     pin-max-intentos: 5

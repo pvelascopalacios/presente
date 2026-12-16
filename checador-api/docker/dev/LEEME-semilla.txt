@@ -1,0 +1,68 @@
+DATOS DE PRUEBA PARA REPORTES (solo BD local)
+==============================================
+
+Crea la empresa "Demo Reportes" con 20 empleados ficticios y checadas del 2 nov al 13 dic de 2026.
+No toca otras empresas. Para empezar de cero, vuelve a correr la semilla (borra la Demo anterior)
+o corre borrar-semilla.sql.
+
+1) Levanta tu entorno local (carpeta checador-api)
+   docker compose up -d
+   Espera a que la API arranque: así Flyway deja la BD en la última migración.
+
+2) Carga la semilla (PowerShell, carpeta checador-api)
+   docker cp docker/dev/semilla-reportes.sql checador-db:/tmp/semilla.sql
+   docker exec checador-db psql -U checador_owner -d checador -v ON_ERROR_STOP=1 -f /tmp/semilla.sql
+
+   Al final debe mostrar: empleados 20 · checadas ~1,260 · incidencias 7.
+
+3) Recalcula las jornadas (las calcula la API, con la misma lógica de producción)
+   $login = Invoke-RestMethod -Method Post -Uri http://localhost:8082/api/auth/login `
+     -ContentType 'application/json' `
+     -Body '{"correo":"admin@demo-reportes.test","password":"Demo2026!","clave":"demo-reportes"}'
+   $h = @{ Authorization = "Bearer $($login.data.accessToken)" }
+   Invoke-RestMethod -Method Post -Headers $h `
+     -Uri "http://localhost:8082/api/jornadas/recalcular?desde=2026-11-02&hasta=2026-12-13"
+
+   Debe responder "Se recalcularon N jornadas."
+
+4) Entra al panel local con:
+   correo:     admin@demo-reportes.test
+   contraseña: Demo2026!
+   empresa:    demo-reportes
+   (PIN de todos los empleados en el kiosco: 1234)
+
+QUÉ VAS A VER EN LOS REPORTES
+-----------------------------
+Turnos
+  Matutino 09:00-18:00 L-V · Vespertino 14:00-22:00 L-S · Oficina 08:30-17:30 con comida checada
+  Nocturno 22:00-05:30 L-V (cruza medianoche) · Rol "Semana con viernes corto" (4 Matutino, viernes 9-17, 2 descansos)
+
+Empleados (número · caso)
+  2001-2002  puntuales (2001 es supervisor y jefe de Ventas)
+  2002       trabajó el domingo 29 nov → prima dominical / descanso trabajado
+             "¿ya checé?" el 4 nov, 18 nov y 9 dic: checadas extra a los 5 y 9 min de su entrada.
+             Esos días deben salir con 8 h trabajadas y SIN horas extra (se descuenta la comida que falta).
+  2003       retardos · vacaciones 23-27 nov (aprobadas)
+  2004       retardos · trabajó el festivo lunes 16 nov
+  2005-2006  horas extra frecuentes (semanas con más de 9 h → dobles y triples)
+             2005 permiso sin goce 13 nov · 2006 falta justificada 19 nov
+  2007       faltas frecuentes · vacaciones 10-11 dic SOLICITADAS (pendientes, no deben contar)
+  2008       se dio de baja el 4 dic
+  2009-2012  vespertino, Sucursal Norte (2009 supervisor y jefe)
+  2010       olvida checar la salida · incapacidad 1-3 dic con folio
+  2011       olvida checar la salida · día económico 30 nov RECHAZADO (debe salir falta si no vino)
+  2012       sale temprano seguido
+  2013-2015  comida checada (2015 se excede de la hora de comida) · 2014 permiso con goce 7 dic
+  2016-2017  nocturno
+  2018-2019  rol rotativo por días
+  2020       ingresó el 23 nov (antes no debe tener faltas)
+
+Festivo: lunes 16 nov (Revolución Mexicana).
+
+NOTAS
+- Los scripts exigen superusuario (checador_owner en tu docker). En RDS no hay superusuario,
+  así que no pueden correr en producción por accidente.
+- Durante la carga se apagan los disparadores SOLO en esa transacción, porque la BD no acepta
+  checadas de más de 30 días ni deja borrarlas. La cadena de folios y hashes se arma con la
+  misma función checada_hash del disparador, así que la verificación de integridad sale bien.
+- Los números son "aleatorios" pero con semilla fija: cada vez que lo corras salen iguales.

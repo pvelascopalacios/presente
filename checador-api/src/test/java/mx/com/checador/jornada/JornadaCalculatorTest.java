@@ -98,6 +98,32 @@ class JornadaCalculatorTest {
     }
 
     @Test
+    void checarDeMasEnLaMananaNoSeVuelveExtra() {
+        // 08:00 entrada, 08:05 "¿ya checé?" (queda como salida), 08:10 entrada, 17:00 salida.
+        var r = calcular(diurno(), LUNES, false, false, entrada(LUNES, "08:00"), salida(LUNES, "08:05"),
+                entrada(LUNES, "08:10"), salida(LUNES, "17:00"));
+        assertThat(r.comida()).isEqualTo(60);        // 5 min de hueco + 55 que faltaban
+        assertThat(r.trabajados()).isEqualTo(480);   // igual que si hubiera checado una sola vez
+        assertThat(r.extra()).isZero();
+    }
+
+    @Test
+    void huecoMayorQueLaComidaNoDescuentaMas() {
+        var r = calcular(diurno(), LUNES, false, false, entrada(LUNES, "08:00"), salida(LUNES, "13:00"),
+                entrada(LUNES, "14:30"), salida(LUNES, "17:00"));
+        assertThat(r.comida()).isEqualTo(90);
+        assertThat(r.trabajados()).isEqualTo(450);
+    }
+
+    @Test
+    void diaCortoConChecadaDeMasNoDescuentaComida() {
+        var r = calcular(diurno(), LUNES, false, false, entrada(LUNES, "08:00"), salida(LUNES, "08:05"),
+                entrada(LUNES, "08:10"), salida(LUNES, "12:00"));
+        assertThat(r.comida()).isEqualTo(5);
+        assertThat(r.trabajados()).isEqualTo(235);   // menos de 6 h: no se descuenta comida (igual que hoy)
+    }
+
+    @Test
     void entradaSinSalidaQuedaSinSalida() {
         var r = calcular(diurno(), LUNES, false, false, entrada(LUNES, "08:00"));
         assertThat(r.estado()).isEqualTo(EstadoJornada.SIN_SALIDA);

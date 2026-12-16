@@ -16,7 +16,8 @@ import java.util.List;
  * - Las checadas se emparejan en orden: una ENTRADA abre, la siguiente SALIDA cierra.
  *   Entradas repetidas con una ya abierta se ignoran (doble checada); salidas sin entrada también.
  * - La jornada pertenece al día de la ENTRADA, aunque la salida caiga al día siguiente (turnos nocturnos).
- * - Con varias entradas/salidas en el día, los huecos entre ellas ya son la comida (no se descuenta nada más).
+ * - Con varias entradas/salidas en el día, los huecos entre ellas ya son la comida. Si no llegan a la comida
+ *   del turno (comida fija), se descuenta lo que falta: una checada repetida no se vuelve tiempo extra.
  *   Con una sola, se descuenta la comida del turno si se trabajó al menos {@code comidaDesdeHoras}.
  * - Turno con comida checada: el primer hueco que empieza con una salida en el rango de comida es LA comida;
  *   si pasa de la comida del turno más su tolerancia, se anota el exceso. Si solo checó entrada y salida, se
@@ -140,6 +141,14 @@ public final class JornadaCalculator {
             comida = huecos(pares);
             if (conComidaChecada) {
                 infoComida = comidaChecada(pares, tc, in.zona());
+            } else if (in.turno() != null && bruto >= in.props().comidaDesdeHoras() * 60L
+                    && comida < in.turno().getComidaMin()) {
+                // Checó de más (p. ej. "¿ya checé?" y volvió a pasar) y los huecos no completan la comida del
+                // turno: se descuenta lo que falta, igual que con una sola entrada y salida. Así una checada
+                // repetida no se convierte en horas extra.
+                int falta = Math.min(in.turno().getComidaMin() - comida, trabajados);
+                trabajados -= falta;
+                comida += falta;
             }
         }
         if (comiendo) {

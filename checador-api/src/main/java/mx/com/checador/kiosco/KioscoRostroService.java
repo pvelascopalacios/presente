@@ -53,7 +53,7 @@ public class KioscoRostroService {
     private final mx.com.checador.gafete.GafeteService gafetes;
     private final mx.com.checador.dispositivo.SalidaKioscoService salidaKiosco;
 
-    @Value("${checador.kiosco.rebote-segundos:120}")
+    @Value("${checador.kiosco.rebote-segundos:600}")
     private long reboteSegundos;
 
     @Transactional(readOnly = true)

@@ -71,7 +71,7 @@ public class KioscoService {
     static final int BATERIA_BAJA = 15;
     static final int BATERIA_RECUPERADA = 30;
 
-    @Value("${checador.kiosco.rebote-segundos:120}")
+    @Value("${checador.kiosco.rebote-segundos:600}")
     private long reboteSegundos;
 
     @Value("${checador.kiosco.horas-max-turno:20}")
