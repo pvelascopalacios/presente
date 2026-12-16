@@ -3,6 +3,7 @@ import { RazonesSociales } from './razones/razones-sociales';
 import { PruebaVida } from './prueba-vida/prueba-vida';
 import { HorasExtraConfig } from './horas-extra/horas-extra-config';
 import { GafetesConfig } from './gafetes/gafetes-config';
+import { CuentaConfig } from './cuenta/cuenta-config';
 import { ZONA_INICIAL, ZonaChecadoEditor } from './zona-checado/zona-checado';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -30,10 +31,11 @@ interface ItemCatalogo {
   activo: boolean;
 }
 
-type Seccion = 'EMPRESA' | 'FISCAL' | 'CATALOGOS' | 'INCIDENCIAS' | 'EXTRA' | 'GAFETE' | 'VIDA' | 'ACUERDO' | 'AVISO' | 'RECALCULO';
+type Seccion = 'EMPRESA' | 'CUENTA' | 'FISCAL' | 'CATALOGOS' | 'INCIDENCIAS' | 'EXTRA' | 'GAFETE' | 'VIDA' | 'ACUERDO' | 'AVISO' | 'RECALCULO';
 
 const SECCIONES: { id: Seccion; texto: string; icono: string }[] = [
   { id: 'EMPRESA', texto: 'Datos de la empresa', icono: 'empresas' },
+  { id: 'CUENTA', texto: 'Plan e inicio de operación', icono: 'calendario' },
   { id: 'FISCAL', texto: 'Razones sociales e IMSS', icono: 'contadores' },
   { id: 'CATALOGOS', texto: 'Sucursales, áreas y puestos', icono: 'equipo' },
   { id: 'INCIDENCIAS', texto: 'Tipos de incidencia', icono: 'calendario' },
@@ -89,7 +91,7 @@ function fechaMx(iso: string): string {
 
 @Component({
   selector: 'app-configuracion',
-  imports: [ReactiveFormsModule, PanelLateral, ConsolaIcono, AvisoPrivacidadComponent, RazonesSociales, PruebaVida, ZonaChecadoEditor, HorasExtraConfig, GafetesConfig],
+  imports: [ReactiveFormsModule, PanelLateral, ConsolaIcono, AvisoPrivacidadComponent, RazonesSociales, PruebaVida, ZonaChecadoEditor, HorasExtraConfig, GafetesConfig, CuentaConfig],
   templateUrl: './configuracion.html',
   styleUrl: './configuracion.scss',
 })

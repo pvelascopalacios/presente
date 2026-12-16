@@ -1,0 +1,45 @@
+<section class="tarjeta" aria-labelledby="cu-titulo">
+  <h2 id="cu-titulo" class="tarjeta-titulo">Inicio de operación</h2>
+  <p class="intro">
+    Desde este día Presente cuenta faltas, retardos y horas extra, y lo incluye en los reportes. Las checadas de antes,
+    como las pruebas al instalar, se guardan pero no cuentan.
+  </p>
+
+  @if (datos()) {
+    <div class="fila-fecha">
+      <div class="campo-fecha">
+        <label for="cu-fecha">Fecha</label>
+        <input id="cu-fecha" type="date" [ngModel]="fecha()" (ngModelChange)="fecha.set($event ?? '')" [disabled]="guardando()">
+      </div>
+      <button type="button" class="btn btn--primario" [disabled]="!cambiada() || guardando()" (click)="guardar()">
+        {{ guardando() ? 'Recalculando…' : 'Guardar' }}
+      </button>
+      @if (fecha()) {
+        <button type="button" class="btn" [disabled]="guardando()" (click)="quitar()">Contar todos los días</button>
+      }
+    </div>
+    <p class="nota">
+      @if (datos()?.inicioOperacion) {
+        Si la cambias, Presente vuelve a calcular las jornadas (hasta 3 meses atrás). Las checadas no se modifican.
+      } @else {
+        Ahora se cuentan todos los días. Si pones una fecha, los días anteriores dejan de contar.
+      }
+    </p>
+
+    @if (plan(); as p) {
+      <h3 class="sub">Tu plan</h3>
+      <dl class="plan">
+        <div><dt>Plan</dt><dd>{{ p.nombre }}@if (p.precio) { · {{ p.precio }} }</dd></div>
+        @if (p.prueba) {
+          <div><dt>Prueba gratis</dt><dd>Hasta el {{ p.prueba }}</dd></div>
+        }
+        @if (p.cobro) {
+          <div><dt>{{ p.prueba ? 'Primer pago' : 'Próximo pago' }}</dt><dd>{{ p.cobro }}</dd></div>
+        }
+      </dl>
+      <p class="nota">Para contratar o cambiar de plan, escribe a <a [href]="'mailto:' + correo">{{ correo }}</a>.</p>
+    }
+  } @else {
+    <p class="nota">Cargando…</p>
+  }
+</section>

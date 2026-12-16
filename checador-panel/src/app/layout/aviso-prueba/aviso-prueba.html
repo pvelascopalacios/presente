@@ -1,0 +1,11 @@
+@if (aviso(); as a) {
+  <div class="franja" [class.franja--urgente]="a.urgente" role="status">
+    <span class="punto" aria-hidden="true"></span>
+    <p class="texto">
+      Estás en tu prueba gratis: <strong>{{ a.dias }}</strong>, hasta el {{ a.fin }}.
+      <span class="extra">Para seguir usando el panel, contrata tu plan.</span>
+    </p>
+    <a class="accion" [href]="a.correo">Contratar plan</a>
+    <button type="button" class="cerrar" aria-label="Ocultar aviso" (click)="cerrado.set(true)">×</button>
+  </div>
+}

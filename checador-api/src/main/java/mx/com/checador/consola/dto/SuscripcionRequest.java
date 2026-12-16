@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 public record SuscripcionRequest(
-        @NotBlank(message = "Elige un plan.") @Pattern(regexp = "BASICO|PYME|EMPRESA", message = "El plan no es válido.") String plan,
+        @NotBlank(message = "Elige un plan.") @Pattern(regexp = "BASICO|NEGOCIO|PYME|EMPRESA", message = "El plan no es válido.") String plan,
         /** Ya no se usa para cobrar (la renta sale de los equipos marcados como rentados); se acepta por compatibilidad. */
         @Min(0) @Max(50) Integer tablets,
         @NotBlank @Pattern(regexp = "MENSUAL|ANUAL", message = "La forma de pago no es válida.") String periodicidad,

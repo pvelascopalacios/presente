@@ -15,6 +15,7 @@ import java.time.LocalDate;
  *
  * @param diasPrueba  0 = sin prueba; 30 = piloto (no se cobra ni se suspende hasta que termine)
  * @param primerCobro opcional; sin prueba, por omisión el día 1 del mes siguiente
+ * @param inicioOperacion opcional; desde ese día se calculan jornadas (antes solo se guardan las checadas)
  */
 public record NuevaEmpresaRequest(
         @NotBlank(message = "La dirección del panel es obligatoria.")
@@ -26,12 +27,13 @@ public record NuevaEmpresaRequest(
         String zonaHoraria,
         @NotBlank(message = "El nombre de la sucursal es obligatorio.") @Size(max = 120) String sucursal,
         @Size(max = 300) String direccion,
-        @NotBlank(message = "Elige un plan.") @Pattern(regexp = "BASICO|PYME|EMPRESA", message = "El plan no es válido.") String plan,
+        @NotBlank(message = "Elige un plan.") @Pattern(regexp = "BASICO|NEGOCIO|PYME|EMPRESA", message = "El plan no es válido.") String plan,
         @NotNull(message = "Indica cuántas tablets se rentan.") @Min(0) @Max(50) Integer tablets,
         @NotBlank @Pattern(regexp = "MENSUAL|ANUAL", message = "La forma de pago no es válida.") String periodicidad,
         @NotNull @Min(0) @Max(90) Integer diasPrueba,
         LocalDate primerCobro,
         @Size(max = 160) String nombreRh,
         @NotBlank(message = "El correo del titular de la cuenta es obligatorio.") @Email(message = "El correo no es válido.")
-        @Size(max = 160) String correoRh) {
+        @Size(max = 160) String correoRh,
+        LocalDate inicioOperacion) {
 }

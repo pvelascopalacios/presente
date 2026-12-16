@@ -201,6 +201,10 @@ public class ConsolaService {
             }
             throw e;
         }
+        if (req.inicioOperacion() != null) {
+            tenantSession.fijar(empresaId);
+            jdbc.update("UPDATE empresa SET inicio_operacion = ?::date WHERE empresa_id = ?", req.inicioOperacion(), empresaId);
+        }
         log.info("Consola: admin {} creó la empresa {} ({})", adminId, empresaId, req.clave());
         return new EmpresaCreadaDto(uno(empresaId), correo, temporal);
     }
@@ -552,6 +556,7 @@ public class ConsolaService {
     private static String nombrePlan(String plan) {
         return switch (plan) {
             case "BASICO" -> "Básico";
+            case "NEGOCIO" -> "Negocio";
             case "PYME" -> "Pyme";
             default -> "Empresa";
         };

@@ -7,6 +7,7 @@ import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -37,6 +38,10 @@ public class Empresa {
 
     @Column(name = "aviso_privacidad_url")
     private String avisoPrivacidadUrl;
+
+    /** Desde este día se calculan jornadas; antes solo se guardan las checadas. null = sin límite. */
+    @Column(name = "inicio_operacion")
+    private LocalDate inicioOperacion;
 
     @Column(name = "activo", nullable = false)
     private Boolean activo = Boolean.TRUE;

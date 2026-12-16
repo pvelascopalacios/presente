@@ -1,0 +1,106 @@
+PRESENTE · Prueba gratis, planes nuevos y "panel bloqueado, tablets checando"
+==============================================================================
+
+QUÉ CAMBIA
+----------
+1. Planes: se agrega Negocio (6-10 empleados, $749). Empresa pasa a $999 con 15 incluidos
+   y $45 por cada empleado extra. Básico ($499) y Pyme ($999) quedan igual.
+2. Alta en la consola: 4 planes, prueba gratis de 30 días por omisión y campo
+   "Inicio de operación" (por omisión, mañana).
+3. Falta de pago: el panel se bloquea como hasta ahora, pero las tablets y celulares SIGUEN
+   CHECANDO. Al registrar el pago se reactiva sola (eso ya existía).
+   La suspensión "a mano" desde la consola sí detiene las tablets (como hoy).
+4. Inicio de operación: antes de esa fecha no se cuentan faltas ni horas (las checadas
+   sí se guardan). RH lo puede cambiar en Configuración → "Plan e inicio de operación".
+5. Panel de la empresa: franja de "prueba gratis" para RH (azul; ámbar a 7 días o menos).
+   Pantalla de entrada distinta cuando está pausado por pago.
+
+ARCHIVOS (copia cada uno a la misma ruta en el repo)
+----------------------------------------------------
+API
+  checador-api/src/main/resources/db/migration/V37__planes_prueba_inicio.sql   (NUEVO)
+  checador-api/src/main/resources/application.yml                              (precios)
+  checador-api/src/main/java/mx/com/checador/consola/PlanesProperties.java
+  checador-api/src/main/java/mx/com/checador/consola/ConsolaService.java
+  checador-api/src/main/java/mx/com/checador/consola/dto/NuevaEmpresaRequest.java
+  checador-api/src/main/java/mx/com/checador/consola/dto/SuscripcionRequest.java
+  checador-api/src/main/java/mx/com/checador/domain/organizacion/Empresa.java
+  checador-api/src/main/java/mx/com/checador/jornada/JornadaService.java
+  checador-api/src/main/java/mx/com/checador/catalogo/EmpresaController.java
+  checador-api/src/main/java/mx/com/checador/catalogo/EmpresaService.java
+  checador-api/src/main/java/mx/com/checador/catalogo/dto/CuentaEmpresaDto.java        (NUEVO)
+  checador-api/src/main/java/mx/com/checador/catalogo/dto/InicioOperacionRequest.java  (NUEVO)
+  checador-api/src/main/java/mx/com/checador/publico/EmpresaPublicaDto.java
+  checador-api/src/main/java/mx/com/checador/publico/PublicoService.java
+  checador-api/src/test/java/mx/com/checador/consola/PlanesPropertiesTest.java         (NUEVO)
+PANEL
+  checador-panel/src/app/core/data/cuenta.api.ts                               (NUEVO)
+  checador-panel/src/app/layout/aviso-prueba/*                                 (NUEVO)
+  checador-panel/src/app/features/configuracion/cuenta/*                       (NUEVO)
+  checador-panel/src/app/layout/shell/shell.ts / shell.html
+  checador-panel/src/app/features/configuracion/configuracion.ts / .html
+  checador-panel/src/app/features/login/login.html
+  checador-panel/src/app/core/empresa/empresa-actual.service.ts
+  checador-panel/src/app/features/consola/nucleo/consola.models.ts
+  checador-panel/src/app/features/consola/alta/consola-alta.ts / .html / .scss
+  checador-panel/src/app/features/consola/empresas/consola-empresas.ts / .html
+
+PASO 0 · ANTES DE TODO: REVISAR PRODUCCIÓN (solo lectura, en pgAdmin)
+---------------------------------------------------------------------
+  SELECT e.clave, s.plan, s.prueba_hasta, s.proximo_cobro, s.suspendida_motivo,
+         (SELECT count(*) FROM empleado m WHERE m.empresa_id = e.empresa_id AND m.activo) AS empleados
+  FROM empresa e LEFT JOIN empresa_suscripcion s USING (empresa_id)
+  ORDER BY e.clave;
+
+  Qué buscar:
+  - plan = EMPRESA  → su precio cambia (antes $1,799 con 30; ahora $999 + $45 arriba de 15).
+  - prueba_hasta en el futuro → su RH verá la franja "prueba gratis · Contratar plan".
+    Si ese cliente ya paga, quita la fecha de prueba en la consola (Plan → Prueba hasta).
+  - Tu cliente actual en PYME → no cambia nada: $999, tope de 15.
+
+PASO 1 · PROBAR EN LOCAL
+------------------------
+  cd checador-api
+  mvn test                          (deben pasar 30: los 27 de antes + 3 de planes)
+  cd ..  &&  docker compose up -d --build     (Flyway aplica V37)
+  cd checador-panel  &&  ng serve
+
+  Revisa:
+  a) Consola → Nueva empresa: 4 planes, prueba 30 días, inicio de operación.
+  b) Con demo-reportes: Configuración → "Plan e inicio de operación" → pon 2026-11-16,
+     Guardar. En Reportes del 2 al 13 nov ya no debe haber faltas; del 16 en adelante sí.
+     Luego "Contar todos los días" → Guardar, y vuelven.
+  c) Pausa por pago (simulada, en tu BD local):
+       UPDATE empresa SET activo = false WHERE clave = 'demo-reportes';
+       UPDATE empresa_suscripcion SET suspendida_motivo = 'FALTA_PAGO', suspendida_en = now()
+        WHERE empresa_id = (SELECT empresa_id FROM empresa WHERE clave = 'demo-reportes');
+     → el panel muestra "pausado por falta de pago" y el emulador SIGUE checando.
+     Regrésalo:
+       UPDATE empresa SET activo = true WHERE clave = 'demo-reportes';
+       UPDATE empresa_suscripcion SET suspendida_motivo = NULL, suspendida_en = NULL
+        WHERE empresa_id = (SELECT empresa_id FROM empresa WHERE clave = 'demo-reportes');
+
+PASO 2 · PRODUCCIÓN (en la noche, cuando nadie cheque)
+------------------------------------------------------
+  1. Snapshot manual de RDS (Consola AWS → RDS → presente-db → Acciones → Tomar instantánea).
+  2. git add, commit, push.
+  3. En el servidor: cd ~/presente/deploy && bash actualizar.sh
+  4. docker compose logs --tail=40 api   → "Migrating schema to version 37" y "Started".
+  5. Entra al panel de tu cliente: debe verse igual. Haz una checada de prueba en su tablet.
+
+POR QUÉ NO AFECTA AL CLIENTE ACTUAL
+-----------------------------------
+  - V37 no modifica datos: agrega un plan permitido, una columna vacía (NULL = como hoy)
+    y cambia dos funciones. Con la empresa activa, las tablets se validan igual que antes.
+  - inicio_operacion vacío = se cuentan todos los días, igual que hoy.
+  - Pyme conserva precio y tope.
+  - Mientras se reinicia el API, la versión vieja también funciona con la función nueva.
+
+OPCIONAL PARA TU CLIENTE
+------------------------
+  Si su conteo real empezó el lunes 14 dic, su RH (o tú) puede poner Inicio de operación
+  = 2026-12-14 y los días de instalación (11 y 12 dic) dejan de contar.
+
+COMMIT SUGERIDO
+---------------
+  Planes Negocio/Empresa, prueba 30 días, inicio de operación y tablets activas con pausa por pago

@@ -31,8 +31,9 @@ public class PublicoService {
         if (clave == null || !clave.matches("^[a-z0-9][a-z0-9-]{1,39}$")) {
             throw BusinessException.notFound("No encontramos esta dirección.");
         }
-        return jdbc.query("SELECT clave, nombre, activo FROM publico_empresa_por_clave(?)",
-                        (rs, i) -> new EmpresaPublicaDto(rs.getString("clave"), rs.getString("nombre"), rs.getBoolean("activo")),
+        return jdbc.query("SELECT clave, nombre, activo, pausa_por_pago FROM publico_empresa_por_clave(?)",
+                        (rs, i) -> new EmpresaPublicaDto(rs.getString("clave"), rs.getString("nombre"), rs.getBoolean("activo"),
+                                rs.getBoolean("pausa_por_pago")),
                         clave)
                 .stream().findFirst()
                 .orElseThrow(() -> BusinessException.notFound("No encontramos esta dirección."));

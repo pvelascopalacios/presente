@@ -9,8 +9,15 @@
       <div class="tarjeta-entrada" role="alert">
         <div class="direccion">{{ host }}</div>
         <span class="estado-icono estado-icono--aviso" aria-hidden="true"><app-consola-icono nombre="pausa" [tamano]="24" /></span>
-        <h1 class="titulo">El panel de {{ empresa()?.nombre }} está pausado</h1>
-        <p class="texto">Sus checadas siguen guardándose y no se ha borrado ningún dato. Para reactivarlo, comunícate con tu proveedor.</p>
+        @if (empresa()?.pausaPorPago) {
+          <h1 class="titulo">El panel de {{ empresa()?.nombre }} está pausado por falta de pago</h1>
+          <p class="texto"><strong>Las tablets siguen checando:</strong> sus empleados registran entrada y salida como siempre y no se
+            pierde ninguna checada. En cuanto se registre el pago, el panel se desbloquea con todo tal como estaba.</p>
+          <p class="texto">Para pagar, escribe a <a href="mailto:soporte@presentechecador.mx?subject=Pago%20de%20Presente">soporte&#64;presentechecador.mx</a>.</p>
+        } @else {
+          <h1 class="titulo">El panel de {{ empresa()?.nombre }} está pausado</h1>
+          <p class="texto">No se ha borrado ningún dato. Para reactivarlo, comunícate con tu proveedor.</p>
+        }
       </div>
     }
 

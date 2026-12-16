@@ -8,6 +8,8 @@ import mx.com.checador.domain.checada.Checada;
 import mx.com.checador.domain.checada.ChecadaRepository;
 import mx.com.checador.domain.empleado.Empleado;
 import mx.com.checador.domain.empleado.EmpleadoRepository;
+import mx.com.checador.domain.organizacion.Empresa;
+import mx.com.checador.domain.organizacion.EmpresaRepository;
 import mx.com.checador.domain.horario.*;
 import mx.com.checador.horario.TurnoDelDiaService;
 import mx.com.checador.domain.incidencia.Incidencia;
@@ -63,6 +65,7 @@ public class JornadaService {
     private final JornadaProperties props;
     private final TurnoDelDiaService turnoDelDia;
     private final mx.com.checador.extra.ExtraRevisiones revisionesExtra;
+    private final EmpresaRepository empresaRepository;
 
     /** Lo que se sabe de un día para un empleado, antes de ver sus checadas. */
     public record Dia(LocalDate fecha, ZoneId zona, Turno turno, boolean descanso, boolean festivo,
@@ -133,7 +136,11 @@ public class JornadaService {
     /** Recalcula y guarda la jornada de un día; después reevalúa las alertas del día y de la semana. */
     private Optional<JornadaDia> recalcularDia(Empleado e, LocalDate fecha, Instant ahora) {
         Optional<JornadaDia> existente = repository.porEmpleadoYFecha(e.getEmpleadoId(), fecha);
-        boolean contratado = !fecha.isBefore(e.getFechaIngreso())
+        // Antes del inicio de operación de la empresa (instalación y pruebas) no se guarda jornada:
+        // no cuentan faltas ni salen en reportes. Las checadas sí quedan guardadas.
+        LocalDate inicio = empresaRepository.findById(e.getEmpresaId()).map(Empresa::getInicioOperacion).orElse(null);
+        boolean contratado = (inicio == null || !fecha.isBefore(inicio))
+                && !fecha.isBefore(e.getFechaIngreso())
                 && (e.getFechaBaja() == null || !fecha.isAfter(e.getFechaBaja()));
         Dia d = dia(e, fecha);
         JornadaCalculator.Resultado r = contratado ? calcular(e, d, ahora) : null;

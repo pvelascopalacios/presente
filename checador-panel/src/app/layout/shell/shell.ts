@@ -13,6 +13,7 @@ import { AvisoService } from '../../core/ui/aviso.service';
 import { ConsolaIcono } from '../../features/consola/nucleo/consola-icono';
 import { ContadorAuthService } from '../../features/contador/nucleo/contador-auth.service';
 import { Marca } from '../../shared/marca/marca';
+import { AvisoPrueba } from '../aviso-prueba/aviso-prueba';
 
 type Grupo = 'inicio' | 'dia' | 'personal' | 'empresa';
 
@@ -92,7 +93,7 @@ function leerContraido(): boolean {
  */
 @Component({
   selector: 'app-shell',
-  imports: [Marca, RouterOutlet, RouterLink, RouterLinkActive, ConsolaIcono],
+  imports: [Marca, RouterOutlet, RouterLink, RouterLinkActive, ConsolaIcono, AvisoPrueba],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })

@@ -1,6 +1,6 @@
 /** Modelos de la consola de administración (dueños del sistema). */
 
-export type Plan = 'BASICO' | 'PYME' | 'EMPRESA';
+export type Plan = 'BASICO' | 'NEGOCIO' | 'PYME' | 'EMPRESA';
 export type Periodicidad = 'MENSUAL' | 'ANUAL';
 export type EstadoPago = 'AL_CORRIENTE' | 'POR_VENCER' | 'VENCIDO' | 'EN_PRUEBA' | 'SUSPENDIDA' | 'SIN_PLAN';
 export type ConceptoPago = 'MENSUALIDAD' | 'ANUALIDAD' | 'INSTALACION' | 'OTRO';
@@ -87,6 +87,8 @@ export interface SesionConsola {
 export interface Planes {
   basicoPrecio: number;
   basicoMax: number;
+  negocioPrecio: number;
+  negocioMax: number;
   pymePrecio: number;
   pymeMax: number;
   empresaPrecio: number;
@@ -203,6 +205,8 @@ export interface NuevaEmpresa {
   primerCobro: string | null;
   nombreRh: string;
   correoRh: string;
+  /** Desde este día se cuentan faltas y horas (antes: instalación y pruebas). */
+  inicioOperacion: string | null;
 }
 
 export interface EmpresaCreada {
@@ -235,7 +239,7 @@ export interface AccesoRh {
   contrasenaTemporal: string;
 }
 
-export const PLAN_TEXTO: Record<Plan, string> = { BASICO: 'Básico', PYME: 'Pyme', EMPRESA: 'Empresa' };
+export const PLAN_TEXTO: Record<Plan, string> = { BASICO: 'Básico', NEGOCIO: 'Negocio', PYME: 'Pyme', EMPRESA: 'Empresa' };
 
 export const ESTADO_PAGO: Record<EstadoPago, { texto: string; clase: string }> = {
   AL_CORRIENTE: { texto: 'Al corriente', clase: 'ok' },
@@ -261,11 +265,24 @@ export const METODO_TEXTO: Record<MetodoPago, string> = {
   OTRO: 'Otro',
 };
 
+/** Plan que corresponde a un número de empleados (misma regla que PlanesProperties.sugerido). */
+export function planPara(p: Planes, empleados: number): Plan {
+  if (empleados <= p.basicoMax) {
+    return 'BASICO';
+  }
+  if (empleados <= p.negocioMax) {
+    return 'NEGOCIO';
+  }
+  return empleados <= p.pymeMax ? 'PYME' : 'EMPRESA';
+}
+
 /** Misma regla que el servidor (PlanesProperties): mensualidad sin tablets. */
 export function mensualidad(p: Planes, plan: Plan, empleados: number): number {
   switch (plan) {
     case 'BASICO':
       return p.basicoPrecio;
+    case 'NEGOCIO':
+      return p.negocioPrecio;
     case 'PYME':
       return p.pymePrecio;
     default:

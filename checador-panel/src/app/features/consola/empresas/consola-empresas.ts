@@ -26,6 +26,7 @@ import {
   Planes,
   Propiedad,
   CobradoMes,
+  planPara,
 } from '../nucleo/consola.models';
 import { ConsolaIcono } from '../nucleo/consola-icono';
 import { fecha, fechaHora, haceCuanto, hoyMas, pesos, pesosCentavos } from '../nucleo/formato-consola';
@@ -90,12 +91,17 @@ function textoPago(e: EmpresaConsola): { texto: string; nota: string } {
       return { texto: `Vencido ${-d} ${-d === 1 ? 'día' : 'días'}`, nota: `Desde ${fecha(e.proximoCobro)}` };
     case 'POR_VENCER':
       return { texto: d === 0 ? 'Vence hoy' : `Vence en ${d} ${d === 1 ? 'día' : 'días'}`, nota: `El ${fecha(e.proximoCobro)}` };
-    case 'EN_PRUEBA':
-      return { texto: base, nota: `Termina ${fecha(e.pruebaHasta)}` };
+    case 'EN_PRUEBA': {
+      const faltan = diasHasta(e.pruebaHasta);
+      return {
+        texto: faltan === null ? base : `${base} · ${faltan <= 0 ? 'último día' : faltan === 1 ? 'falta 1 día' : `faltan ${faltan} días`}`,
+        nota: `Termina ${fecha(e.pruebaHasta)}`,
+      };
+    }
     case 'SUSPENDIDA':
       return {
         texto: base,
-        nota: `${e.suspendidaMotivo === 'FALTA_PAGO' ? 'Por falta de pago' : 'A mano'} · ${fecha(e.suspendidaEn)}`,
+        nota: `${e.suspendidaMotivo === 'FALTA_PAGO' ? 'Panel bloqueado por pago · tablets checando' : 'A mano · tablets detenidas'} · ${fecha(e.suspendidaEn)}`,
       };
     case 'SIN_PLAN':
       return { texto: base, nota: 'Asígnale un plan' };
@@ -107,6 +113,17 @@ function textoPago(e: EmpresaConsola): { texto: string; nota: string } {
   }
 }
 
+/** Días de hoy a una fecha ISO (negativo si ya pasó); null sin fecha. */
+function diasHasta(iso: string | null | undefined): number | null {
+  if (!iso) {
+    return null;
+  }
+  const [a, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const hoy = new Date();
+  const h = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  return Math.round((new Date(a, m - 1, d).getTime() - h.getTime()) / 86_400_000);
+}
+
 function limiteTexto(e: EmpresaConsola, p: Planes | null): string {
   if (!e.plan) {
     return '';
@@ -114,7 +131,7 @@ function limiteTexto(e: EmpresaConsola, p: Planes | null): string {
   if (e.limiteEmpleados !== null) {
     return e.empleados > e.limiteEmpleados ? `de ${e.limiteEmpleados} · excede` : `de ${e.limiteEmpleados}`;
   }
-  const incluidos = p?.empresaIncluidos ?? 30;
+  const incluidos = p?.empresaIncluidos ?? 15;
   return e.empleados > incluidos ? `${incluidos} + ${e.empleados - incluidos} extra` : `incluye ${incluidos}`;
 }
 
@@ -142,7 +159,7 @@ export class ConsolaEmpresas implements OnInit {
   protected readonly filtros = FILTROS;
   protected readonly conceptos = Object.keys(CONCEPTO_TEXTO) as ConceptoPago[];
   protected readonly metodos = Object.keys(METODO_TEXTO) as MetodoPago[];
-  protected readonly planesLista: Plan[] = ['BASICO', 'PYME', 'EMPRESA'];
+  protected readonly planesLista: Plan[] = ['BASICO', 'NEGOCIO', 'PYME', 'EMPRESA'];
 
   protected readonly cargando = signal(true);
   protected readonly empresas = signal<EmpresaConsola[]>([]);
@@ -284,8 +301,10 @@ export class ConsolaEmpresas implements OnInit {
       case 'SUSPENDIDA':
         return {
           clase: 'neutro',
-          titulo: e.suspendidaMotivo === 'FALTA_PAGO' ? 'Suspendida por falta de pago' : 'Suspendida a mano',
-          texto: 'Nadie entra a su panel. Sus equipos siguen guardando checadas y no se borró nada.',
+          titulo: e.suspendidaMotivo === 'FALTA_PAGO' ? 'Panel bloqueado por falta de pago' : 'Suspendida a mano',
+          texto: e.suspendidaMotivo === 'FALTA_PAGO'
+            ? 'Nadie entra a su panel, pero sus tablets y celulares siguen checando. Al registrar el pago se reactiva sola.'
+            : 'Nadie entra a su panel y sus tablets y celulares dejan de checar hasta que la reactives. No se borró nada.',
           pago: e.suspendidaMotivo === 'FALTA_PAGO',
         };
       case 'SIN_PLAN':
@@ -466,7 +485,7 @@ export class ConsolaEmpresas implements OnInit {
     if (!e) {
       return;
     }
-    const sugerido: Plan = !p ? 'PYME' : e.empleados <= p.basicoMax ? 'BASICO' : e.empleados <= p.pymeMax ? 'PYME' : 'EMPRESA';
+    const sugerido: Plan = !p ? 'PYME' : planPara(p, e.empleados);
     this.formPlan.reset({
       plan: e.plan ?? sugerido,
       // Ya no se captura: la renta sale de los equipos marcados como rentados.

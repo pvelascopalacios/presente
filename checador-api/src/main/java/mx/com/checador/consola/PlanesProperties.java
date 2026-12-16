@@ -10,6 +10,8 @@ import java.math.BigDecimal;
  *
  * @param basicoPrecio     plan Básico, al mes
  * @param basicoMax        empleados máximos del plan Básico
+ * @param negocioPrecio    plan Negocio, al mes
+ * @param negocioMax       empleados máximos del plan Negocio
  * @param pymePrecio       plan Pyme, al mes
  * @param pymeMax          empleados máximos del plan Pyme
  * @param empresaPrecio    plan Empresa, al mes
@@ -20,7 +22,8 @@ import java.math.BigDecimal;
  * @param mesesAnual       meses que se cobran en el pago anual (10 = dos meses gratis)
  */
 @ConfigurationProperties(prefix = "checador.planes")
-public record PlanesProperties(BigDecimal basicoPrecio, int basicoMax, BigDecimal pymePrecio, int pymeMax,
+public record PlanesProperties(BigDecimal basicoPrecio, int basicoMax, BigDecimal negocioPrecio, int negocioMax,
+                               BigDecimal pymePrecio, int pymeMax,
                                BigDecimal empresaPrecio, int empresaIncluidos, BigDecimal empleadoExtra,
                                BigDecimal tabletRenta, BigDecimal instalacion, int mesesAnual) {
 
@@ -31,6 +34,7 @@ public record PlanesProperties(BigDecimal basicoPrecio, int basicoMax, BigDecima
         }
         return switch (plan) {
             case "BASICO" -> basicoPrecio;
+            case "NEGOCIO" -> negocioPrecio;
             case "PYME" -> pymePrecio;
             case "EMPRESA" -> empresaPrecio.add(
                     empleadoExtra.multiply(BigDecimal.valueOf(Math.max(0, empleados - empresaIncluidos))));
@@ -49,6 +53,7 @@ public record PlanesProperties(BigDecimal basicoPrecio, int basicoMax, BigDecima
         }
         return switch (plan) {
             case "BASICO" -> basicoMax;
+            case "NEGOCIO" -> negocioMax;
             case "PYME" -> pymeMax;
             default -> null;
         };
@@ -58,6 +63,9 @@ public record PlanesProperties(BigDecimal basicoPrecio, int basicoMax, BigDecima
     public String sugerido(long empleados) {
         if (empleados <= basicoMax) {
             return "BASICO";
+        }
+        if (empleados <= negocioMax) {
+            return "NEGOCIO";
         }
         return empleados <= pymeMax ? "PYME" : "EMPRESA";
     }

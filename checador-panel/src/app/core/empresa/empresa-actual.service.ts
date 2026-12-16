@@ -8,6 +8,8 @@ export interface EmpresaPublica {
   clave: string;
   nombre: string;
   activo: boolean;
+  /** Pausada por falta de pago: el panel no abre, pero las tablets siguen checando. */
+  pausaPorPago?: boolean;
 }
 
 /**

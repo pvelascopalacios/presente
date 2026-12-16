@@ -162,8 +162,12 @@
                 </div>
               </div>
             </div>
-            <p class="nota">La renta de equipos no se captura aquí: se cobra por cada tablet o celular de cuadrilla que la empresa
-              registre y que marques como rentado.</p>
+            <div class="campo campo--corto">
+              <label for="a-ini">Inicio de operación</label>
+              <input id="a-ini" type="date" formControlName="inicioOperacion">
+              <span class="nota">Desde este día se cuentan faltas, retardos y horas. Antes (instalación y pruebas) solo se guardan
+                las checadas. La empresa lo puede cambiar en Configuración.</span>
+            </div>
           }
 
           @case (3) {
@@ -228,15 +232,18 @@
             @if (form.controls.periodicidad.value === 'ANUAL') {
               <div><dt>Pago anual</dt><dd>{{ pesos(r.anual) }}</dd></div>
             }
+            @if (r.inicioOperacion) {
+              <div><dt>Cuenta desde</dt><dd>{{ fecha(r.inicioOperacion) }}</dd></div>
+            }
           </dl>
           <p class="nota">
             Sin IVA.
             @if (r.pruebaHasta) {
-              Prueba hasta el {{ fecha(r.pruebaHasta) }} · primer cobro el {{ fecha(r.primerCobro) }}.
+              Prueba gratis hasta el {{ fecha(r.pruebaHasta) }} · primer cobro el {{ fecha(r.primerCobro) }}.
+              Si no paga, a los 15 días se pausa el panel; las tablets siguen checando.
             } @else {
               Primer cobro el {{ fecha(r.primerCobro) }}.
             }
-            Más la renta de los equipos rentados.
           </p>
         } @else {
           <div class="esq" aria-hidden="true"></div>

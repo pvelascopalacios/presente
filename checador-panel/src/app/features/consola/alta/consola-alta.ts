@@ -7,7 +7,7 @@ import { ZONAS_MX } from '../../../core/models/config.models';
 import { AvisoService } from '../../../core/ui/aviso.service';
 import { ConsolaApi } from '../nucleo/consola.api';
 import { ConsolaIcono } from '../nucleo/consola-icono';
-import { EmpresaCreada, mensualidad, Periodicidad, Plan, PLAN_TEXTO, Planes } from '../nucleo/consola.models';
+import { EmpresaCreada, mensualidad, Periodicidad, Plan, PLAN_TEXTO, Planes, planPara } from '../nucleo/consola.models';
 import { fecha, hoyMas, pesos, primeroDelMesSiguiente } from '../nucleo/formato-consola';
 import { environment } from '../../../../environments/environment';
 
@@ -37,9 +37,9 @@ type EstadoClave = 'vacia' | 'invalida' | 'revisando' | 'libre' | 'ocupada';
 type Paso = 1 | 2 | 3;
 
 /** Campos que se revisan antes de pasar al siguiente paso. */
-const CAMPOS_PASO: Record<Paso, ('razonSocial' | 'nombreComercial' | 'rfc' | 'zonaHoraria' | 'clave' | 'sucursal' | 'direccion' | 'empleadosEstimados' | 'plan' | 'periodicidad' | 'diasPrueba' | 'nombreRh' | 'correoRh')[]> = {
+const CAMPOS_PASO: Record<Paso, ('razonSocial' | 'nombreComercial' | 'rfc' | 'zonaHoraria' | 'clave' | 'sucursal' | 'direccion' | 'empleadosEstimados' | 'plan' | 'periodicidad' | 'diasPrueba' | 'inicioOperacion' | 'nombreRh' | 'correoRh')[]> = {
   1: ['razonSocial', 'nombreComercial', 'rfc', 'zonaHoraria', 'clave', 'sucursal', 'direccion'],
-  2: ['empleadosEstimados', 'plan', 'periodicidad', 'diasPrueba'],
+  2: ['empleadosEstimados', 'plan', 'periodicidad', 'diasPrueba', 'inicioOperacion'],
   3: ['nombreRh', 'correoRh'],
 };
 
@@ -56,7 +56,7 @@ export class ConsolaAlta implements OnInit {
   private readonly ruta = inject(ActivatedRoute);
 
   protected readonly zonas = ZONAS_MX;
-  protected readonly planesLista: Plan[] = ['BASICO', 'PYME', 'EMPRESA'];
+  protected readonly planesLista: Plan[] = ['BASICO', 'NEGOCIO', 'PYME', 'EMPRESA'];
   protected readonly PLAN_TEXTO = PLAN_TEXTO;
   protected readonly pesos = pesos;
   protected readonly fecha = fecha;
@@ -89,7 +89,9 @@ export class ConsolaAlta implements OnInit {
     empleadosEstimados: [10, [Validators.min(0), Validators.max(5000)]],
     plan: ['PYME' as Plan, Validators.required],
     periodicidad: ['MENSUAL' as Periodicidad, Validators.required],
-    diasPrueba: [0],
+    diasPrueba: [30],
+    /** Por omisión mañana: hoy suele ser la instalación. */
+    inicioOperacion: [hoyMas(1)],
     nombreRh: ['', Validators.maxLength(160)],
     correoRh: ['', [Validators.required, Validators.email, Validators.maxLength(160)]],
   });
@@ -117,6 +119,7 @@ export class ConsolaAlta implements OnInit {
       instalacion: p.instalacion,
       primerCobro,
       prueba,
+      inicioOperacion: v.inicioOperacion || null,
     };
   });
 
@@ -127,7 +130,7 @@ export class ConsolaAlta implements OnInit {
       return null;
     }
     const n = Number(this.form.controls.empleadosEstimados.value) || 0;
-    return n <= p.basicoMax ? 'BASICO' : n <= p.pymeMax ? 'PYME' : 'EMPRESA';
+    return planPara(p, n);
   });
 
   protected rangoPlan(plan: Plan): string {
@@ -138,8 +141,10 @@ export class ConsolaAlta implements OnInit {
     switch (plan) {
       case 'BASICO':
         return `Hasta ${p.basicoMax} empleados`;
+      case 'NEGOCIO':
+        return `De ${p.basicoMax + 1} a ${p.negocioMax} empleados`;
       case 'PYME':
-        return `De ${p.basicoMax + 1} a ${p.pymeMax} empleados`;
+        return `De ${p.negocioMax + 1} a ${p.pymeMax} empleados`;
       default:
         return `${p.pymeMax + 1} o más · incluye ${p.empresaIncluidos}, luego ${pesos(p.empleadoExtra)} c/u`;
     }
@@ -150,7 +155,7 @@ export class ConsolaAlta implements OnInit {
     if (!p) {
       return 0;
     }
-    return plan === 'BASICO' ? p.basicoPrecio : plan === 'PYME' ? p.pymePrecio : p.empresaPrecio;
+    return mensualidad(p, plan, 0);
   }
 
   async ngOnInit(): Promise<void> {
@@ -335,6 +340,7 @@ export class ConsolaAlta implements OnInit {
         primerCobro: null,
         nombreRh: v.nombreRh.trim(),
         correoRh: v.correoRh.trim().toLowerCase(),
+        inicioOperacion: v.inicioOperacion || null,
       });
       this.creada.set(r.data!);
       this.avisos.ok('Empresa creada.');
