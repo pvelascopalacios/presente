@@ -56,6 +56,10 @@ android {
         }
         create("tienda") {
             dimension = "canal"
+            // En Google Play la app se llama mx.presentechecador.app (el identificador viejo quedó apartado
+            // en Play). Solo cambia el identificador de la tienda: el código, los canales y las tablets
+            // (variante tablet, mx.com.checador.kiosco) siguen igual.
+            applicationId = "mx.presentechecador.app"
         }
     }
 

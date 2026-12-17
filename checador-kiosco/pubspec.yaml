@@ -13,7 +13,7 @@ dependencies:
   google_mlkit_face_detection: ^0.12.0
   # Gafete con QR: se lee en el mismo video de la cámara (sin otra pantalla).
   google_mlkit_barcode_scanning: ^0.13.0
-  tflite_flutter: ^0.11.0
+  tflite_flutter: ^0.12.1
   image: ^4.2.0
   dio: ^5.7.0
   http_parser: ^4.0.2
