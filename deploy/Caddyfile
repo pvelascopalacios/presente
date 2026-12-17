@@ -69,6 +69,13 @@ www.{$DOMINIO} {
 		header Cache-Control "no-cache"
 		file_server
 	}
+	# Cómo pedir que se borren los datos (enlace que pide la sección "Seguridad de los datos" de Google Play).
+	handle /eliminar-datos {
+		root * /srv/sitio
+		rewrite * /eliminar-datos.html
+		header Cache-Control "no-cache"
+		file_server
+	}
 	# Página de descarga de la app para tablets (enlace que va en la guía del cliente).
 	handle /descargar {
 		root * /srv/sitio
